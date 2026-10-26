@@ -1,5 +1,4 @@
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { query } from '../config/db.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -7,157 +6,106 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const authController = {
   /**
    * POST /api/auth/register
-   * Validates name, email format, password length >= 8.
-   * Rejects duplicate emails (409).
-   * Hashes with bcrypt and ALWAYS assigns role "user".
+   * Requires name, valid email, and password length >= 8.
+   * Rejects duplicate emails with 409 and { message: "Email is already registered" }.
+   * Hashing via bcrypt; ALWAYS assigns role "user" ignoring any role in body.
+   * Responds 201 with { id, name, email, role }.
    */
   async register(req, res) {
     try {
-      const { name, email, password } = req.body;
+      const { name, email, password } = req.body || {};
 
       if (!name || typeof name !== 'string' || !name.trim()) {
-        return res.status(400).json({ error: 'Full name is required' });
+        return res.status(400).json({ message: 'Name is required' });
       }
 
       if (!email || typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
-        return res.status(400).json({ error: 'A valid email address is required' });
+        return res.status(400).json({ message: 'A valid email is required' });
       }
 
       if (!password || typeof password !== 'string' || password.length < 8) {
-        return res.status(400).json({ error: 'Password must be at least 8 characters long' });
+        return res.status(400).json({ message: 'Password must be at least 8 characters long' });
       }
 
       const normalizedEmail = email.toLowerCase().trim();
 
-      // Check duplicate email
+      // Check for duplicate email
       const existingUser = await query('SELECT id FROM users WHERE email = $1', [normalizedEmail]);
       if (existingUser.rows && existingUser.rows.length > 0) {
-        return res.status(409).json({ error: 'An account with this email already exists' });
+        return res.status(409).json({ message: 'Email is already registered' });
       }
 
       // Hash password
       const passwordHash = await bcrypt.hash(password, 10);
 
-      // ALWAYS create with role 'user', ignoring any role sent in request body
+      // ALWAYS create with role 'user', strictly ignoring any role provided in request body
       const insertResult = await query(
         `INSERT INTO users (name, email, password_hash, role)
          VALUES ($1, $2, $3, 'user')
-         RETURNING id, name, email, role, created_at`,
+         RETURNING id, name, email, role`,
         [name.trim(), normalizedEmail, passwordHash]
       );
 
       const user = insertResult.rows[0];
 
       return res.status(201).json({
-        message: 'Account registered successfully',
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          createdAt: user.created_at
-        }
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role
       });
     } catch (err) {
       console.error('Registration error:', err);
-      return res.status(500).json({ error: 'Internal server error' });
+      return res.status(500).json({ message: 'Internal server error' });
     }
   },
 
   /**
    * POST /api/auth/login
-   * Verifies credentials against password_hash.
-   * Returns generic 401 on failure.
-   * Returns signed JWT plus user info on success.
+   * Simple credential comparison:
+   * Requires email and password; returns 400 if missing.
+   * Compares password with bcrypt.compare.
+   * Returns 401 with generic "Invalid email or password" if email not found or password fails.
+   * Returns 200 with { id, name, email, role } on success. No tokens, no sessions, no cookies.
    */
   async login(req, res) {
     try {
-      const { email, password } = req.body;
+      const { email, password } = req.body || {};
 
-      if (!email || !password) {
-        return res.status(400).json({ error: 'Email and password are required' });
+      if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
+        return res.status(400).json({ message: 'Email and password are required' });
       }
 
-      const normalizedEmail = String(email).toLowerCase().trim();
+      const normalizedEmail = email.toLowerCase().trim();
 
       const userResult = await query(
-        'SELECT id, name, email, password_hash, role, created_at FROM users WHERE email = $1',
+        'SELECT id, name, email, password_hash, role FROM users WHERE email = $1',
         [normalizedEmail]
       );
 
       if (!userResult.rows || userResult.rows.length === 0) {
         // Generic failure message
-        return res.status(401).json({ error: 'Invalid email or password' });
+        return res.status(401).json({ message: 'Invalid email or password' });
       }
 
       const user = userResult.rows[0];
-      const isMatch = await bcrypt.compare(String(password), user.password_hash);
+      const isMatch = await bcrypt.compare(password, user.password_hash);
 
       if (!isMatch) {
-        // Generic failure message
-        return res.status(401).json({ error: 'Invalid email or password' });
+        // Same generic failure message
+        return res.status(401).json({ message: 'Invalid email or password' });
       }
 
-      // Sign JWT
-      const secret = process.env.JWT_SECRET || 'reserva_jwt_secret_dev_key_change_in_production';
-      const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
-
-      const token = jwt.sign(
-        {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role
-        },
-        secret,
-        { expiresIn }
-      );
-
+      // Success: return user profile without password or hash
       return res.status(200).json({
-        message: 'Logged in successfully',
-        token,
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          createdAt: user.created_at
-        }
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role
       });
     } catch (err) {
       console.error('Login error:', err);
-      return res.status(500).json({ error: 'Internal server error' });
-    }
-  },
-
-  /**
-   * GET /api/auth/me
-   * Returns current authenticated user from token
-   */
-  async me(req, res) {
-    try {
-      const result = await query(
-        'SELECT id, name, email, role, created_at FROM users WHERE id = $1',
-        [req.user.id]
-      );
-
-      if (!result.rows || result.rows.length === 0) {
-        return res.status(404).json({ error: 'User not found' });
-      }
-
-      const user = result.rows[0];
-      return res.status(200).json({
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          createdAt: user.created_at
-        }
-      });
-    } catch (err) {
-      console.error('Me endpoint error:', err);
-      return res.status(500).json({ error: 'Internal server error' });
+      return res.status(500).json({ message: 'Internal server error' });
     }
   },
 
