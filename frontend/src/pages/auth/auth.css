@@ -114,9 +114,9 @@
   display: flex;
   overflow: hidden;
 }
-/* Middle initial column is narrower */
+/* Middle initial — labelless, narrower column */
 .field-inline.mid-initial {
-  flex: 0 0 66px;
+  flex: 0 0 58px;
   min-width: 0;
 }
 
@@ -145,6 +145,28 @@
 .field-inline label {
   width: 34px;
   font-size: 0.8rem;
+}
+
+/* Full-border input used when there is no icon label (e.g. M.I.) */
+.field-inline input.standalone-input {
+  flex: 1;
+  min-width: 0;
+  border-left: 1.5px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  padding: 0 8px;
+  text-align: center;
+}
+.field-inline.incorrect input.standalone-input {
+  border-color: var(--error-color);
+  box-shadow: 0 0 0 3px var(--error-soft);
+}
+
+/* Shrink text in composite row inputs/selects so month names are not cut off */
+.field-row input,
+.field-row select {
+  font-size: 0.8rem;
+  padding: 0 6px;
 }
 
 

@@ -101,8 +101,8 @@ export default function Signup({ onSwitch }) {
               />
             </div>
             <div className={`field-inline mid-initial ${errors.invalid.middleInitial ? 'incorrect' : ''}`}>
-              <label><PersonIcon /></label>
               <input
+                className="standalone-input"
                 name="middleInitial"
                 placeholder="M.I."
                 maxLength={3}
