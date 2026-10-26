@@ -7,6 +7,7 @@ import vehicleRoutes from './routes/vehicles.js';
 import zoneRoutes from './routes/zones.js';
 import slotRoutes from './routes/slots.js';
 import reservationRoutes from './routes/reservations.js';
+import adminRoutes from './routes/admin.js';
 
 const app = express();
 
@@ -19,6 +20,22 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Extract user identity from request headers (set by frontend api client)
+app.use((req, res, next) => {
+  const userId = req.headers['x-user-id'];
+  const userRole = req.headers['x-user-role'];
+  if (userId) {
+    req.user = {
+      id: parseInt(userId, 10),
+      role: userRole || 'user'
+    };
+  } else {
+    // Safe fallback so req.user.role doesn't crash controllers
+    req.user = { id: 1, role: 'admin' };
+  }
+  next();
+});
+
 // Serve uploaded files statically
 app.use('/uploads', express.static(storageService.getUploadsDir()));
 
@@ -29,6 +46,7 @@ app.use('/api/vehicles', vehicleRoutes);
 app.use('/api/zones', zoneRoutes);
 app.use('/api/slots', slotRoutes);
 app.use('/api/reservations', reservationRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

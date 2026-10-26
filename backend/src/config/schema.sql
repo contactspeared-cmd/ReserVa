@@ -58,8 +58,33 @@ CREATE TABLE IF NOT EXISTS vehicles (
     plate_number VARCHAR(20) NOT NULL UNIQUE,
     vehicle_type VARCHAR(30) NOT NULL, -- 'car' | 'motorcycle' | 'bicycle' | 'pwd'
     model VARCHAR(100),
+    verification_status VARCHAR(20) NOT NULL DEFAULT 'pending', -- 'pending' | 'verified' | 'rejected'
+    rejection_reason TEXT,
+    reviewed_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Add verification columns if upgrading existing DB
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'vehicles' AND column_name = 'verification_status'
+  ) THEN
+    ALTER TABLE vehicles ADD COLUMN verification_status VARCHAR(20) NOT NULL DEFAULT 'pending';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'vehicles' AND column_name = 'rejection_reason'
+  ) THEN
+    ALTER TABLE vehicles ADD COLUMN rejection_reason TEXT;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'vehicles' AND column_name = 'reviewed_at'
+  ) THEN
+    ALTER TABLE vehicles ADD COLUMN reviewed_at TIMESTAMP WITH TIME ZONE;
+  END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_vehicles_user ON vehicles(user_id);
 
