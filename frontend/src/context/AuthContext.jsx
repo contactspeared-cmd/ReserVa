@@ -1,46 +1,17 @@
-import { createContext, useContext, useState, useEffect } from 'react';
-import { authApi, getToken, getCurrentUser, setCurrentUser, clearAuth } from '../services/api';
+import { createContext, useContext, useState } from 'react';
+import { authApi, getCurrentUser, setCurrentUser, clearAuth } from '../services/api';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [token, setTokenState] = useState(() => getToken());
+  // Initialize user synchronously from localStorage ('reserva_user')
   const [user, setUserState] = useState(() => getCurrentUser());
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function initAuth() {
-      const storedToken = getToken();
-      if (!storedToken) {
-        setUserState(null);
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const data = await authApi.me();
-        if (data.user) {
-          setUserState(data.user);
-          setCurrentUser(data.user);
-        }
-      } catch (err) {
-        // Token expired or invalid
-        clearAuth();
-        setTokenState(null);
-        setUserState(null);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    initAuth();
-  }, []);
 
   const login = async (email, password) => {
-    const data = await authApi.login({ email, password });
-    setTokenState(data.token);
-    setUserState(data.user);
-    return data.user;
+    const userData = await authApi.login({ email, password });
+    setUserState(userData);
+    setCurrentUser(userData);
+    return userData;
   };
 
   const register = async (name, email, password) => {
@@ -49,16 +20,14 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     authApi.logout();
-    setTokenState(null);
     setUserState(null);
   };
 
   const value = {
-    token,
     user,
     role: user?.role || "guest",
-    isAuthenticated: !!token && !!user,
-    loading,
+    isAuthenticated: !!user,
+    loading: false,
     login,
     register,
     logout,

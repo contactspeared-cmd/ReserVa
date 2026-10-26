@@ -42,8 +42,7 @@ export function Navbar({ role = "user", currentUser, onLogout }) {
     if (onLogout) {
       onLogout();
     } else {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
+      localStorage.removeItem("reserva_user");
       navigate("/login");
     }
   };

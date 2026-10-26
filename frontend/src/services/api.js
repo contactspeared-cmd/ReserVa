@@ -1,20 +1,9 @@
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-
-export function getToken() {
-  return localStorage.getItem('token');
-}
-
-export function setToken(token) {
-  if (token) {
-    localStorage.setItem('token', token);
-  } else {
-    localStorage.removeItem('token');
-  }
-}
+const STORAGE_KEY = 'reserva_user';
 
 export function getCurrentUser() {
   try {
-    const raw = localStorage.getItem('user');
+    const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -23,22 +12,19 @@ export function getCurrentUser() {
 
 export function setCurrentUser(user) {
   if (user) {
-    localStorage.setItem('user', JSON.stringify(user));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
   } else {
-    localStorage.removeItem('user');
+    localStorage.removeItem(STORAGE_KEY);
   }
 }
 
 export function clearAuth() {
-  localStorage.removeItem('token');
-  localStorage.removeItem('user');
+  localStorage.removeItem(STORAGE_KEY);
 }
 
 export async function apiRequest(endpoint, options = {}) {
-  const token = getToken();
   const headers = {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   };
 
@@ -51,7 +37,8 @@ export async function apiRequest(endpoint, options = {}) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    const error = new Error(data.error || 'Request failed');
+    const errorMsg = data.message || data.error || 'Request failed';
+    const error = new Error(errorMsg);
     error.status = response.status;
     error.data = data;
     throw error;
@@ -73,17 +60,11 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    if (data.token) {
-      setToken(data.token);
-    }
-    if (data.user) {
-      setCurrentUser(data.user);
+    // On success, save the returned user object ({ id, name, email, role })
+    if (data && data.id) {
+      setCurrentUser(data);
     }
     return data;
-  },
-
-  async me() {
-    return apiRequest('/auth/me');
   },
 
   logout() {
