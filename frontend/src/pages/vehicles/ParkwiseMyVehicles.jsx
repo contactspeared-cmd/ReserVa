@@ -59,13 +59,19 @@ export default function ParkwiseMyVehicles() {
     );
   });
 
-  const handleDelete = (vehicle) => {
-    if (!window.confirm(`Remove ${vehicle.plate} from this demo?`)) {
+  const handleDelete = async (vehicle) => {
+    if (!window.confirm(`Are you sure you want to remove ${vehicle.plate} from campus records?`)) {
       return;
     }
     const updated = vehicles.filter((v) => v.id !== vehicle.id);
     setVehicles(updated);
     saveVehicles(updated);
+
+    try {
+      await userApi.deleteVehicle(vehicle.id);
+    } catch (err) {
+      console.warn('Backend delete error:', err.message);
+    }
   };
 
   return (

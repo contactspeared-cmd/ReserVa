@@ -71,6 +71,20 @@ export default function MyVehicles() {
     }
   };
 
+  const handleDelete = async (id, plate) => {
+    if (!window.confirm(`Are you sure you want to delete vehicle ${plate}? This entry will be removed from your profile and database.`)) {
+      return;
+    }
+    try {
+      await userApi.deleteVehicle(id);
+      setToast(`Vehicle ${plate} deleted successfully.`);
+      await loadVehicles();
+      setTimeout(() => setToast(''), 4000);
+    } catch (err) {
+      alert(err.message || 'Failed to delete vehicle');
+    }
+  };
+
   return (
     <div>
       <div className="page-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
@@ -160,8 +174,29 @@ export default function MyVehicles() {
                   {v.model || 'Standard Model'}
                 </div>
 
-                <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '10px', fontSize: '0.82rem', color: '#64748b' }}>
-                  Vehicle Type: <strong style={{ textTransform: 'capitalize', color: '#334155' }}>{v.vehicle_type}</strong>
+                <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '10px', fontSize: '0.82rem', color: '#64748b', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>Vehicle Type: <strong style={{ textTransform: 'capitalize', color: '#334155' }}>{v.vehicle_type}</strong></span>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(v.id, v.plate_number)}
+                    title="Delete vehicle registration"
+                    style={{
+                      background: '#fee2e2',
+                      color: '#b91c1c',
+                      border: '1px solid #fca5a5',
+                      borderRadius: '6px',
+                      padding: '4px 8px',
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}
+                  >
+                    <i className="fa-solid fa-trash-can"></i>
+                    <span>Delete</span>
+                  </button>
                 </div>
 
                 {statusKey === 'rejected' && v.rejection_reason && (

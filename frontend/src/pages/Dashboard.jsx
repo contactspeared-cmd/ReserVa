@@ -28,6 +28,18 @@ export default function Dashboard() {
   const count = (s) => slots.filter((x) => slotStatus(x.id) === s).length;
   const expired = reservations.filter((r) => r.status === "expired").length;
 
+  const handleDeleteVehicle = async (id, plate) => {
+    if (!window.confirm(`Are you sure you want to delete vehicle entry "${plate}"?`)) {
+      return;
+    }
+    try {
+      await adminApi.deleteVehicle(id);
+      setVehicles((prev) => prev.filter((v) => v.id !== id));
+    } catch (err) {
+      alert(err.message || 'Failed to delete vehicle entry');
+    }
+  };
+
   const pendingVehicles = vehicles.filter((v) => {
     const s = (v.status || v.verification_status || '').toLowerCase();
     return s === 'pending';
@@ -181,10 +193,21 @@ export default function Dashboard() {
                     </span>
                   </td>
                   <td>
-                    <Link to="/admin/vehicles" className="btn btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem' }}>
-                      <i className="fa-solid fa-magnifying-glass" style={{ marginRight: '4px' }}></i>
-                      Review
-                    </Link>
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      <Link to="/admin/vehicles" className="btn btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem' }}>
+                        <i className="fa-solid fa-magnifying-glass" style={{ marginRight: '4px' }}></i>
+                        Review
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => handleDeleteVehicle(v.id, v.plate || v.plate_number)}
+                        title="Delete vehicle entry"
+                        style={{ padding: '4px 8px', fontSize: '0.8rem', background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', cursor: 'pointer' }}
+                      >
+                        <i className="fa-solid fa-trash-can"></i>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

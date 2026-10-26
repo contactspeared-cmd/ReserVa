@@ -133,5 +133,39 @@ export const vehicleController = {
       console.error('Reject vehicle error:', err);
       return res.status(500).json({ message: 'Internal server error' });
     }
+  },
+
+  // DELETE /api/vehicles/:id — delete a vehicle entry
+  // Regular users can only delete their own vehicle; Admins can delete any vehicle.
+  async deleteVehicle(req, res) {
+    try {
+      const { id } = req.params;
+      const userRole = req.user?.role || 'user';
+      const userId = req.user?.id;
+
+      const existing = await query('SELECT id, user_id, plate_number FROM vehicles WHERE id = $1', [id]);
+      if (existing.rows.length === 0) {
+        return res.status(404).json({ message: 'Vehicle entry not found' });
+      }
+
+      const vehicle = existing.rows[0];
+
+      // Ownership check for regular users
+      if (userRole !== 'admin') {
+        if (!userId || vehicle.user_id !== parseInt(userId, 10)) {
+          return res.status(403).json({ message: 'Forbidden: You can only delete your own registered vehicles' });
+        }
+      }
+
+      await query('DELETE FROM vehicles WHERE id = $1', [id]);
+
+      return res.status(200).json({
+        message: `Vehicle ${vehicle.plate_number} deleted successfully`,
+        deletedId: id
+      });
+    } catch (err) {
+      console.error('Delete vehicle error:', err);
+      return res.status(500).json({ message: 'Internal server error' });
+    }
   }
 };

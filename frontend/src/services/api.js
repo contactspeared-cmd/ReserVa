@@ -158,6 +158,11 @@ export const adminApi = {
       body: JSON.stringify({ reason }),
     });
   },
+  deleteVehicle(id) {
+    return apiRequest(`/vehicles/${id}`, {
+      method: 'DELETE',
+    });
+  },
 };
 
 export const userApi = {
@@ -178,6 +183,11 @@ export const userApi = {
     return apiRequest('/vehicles', {
       method: 'POST',
       body: JSON.stringify({ plate_number, vehicle_type, model }),
+    });
+  },
+  deleteVehicle(id) {
+    return apiRequest(`/vehicles/${id}`, {
+      method: 'DELETE',
     });
   },
 

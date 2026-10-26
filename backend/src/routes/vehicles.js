@@ -13,4 +13,7 @@ router.get('/all', requireAdmin, vehicleController.listAllVehicles);
 router.patch('/:id/verify', requireAdmin, vehicleController.verifyVehicle);
 router.patch('/:id/reject', requireAdmin, vehicleController.rejectVehicle);
 
+// Delete vehicle entry (users can delete their own; admins can delete any)
+router.delete('/:id', vehicleController.deleteVehicle);
+
 export default router;

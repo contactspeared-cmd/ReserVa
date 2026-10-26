@@ -67,6 +67,19 @@ export default function VehiclesPage({ openModal: propOpenModal, showToast: prop
     }
   };
 
+  const handleDelete = async (id, plateNum) => {
+    if (!window.confirm(`Are you sure you want to delete vehicle ${plateNum}? This will remove it from campus records.`)) {
+      return;
+    }
+    try {
+      await userApi.deleteVehicle(id);
+      showToast?.(`Vehicle ${plateNum} deleted successfully.`);
+      await loadVehicles();
+    } catch (err) {
+      showToast?.(err.message || 'Failed to delete vehicle', true);
+    }
+  };
+
   return (
     <div className="page-container">
       <PageHead
@@ -141,6 +154,7 @@ export default function VehiclesPage({ openModal: propOpenModal, showToast: prop
                   <th>Plate number</th>
                   <th>Submitted</th>
                   <th>Status</th>
+                  <th style={{ width: '80px', textAlign: 'center' }}>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -158,11 +172,33 @@ export default function VehiclesPage({ openModal: propOpenModal, showToast: prop
                         <small className="status-note">{row.reason}</small>
                       )}
                     </td>
+                    <td data-label="Action" style={{ textAlign: 'center' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(row.id, row.plate)}
+                        title="Delete vehicle registration"
+                        style={{
+                          background: '#fee2e2',
+                          color: '#b91c1c',
+                          border: '1px solid #fca5a5',
+                          borderRadius: '6px',
+                          padding: '6px 10px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '0.85rem',
+                          fontWeight: 600
+                        }}
+                      >
+                        <i className="fa-solid fa-trash-can"></i>
+                      </button>
+                    </td>
                   </tr>
                 ))}
                 {rows.length === 0 && !loading && (
                   <tr>
-                    <td colSpan="4" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-soft, #64748b)' }}>
+                    <td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-soft, #64748b)' }}>
                       No vehicles registered yet. Add your first vehicle using the form.
                     </td>
                   </tr>

@@ -123,6 +123,22 @@ export default function AdminVehicleVerification() {
     }
   };
 
+  const handleDelete = async (id, plate) => {
+    if (!window.confirm(`Are you sure you want to permanently delete vehicle entry "${plate}" from the database?`)) {
+      return;
+    }
+    const updated = vehicles.filter((v) => v.id !== id);
+    setVehicles(updated);
+    saveVehicles(updated);
+
+    try {
+      await adminApi.deleteVehicle(id);
+    } catch (err) {
+      console.error('Failed to delete vehicle entry from backend:', err);
+      alert(err.message || 'Failed to delete vehicle entry');
+    }
+  };
+
   return (
     <section className="vehicle-verification-section parkwise-page" style={{ minHeight: 'auto', background: 'transparent' }}>
       <header className="page-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
@@ -236,6 +252,23 @@ export default function AdminVehicleVerification() {
                 >
                   <i className="fa-solid fa-circle-xmark" aria-hidden="true"></i>
                   Reject
+                </button>
+
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => handleDelete(vehicle.id, vehicle.plate)}
+                  title="Delete this vehicle entry"
+                  style={{
+                    minHeight: '38px',
+                    padding: '8px 14px',
+                    background: '#fee2e2',
+                    color: '#b91c1c',
+                    border: '1px solid #fca5a5'
+                  }}
+                >
+                  <i className="fa-solid fa-trash-can" aria-hidden="true"></i>
+                  Delete
                 </button>
               </div>
             </article>
