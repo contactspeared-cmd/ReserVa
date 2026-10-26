@@ -100,20 +100,24 @@
 
 /* ── Composite field row (name / dob) ── */
 .field-row {
-  width: 100%;
+  width: min(380px, 100%);
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  /* override the form > div centre rule */
+  justify-content: flex-start !important;
 }
-.field-row.three-col { }
 
 /* Inline field unit inside a composite row */
 .field-inline {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;         /* prevent flex children from blowing out */
   display: flex;
+  overflow: hidden;
 }
 /* Middle initial column is narrower */
 .field-inline.mid-initial {
-  flex: 0 0 72px;
+  flex: 0 0 66px;
+  min-width: 0;
 }
 
 /* ══════════════════════════════════════════
@@ -137,6 +141,12 @@
   font-size: 0.95rem;
   transition: 150ms ease;
 }
+/* Smaller icon box inside composite rows */
+.field-inline label {
+  width: 34px;
+  font-size: 0.8rem;
+}
+
 
 /* ══════════════════════════════════════════
    Input / Select
@@ -286,13 +296,18 @@
    ══════════════════════════════════════════ */
 @media (max-width: 520px) {
   .auth-page .wrapper {
-    padding: 28px 20px 24px;
+    padding: 28px 16px 24px;
     border-radius: 12px;
   }
+  /* On small screens stack name fields: First + M.I. on one row, Last below */
   .field-row {
     flex-wrap: wrap;
+    gap: 6px;
+  }
+  .field-inline {
+    flex: 1 1 120px;
   }
   .field-inline.mid-initial {
-    flex: 0 0 calc(50% - 4px);
+    flex: 0 0 62px;
   }
 }
