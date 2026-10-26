@@ -285,3 +285,41 @@ export const VEHICLE_TYPES = [
   { value: "bicycle", label: "Bicycle" },
   { value: "pwd", label: "PWD Accessible" }
 ];
+
+
+// ============================================================
+// FIGMA SAMPLE DATA (Step 4)
+// TEMP-MOCK: replace with API call
+// ============================================================
+
+// TEMP-MOCK: replace with API call
+export const figmaSlots = [
+  { id: "A-01", zone: "Zone A - Main Gate", location: "Near Security Office", type: "Car", status: "available" },
+  { id: "A-02", zone: "Zone A - Main Gate", location: "Near Security Office", type: "Car", status: "reserved" },
+  { id: "A-03", zone: "Zone A - Main Gate", location: "East Wing", type: "Car", status: "occupied" },
+  { id: "A-04", zone: "Zone A - Main Gate", location: "East Wing", type: "Car", status: "available" },
+  { id: "B-01", zone: "Zone B - Library", location: "Library Annex", type: "Motorcycle", status: "available" },
+  { id: "B-02", zone: "Zone B - Library", location: "Library Annex", type: "Motorcycle", status: "reserved" },
+];
+
+// TEMP-MOCK: replace with API call
+export const figmaVehicles = [
+  { owner: "Juan Dela Cruz", plate: "ABC 1234", type: "Car", model: "Toyota Vios", date: "Sep 20, 2025", status: "verified", reason: "" },
+  { owner: "Maria Santos", plate: "XYZ 567", type: "Motorcycle", model: "Honda Click", date: "Sep 22, 2025", status: "pending", reason: "" },
+  { owner: "Paolo Garcia", plate: "DEF 9087", type: "Car", model: "Honda City", date: "Sep 18, 2025", status: "rejected", reason: "Plate number not visible in uploaded OR/CR" },
+];
+
+// TEMP-MOCK: replace with API call
+export const figmaReservations = [
+  { user: "Juan Dela Cruz", slot: "A-02", plate: "ABC 1234", reserved: "Sep 24, 8:30 AM", expires: "Sep 24, 5:00 PM", status: "reserved" },
+  { user: "Maria Santos", slot: "B-02", plate: "XYZ 567", reserved: "Sep 24, 7:45 AM", expires: "Sep 24, 4:30 PM", status: "reserved" },
+  { user: "Paolo Garcia", slot: "A-03", plate: "DEF 9087", reserved: "Sep 24, 7:20 AM", expires: "Sep 24, 5:00 PM", status: "occupied" },
+  { user: "Ana Mendoza", slot: "A-01", plate: "GHI 5521", reserved: "Sep 23, 9:15 AM", expires: "Sep 23, 6:00 PM", status: "expired" },
+  { user: "Luis Ramos", slot: "B-01", plate: "JKL 204", reserved: "Sep 23, 8:00 AM", expires: "Sep 23, 3:00 PM", status: "cancelled" },
+];
+
+// TEMP-MOCK: replace with API call
+export const figmaZones = [
+  { name: "Zone A - Main Gate", location: "Main Gate, East Entrance", capacity: 20, type: "Car" },
+  { name: "Zone B - Library", location: "Library Annex", capacity: 10, type: "Motorcycle" }
+];
