@@ -20,8 +20,25 @@ export default function ForgotPassword() {
   return (
     <div className="auth-page">
       <div className="wrapper">
-        <h1>ReserVa</h1>
-        <p className="auth-subtitle">Password Recovery</p>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '16px' }}>
+          <img
+            src="/wmsu-seal.png"
+            alt="Western Mindanao State University Seal"
+            style={{
+              width: '84px',
+              height: '84px',
+              objectFit: 'contain',
+              marginBottom: '12px',
+              filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.15))'
+            }}
+          />
+          <h1 style={{ margin: 0, fontSize: '1.9rem', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--accent-color, #b91c1c)' }}>
+            WMSU ReserVa
+          </h1>
+          <p className="auth-subtitle" style={{ margin: '4px 0 0 0', fontSize: '0.88rem', color: '#64748b' }}>
+            Password Recovery
+          </p>
+        </div>
 
         {submitted ? (
           <div style={{ padding: '20px', maxWidth: '380px' }}>
