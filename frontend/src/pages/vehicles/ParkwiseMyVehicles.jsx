@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import ParkwiseSidebar from './ParkwiseSidebar';
-import { getVehicles, saveVehicles, vehicleIcon, formatDate } from './vehicleStore';
+import { getVehicles, saveVehicles, vehicleIcon, formatDate, getVehicleName } from './vehicleStore';
 import { userApi } from '../../services/api';
 import './parkwise.css';
 
@@ -21,19 +21,25 @@ export default function ParkwiseMyVehicles() {
       try {
         const res = await userApi.getMyVehicles();
         if (res?.vehicles && res.vehicles.length > 0) {
-          const mapped = res.vehicles.map((v) => ({
-            id: v.id,
-            plate: v.plate_number,
-            type: v.vehicle_type,
-            make: v.model ? v.model.split(' ')[0] : 'Campus',
-            model: v.model || v.vehicle_type,
-            color: 'Registered',
-            status: v.verification_status
-              ? (v.verification_status.charAt(0).toUpperCase() + v.verification_status.slice(1))
-              : 'Pending',
-            reason: v.rejection_reason || '',
-            createdAt: v.created_at || new Date().toISOString()
-          }));
+          const mapped = res.vehicles.map((v) => {
+            const rawModel = (v.model || '').trim();
+            const parts = rawModel.split(/\s+/);
+            const make = parts[0] || 'Campus';
+            const modelWithoutMake = parts.slice(1).join(' ');
+            return {
+              id: v.id,
+              plate: v.plate_number,
+              type: v.vehicle_type,
+              make: make,
+              model: modelWithoutMake || rawModel || v.vehicle_type,
+              color: 'Registered',
+              status: v.verification_status
+                ? (v.verification_status.charAt(0).toUpperCase() + v.verification_status.slice(1))
+                : 'Pending',
+              reason: v.rejection_reason || '',
+              createdAt: v.created_at || new Date().toISOString()
+            };
+          });
           setVehicles(mapped);
           saveVehicles(mapped);
         }
@@ -127,7 +133,7 @@ export default function ParkwiseMyVehicles() {
 
                   <div>
                     <div className="vehicle-name">
-                      {vehicle.make} {vehicle.model}
+                      {getVehicleName(vehicle)}
                     </div>
 
                     <div className="vehicle-meta">

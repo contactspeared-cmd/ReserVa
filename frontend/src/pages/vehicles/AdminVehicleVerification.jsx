@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getVehicles, saveVehicles, vehicleIcon, formatDate } from './vehicleStore';
+import { getVehicles, saveVehicles, vehicleIcon, formatDate, getVehicleName } from './vehicleStore';
 import { adminApi } from '../../services/api';
 import './parkwise.css';
 
@@ -31,8 +31,8 @@ export default function AdminVehicleVerification() {
             return {
               id: v.id,
               type: v.vehicle_type ? (v.vehicle_type.charAt(0).toUpperCase() + v.vehicle_type.slice(1)) : 'Sedan',
-              make: v.model ? v.model.split(' ')[0] : 'Vehicle',
-              model: v.model || '',
+              make: v.model ? v.model.trim().split(/\s+/)[0] : 'Vehicle',
+              model: v.model ? (v.model.trim().split(/\s+/).slice(1).join(' ') || v.model.trim()) : '',
               color: 'Campus Registered',
               plate: v.plate_number,
               owner: v.owner_name || 'Campus Member',
@@ -203,7 +203,7 @@ export default function AdminVehicleVerification() {
 
                 <div>
                   <div className="vehicle-name" style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main, #0f172a)', marginBottom: '4px' }}>
-                    {vehicle.make} {vehicle.model}
+                    {getVehicleName(vehicle)}
                   </div>
 
                   <p style={{ margin: '0 0 6px' }}>

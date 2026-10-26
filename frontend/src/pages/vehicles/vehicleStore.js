@@ -43,3 +43,16 @@ export function formatDate(value) {
   }
   return date.toLocaleDateString();
 }
+
+export function getVehicleName(vehicle) {
+  if (!vehicle) return 'Vehicle';
+  const make = (vehicle.make || '').trim();
+  const model = (vehicle.model || '').trim();
+  if (!make && !model) return 'Vehicle';
+  if (!make) return model;
+  if (!model) return make;
+  if (model.toLowerCase().startsWith(make.toLowerCase())) {
+    return model;
+  }
+  return `${make} ${model}`;
+}
