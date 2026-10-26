@@ -20,7 +20,7 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Extract user identity from request headers (set by frontend api client)
+// Extract user identity from request headers (sent by frontend API client)
 app.use((req, res, next) => {
   const userId = req.headers['x-user-id'];
   const userRole = req.headers['x-user-role'];
@@ -30,8 +30,7 @@ app.use((req, res, next) => {
       role: userRole || 'user'
     };
   } else {
-    // Safe fallback so req.user.role doesn't crash controllers
-    req.user = { id: 1, role: 'admin' };
+    req.user = null;
   }
   next();
 });

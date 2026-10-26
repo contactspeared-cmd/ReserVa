@@ -1,13 +1,21 @@
 import { Router } from 'express';
 import { reservationController } from '../controllers/reservationController.js';
+import { requireUser, requireAdmin } from '../middleware/roleGuard.js';
 
 const router = Router();
 
+// General list (admins see all, users see only their own)
 router.get('/', reservationController.listReservations);
-router.get('/mine', reservationController.listReservations);
-router.post('/', reservationController.createReservation);
+
+// User-only reservation routes (Admins strictly blocked from user booking)
+router.get('/mine', requireUser, reservationController.listReservations);
+router.post('/', requireUser, reservationController.createReservation);
+
+// Cancellation (owner or admin)
 router.patch('/:id/cancel', reservationController.cancelReservation);
-router.patch('/:id/status', reservationController.updateReservationStatus);
-router.delete('/:id', reservationController.deleteReservation);
+
+// Admin-only management routes
+router.patch('/:id/status', requireAdmin, reservationController.updateReservationStatus);
+router.delete('/:id', requireAdmin, reservationController.deleteReservation);
 
 export default router;
