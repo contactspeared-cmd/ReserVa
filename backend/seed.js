@@ -11,7 +11,7 @@ const DEMO_ACCOUNTS = [
     role: "user"
   },
   {
-    name: "Admin Reyes",
+    name: "Admin",
     email: "admin@reserva.demo",
     password: "Admin@12345",
     role: "admin"
