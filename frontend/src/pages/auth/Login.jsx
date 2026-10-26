@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Field, { LockIcon } from './Field';
+import Field, { LockIcon, EmailIcon } from './Field';
 import { validateLogin } from './validation';
 import { useAuth } from '../../context/AuthContext';
 import { Icon } from '../../components/common/Icons';
@@ -67,8 +67,8 @@ export default function Login({ onSwitch }) {
             id="email-input"
             name="email"
             type="email"
-            placeholder="Campus Email"
-            icon={<span>@</span>}
+            placeholder="E-mail"
+            icon={<EmailIcon />}
             value={values.email}
             onChange={handleChange}
             invalid={errors.invalid.email}

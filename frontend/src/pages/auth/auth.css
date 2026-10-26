@@ -1,205 +1,298 @@
 :root {
-  /* light black, shaded from top to bottom */
-  --base-color: #151a17;
-  --base-shade: #0f1311;
-  --surface-color: #1d2420;
-  --surface-raised: #252e29;
-  --border-color: #2e3832;
+  /* ── Surface (white card on red gradient bg) ── */
+  --base-shade:     #7f1d1d;
+  --surface-color:  #ffffff;
+  --surface-raised: #fff1f2;
+  --border-color:   #fca5a5;
 
-  /* green */
-  --accent-color: var(--primary, #b91c1c);
-  --accent-soft: rgba(185, 28, 28, 0.35);
-  --accent-faint: rgba(185, 28, 28, 0.12);
+  /* ── Brand red ── */
+  --accent-color:   #b91c1c;
+  --accent-dark:    #991b1b;
+  --accent-soft:    rgba(185, 28, 28, 0.25);
+  --accent-faint:   rgba(185, 28, 28, 0.10);
 
-  /* text */
-  --text-color: #e7f5ec;
-  --muted-color: #85988c;
+  /* ── Text ── */
+  --text-color:  #1e1e1e;
+  --muted-color: #6b7280;
 
-  /* feedback */
-  --error-color: var(--danger, #dc2626);
-  --error-soft: rgba(255, 107, 122, 0.35);
+  /* ── Feedback ── */
+  --error-color: #dc2626;
+  --error-soft:  rgba(220, 38, 38, 0.25);
 }
 
+/* ════════════════════════════════════════════
+   Page shell — deep red radial bg, card centered
+   ════════════════════════════════════════════ */
 .auth-page {
   min-height: 100vh;
-  background-color: var(--base-shade);
-  background-image: linear-gradient(rgba(15, 19, 17, 0.55), rgba(15, 19, 17, 0.55)),
-    radial-gradient(ellipse at 80% 50%, #7f1d1d 0%, #0c1511 70%);
-  background-size: cover;
-  background-position: right;
+  background: radial-gradient(ellipse at 60% 40%, #991b1b 0%, #450a0a 100%);
   display: flex;
-  justify-content: flex-start;
-  align-items: stretch;
-  color: var(--text-color);
+  justify-content: center;
+  align-items: center;
+  padding: 32px 16px;
   font-family: "Inter", system-ui, -apple-system, sans-serif;
+  color: var(--text-color);
 }
 
+/* ── White card ── */
 .auth-page .wrapper {
   box-sizing: border-box;
-  background: linear-gradient(165deg, var(--surface-color) 0%, var(--base-color) 45%, var(--base-shade) 100%);
-  min-height: 100vh;
-  width: max(40%, 540px);
-  padding: 30px 24px;
-  border-radius: 0 20px 20px 0;
-  border-right: 1px solid var(--border-color);
-  box-shadow: 0 0 60px var(--accent-faint), 12px 0 40px rgba(0, 0, 0, 0.45);
+  background: var(--surface-color);
+  width: min(480px, 100%);
+  padding: 40px 36px 36px;
+  border-radius: 16px;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.35);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   text-align: center;
 }
 
+/* ── Brand heading ── */
 .auth-page h1 {
-  font-size: 2.2rem;
-  font-weight: 700;
+  font-size: 2rem;
+  font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--accent-color);
-  text-shadow: 0 0 18px var(--accent-soft), 0 0 42px var(--accent-faint);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .auth-subtitle {
   color: var(--muted-color);
-  font-size: 0.95rem;
-  margin-bottom: 12px;
+  font-size: 0.9rem;
+  margin-bottom: 8px;
 }
 
+/* ── Section labels above composite rows ── */
+.field-group-label {
+  width: min(380px, 100%);
+  text-align: left;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted-color);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: -4px;
+}
+.field-group-label .req {
+  color: var(--accent-color);
+}
+
+/* ══════════════════════════════════════════
+   Form layout
+   ══════════════════════════════════════════ */
 .auth-page form {
   width: min(380px, 100%);
   margin-top: 14px;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
+/* Standard single-field row */
 .auth-page form > div {
   width: 100%;
   display: flex;
   justify-content: center;
 }
 
-.auth-page form label {
+/* ── Composite field row (name / dob) ── */
+.field-row {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+}
+.field-row.three-col { }
+
+/* Inline field unit inside a composite row */
+.field-inline {
+  flex: 1;
+  display: flex;
+}
+/* Middle initial column is narrower */
+.field-inline.mid-initial {
+  flex: 0 0 72px;
+}
+
+/* ══════════════════════════════════════════
+   Label (icon box)
+   ══════════════════════════════════════════ */
+.auth-page form label,
+.field-inline label {
   flex-shrink: 0;
-  height: 48px;
-  width: 48px;
+  height: 46px;
+  width: 42px;
   box-sizing: border-box;
   background-color: var(--surface-raised);
-  border: 1px solid var(--border-color);
+  border: 1.5px solid var(--border-color);
   border-right: none;
-  border-radius: 10px 0 0 10px;
-  fill: var(--accent-color);
+  border-radius: 8px 0 0 8px;
   color: var(--accent-color);
+  fill: var(--accent-color);
   display: flex;
   justify-content: center;
   align-items: center;
-  font-size: 1.3rem;
-  font-weight: 500;
+  font-size: 0.95rem;
   transition: 150ms ease;
 }
 
+/* ══════════════════════════════════════════
+   Input / Select
+   ══════════════════════════════════════════ */
 .auth-page form input,
-.auth-page form select {
+.auth-page form select,
+.field-inline input,
+.field-inline select {
   box-sizing: border-box;
   flex-grow: 1;
   min-width: 0;
-  height: 48px;
-  padding: 0.8em 1em;
+  height: 46px;
+  padding: 0 12px;
   font: inherit;
+  font-size: 0.9rem;
   color: var(--text-color);
-  border-radius: 0 10px 10px 0;
-  border: 1px solid var(--border-color);
+  border-radius: 0 8px 8px 0;
+  border: 1.5px solid var(--border-color);
   border-left: none;
-  background-color: var(--surface-color);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+  background-color: #fff;
   transition: 150ms ease;
 }
 
-.auth-page form input:hover,
-.auth-page form select:hover {
-  border-color: var(--accent-soft);
-}
-
-.auth-page form input:focus,
-.auth-page form select:focus {
-  outline: none;
-  border-color: var(--accent-color);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35), 0 0 14px var(--accent-soft);
-}
-
-.auth-page div:has(input:focus) > label {
-  border-color: var(--accent-color);
-  background-color: var(--accent-faint);
-  box-shadow: 0 0 14px var(--accent-soft);
-}
-
-.auth-page form input::placeholder {
+.auth-page form input::placeholder,
+.field-inline input::placeholder {
   color: var(--muted-color);
   opacity: 1;
 }
 
-.auth-page form input:-webkit-autofill {
+.auth-page form input:hover,
+.auth-page form select:hover,
+.field-inline input:hover,
+.field-inline select:hover {
+  border-color: var(--accent-soft);
+}
+
+.auth-page form input:focus,
+.auth-page form select:focus,
+.field-inline input:focus,
+.field-inline select:focus {
+  outline: none;
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 3px var(--accent-faint);
+}
+
+/* Label glow when sibling input is focused */
+.auth-page div:has(input:focus) > label,
+.auth-page div:has(select:focus) > label,
+.field-inline:has(input:focus) label,
+.field-inline:has(select:focus) label {
+  border-color: var(--accent-color);
+  background-color: var(--accent-faint);
+}
+
+/* Auto-fill override */
+.auth-page form input:-webkit-autofill,
+.field-inline input:-webkit-autofill {
   -webkit-text-fill-color: var(--text-color);
-  box-shadow: inset 0 0 0 100px var(--surface-color);
+  box-shadow: inset 0 0 0 100px #fff;
   caret-color: var(--text-color);
 }
 
-.auth-page form button {
-  margin-top: 10px;
+/* ══════════════════════════════════════════
+   Submit button
+   ══════════════════════════════════════════ */
+.auth-page form button[type="submit"] {
+  margin-top: 8px;
   border: none;
-  border-radius: 1000px;
-  padding: 0.75em 3.5em;
-  background-color: var(--accent-color);
-  color: var(--base-shade);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 0 16px var(--accent-soft);
-  transition: 150ms ease;
+  border-radius: 999px;
+  padding: 0.75em 2em;
   width: 100%;
+  background-color: var(--accent-color);
+  color: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 14px var(--accent-soft);
+  transition: 150ms ease;
 }
-
-.auth-page form button:hover {
-  box-shadow: 0 0 28px var(--accent-color);
+.auth-page form button[type="submit"]:hover {
+  background-color: var(--accent-dark);
+  box-shadow: 0 6px 20px var(--accent-soft);
   transform: translateY(-1px);
 }
+.auth-page form button[type="submit"]:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
 
+/* ── Links ── */
 .auth-page a {
   text-decoration: none;
   color: var(--accent-color);
+  font-weight: 600;
 }
-
 .auth-page a:hover {
   text-decoration: underline;
-  text-shadow: 0 0 10px var(--accent-soft);
+  color: var(--accent-dark);
 }
 
-@media (max-width: 900px) {
-  .auth-page .wrapper {
-    width: 100%;
-    border-radius: 0;
-    border-right: none;
-  }
-}
-
-.auth-page form div.incorrect label {
-  border-color: var(--error-color);
-  background-color: rgba(255, 107, 122, 0.12);
-  color: var(--error-color);
-  fill: var(--error-color);
-  box-shadow: 0 0 12px var(--error-soft);
-}
-
-.auth-page form div.incorrect input {
-  border-color: var(--error-color);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35), 0 0 12px var(--error-soft);
-}
-
+/* ══════════════════════════════════════════
+   Error / validation states
+   ══════════════════════════════════════════ */
 #error-message {
   color: var(--error-color);
-  text-shadow: 0 0 10px var(--error-soft);
   min-height: 1.2rem;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  width: min(380px, 100%);
+  text-align: left;
+}
+
+/* Field-level error highlight */
+.auth-page form div.incorrect label,
+.field-inline.incorrect label {
+  border-color: var(--error-color);
+  background-color: rgba(220, 38, 38, 0.08);
+  color: var(--error-color);
+  fill: var(--error-color);
+}
+.auth-page form div.incorrect input,
+.auth-page form div.incorrect select,
+.field-inline.incorrect input,
+.field-inline.incorrect select {
+  border-color: var(--error-color);
+  box-shadow: 0 0 0 3px var(--error-soft);
+}
+
+/* Alert box (server errors) */
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+.alert-error {
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: var(--error-color);
+}
+
+/* ══════════════════════════════════════════
+   Responsive
+   ══════════════════════════════════════════ */
+@media (max-width: 520px) {
+  .auth-page .wrapper {
+    padding: 28px 20px 24px;
+    border-radius: 12px;
+  }
+  .field-row {
+    flex-wrap: wrap;
+  }
+  .field-inline.mid-initial {
+    flex: 0 0 calc(50% - 4px);
+  }
 }

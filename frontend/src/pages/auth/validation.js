@@ -1,18 +1,36 @@
 // Pure validation helpers: each returns { messages: string[], invalid: { fieldName: true } }
 
-const isEmpty = (v) => v == null || v.trim() === ''
+const isEmpty = (v) => v == null || String(v).trim() === ''
 
-export function validateSignup({ firstname, email, password, repeatPassword }) {
+export function validateSignup({ firstName, middleInitial, lastName, email, idNumber, dobMonth, dobDay, dobYear, password, repeatPassword }) {
   const messages = []
   const invalid = {}
 
-  if (isEmpty(firstname)) {
-    messages.push('Firstname is required')
-    invalid.firstname = true
+  if (isEmpty(firstName)) {
+    messages.push('First name is required')
+    invalid.firstName = true
+  }
+  // middleInitial is optional — no validation required
+  if (isEmpty(lastName)) {
+    messages.push('Last name is required')
+    invalid.lastName = true
   }
   if (isEmpty(email)) {
-    messages.push('Email is required')
+    messages.push('E-mail is required')
     invalid.email = true
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    messages.push('Please enter a valid e-mail address')
+    invalid.email = true
+  }
+  if (isEmpty(idNumber)) {
+    messages.push('ID number is required')
+    invalid.idNumber = true
+  }
+  if (isEmpty(dobMonth) || isEmpty(dobDay) || isEmpty(dobYear)) {
+    messages.push('Date of birth is required')
+    if (isEmpty(dobMonth)) invalid.dobMonth = true
+    if (isEmpty(dobDay))   invalid.dobDay = true
+    if (isEmpty(dobYear))  invalid.dobYear = true
   }
   if (isEmpty(password)) {
     messages.push('Password is required')
@@ -21,8 +39,8 @@ export function validateSignup({ firstname, email, password, repeatPassword }) {
     messages.push('Password must have at least 8 characters')
     invalid.password = true
   }
-  if (password !== repeatPassword) {
-    messages.push('Password does not match repeated password')
+  if (!isEmpty(password) && password !== repeatPassword) {
+    messages.push('Passwords do not match')
     invalid.password = true
     invalid.repeatPassword = true
   }
@@ -35,7 +53,7 @@ export function validateLogin({ email, password }) {
   const invalid = {}
 
   if (isEmpty(email)) {
-    messages.push('Email is required')
+    messages.push('E-mail is required')
     invalid.email = true
   }
   if (isEmpty(password)) {
