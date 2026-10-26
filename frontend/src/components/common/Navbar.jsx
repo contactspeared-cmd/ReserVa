@@ -78,7 +78,6 @@ export function Navbar({ role = "user", currentUser, onLogout }) {
           ))}
 
           <div className="mobile-profile">
-            <span className="avatar">{initials}</span>
             <div>
               <strong>{displayName}</strong>
               <small>{role === "admin" ? "Administrator" : "Student"}</small>
@@ -95,7 +94,6 @@ export function Navbar({ role = "user", currentUser, onLogout }) {
         </nav>
 
         <div className="nav-user">
-          <span className="avatar">{initials}</span>
           <div>
             <strong>{displayName}</strong>
             {role === "admin" && <small>ADMIN</small>}
