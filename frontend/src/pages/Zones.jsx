@@ -72,7 +72,7 @@ export default function Zones() {
                     <td>{zs.length} / {z.capacity}</td>
                     <td>{free}</td>
                     <td className="actions">
-                      <button className="btn btn-sm" onClick={() => openForm(z)}><i className="fa-solid fa-pen-to-square" style={{ marginRight: "4px" }} aria-hidden="true" />Edit</button>
+                      <button className="btn btn-sm btn-secondary" onClick={() => openForm(z)}><i className="fa-solid fa-pen-to-square" style={{ marginRight: "4px" }} aria-hidden="true" />Edit</button>
                       <button className="btn btn-sm btn-danger" onClick={() => remove(z)}><i className="fa-solid fa-trash-can" style={{ marginRight: "4px" }} aria-hidden="true" />Delete</button>
                     </td>
                   </tr>

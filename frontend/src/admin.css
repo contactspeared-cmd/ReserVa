@@ -129,33 +129,68 @@ select:focus-visible {
   border-color: var(--n300, #cbd5e1);
 }
 
+/* Primary — WMSU Crimson Red */
 .btn-primary {
-  background: var(--main);
-  border-color: var(--main);
-  color: var(--white);
-  box-shadow: 0 1px 2px rgba(185, 28, 28, 0.2);
+  background: var(--main, #b91c1c);
+  border-color: var(--main, #b91c1c);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(185, 28, 28, 0.28);
 }
 
 .btn-primary:hover {
-  background: var(--main-dark);
-  border-color: var(--main-dark);
-  box-shadow: 0 2px 6px rgba(185, 28, 28, 0.3);
+  background: var(--main-dark, #991b1b);
+  border-color: var(--main-dark, #991b1b);
+  box-shadow: 0 4px 12px rgba(185, 28, 28, 0.35);
+  transform: translateY(-1px);
 }
 
+.btn-primary:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 3px rgba(185, 28, 28, 0.25);
+}
+
+/* Secondary / Edit — red outline style */
+.btn-secondary {
+  background: #fff1f2;
+  border-color: #fca5a5;
+  color: var(--main, #b91c1c);
+  font-weight: 600;
+}
+
+.btn-secondary:hover {
+  background: #fee2e2;
+  border-color: var(--main, #b91c1c);
+}
+
+/* Danger */
 .btn-danger {
-  color: var(--danger);
+  color: var(--danger, #dc2626);
   border-color: #fca5a5;
   background: #ffffff;
 }
 
 .btn-danger:hover {
-  background: var(--danger-soft);
-  border-color: var(--danger);
+  background: var(--danger-soft, #fee2e2);
+  border-color: var(--danger, #dc2626);
 }
 
 .btn-sm {
   padding: 5px 12px;
   font-size: 0.825rem;
+}
+
+/* Edit buttons globally use red-outline style */
+.btn.btn-edit,
+table.data .actions .btn:not(.btn-danger):not(.btn-primary) {
+  background: #fff1f2;
+  border-color: #fca5a5;
+  color: var(--main, #b91c1c);
+  font-weight: 600;
+}
+
+table.data .actions .btn:not(.btn-danger):not(.btn-primary):hover {
+  background: #fee2e2;
+  border-color: var(--main, #b91c1c);
 }
 
 /* ------------------------------------------------------------
@@ -410,4 +445,66 @@ td.actions {
   justify-content: flex-end;
   gap: 10px;
   margin-top: 20px;
+}
+
+/* ────────────────────────────────────────────
+   Admin Dashboard Enhanced Theme Extensions
+   Appended to admin.css — WMSU Crimson Red
+──────────────────────────────────────────── */
+
+/* Page-level enhanced heading */
+.page-head h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-head h1::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 28px;
+  background: var(--main, #b91c1c);
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* Modal close button */
+.modal-head .btn {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+  font-size: 0.82rem;
+  padding: 4px 12px;
+}
+
+.modal-head .btn:hover {
+  background: #b91c1c;
+  color: #ffffff;
+  border-color: #b91c1c;
+}
+
+/* Table action cell gap */
+table.data .actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Badge enhanced */
+.badge-admin {
+  background: #fff1f2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+
+/* Stat card accent */
+.stat-card-accent {
+  border-left: 4px solid var(--main, #b91c1c);
+}
+
+/* Card header accent line */
+.card > h3 {
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--main-soft, #fff1f2);
 }
