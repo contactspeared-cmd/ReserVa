@@ -46,7 +46,7 @@ export default function Zones() {
       </div>
 
       <div className="toolbar">
-        <button className="btn btn-primary" onClick={() => openForm(null)}>Add zone</button>
+        <button className="btn btn-primary" onClick={() => openForm(null)}><i className="fa-solid fa-plus" style={{ marginRight: "6px" }} aria-hidden="true" />Add zone</button>
       </div>
 
       <div className="card table-wrap">
@@ -72,8 +72,8 @@ export default function Zones() {
                     <td>{zs.length} / {z.capacity}</td>
                     <td>{free}</td>
                     <td className="actions">
-                      <button className="btn btn-sm" onClick={() => openForm(z)}>Edit</button>
-                      <button className="btn btn-sm btn-danger" onClick={() => remove(z)}>Delete</button>
+                      <button className="btn btn-sm" onClick={() => openForm(z)}><i className="fa-solid fa-pen-to-square" style={{ marginRight: "4px" }} aria-hidden="true" />Edit</button>
+                      <button className="btn btn-sm btn-danger" onClick={() => remove(z)}><i className="fa-solid fa-trash-can" style={{ marginRight: "4px" }} aria-hidden="true" />Delete</button>
                     </td>
                   </tr>
                 );

@@ -21,11 +21,26 @@ export default function Sidebar() {
       </div>
 
       <nav>
-        <NavLink to="/admin" end>📊 Dashboard</NavLink>
-        <NavLink to="/admin/zones">📍 Zones</NavLink>
-        <NavLink to="/admin/slots">🅿️ Slots</NavLink>
-        <NavLink to="/admin/reservations">📋 Reservations</NavLink>
-        <NavLink to="/admin/vehicles">🚘 Vehicle Verification</NavLink>
+        <NavLink to="/admin" end>
+          <i className="fa-solid fa-chart-line" style={{ width: '22px' }} aria-hidden="true" />
+          Dashboard
+        </NavLink>
+        <NavLink to="/admin/zones">
+          <i className="fa-solid fa-map-location-dot" style={{ width: '22px' }} aria-hidden="true" />
+          Zones
+        </NavLink>
+        <NavLink to="/admin/slots">
+          <i className="fa-solid fa-square-parking" style={{ width: '22px' }} aria-hidden="true" />
+          Slots
+        </NavLink>
+        <NavLink to="/admin/reservations">
+          <i className="fa-solid fa-clipboard-list" style={{ width: '22px' }} aria-hidden="true" />
+          Reservations
+        </NavLink>
+        <NavLink to="/admin/vehicles">
+          <i className="fa-solid fa-car-side" style={{ width: '22px' }} aria-hidden="true" />
+          Vehicle Verification
+        </NavLink>
       </nav>
 
       <div style={{ marginTop: 'auto', paddingTop: '24px', borderTop: '1px solid #334155', display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -42,12 +57,16 @@ export default function Sidebar() {
             cursor: 'pointer',
             padding: '8px 10px',
             borderRadius: '6px',
-            transition: 'color 0.15s ease'
+            transition: 'color 0.15s ease',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
           }}
           onMouseEnter={(e) => { e.currentTarget.style.color = '#ffffff'; }}
           onMouseLeave={(e) => { e.currentTarget.style.color = '#94a3b8'; }}
         >
-          🚪 Sign Out
+          <i className="fa-solid fa-right-from-bracket" aria-hidden="true" />
+          Sign Out
         </button>
       </div>
     </aside>

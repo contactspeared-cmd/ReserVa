@@ -67,7 +67,7 @@ export default function Slots() {
           <option value="reserved">Reserved</option>
           <option value="occupied">Occupied</option>
         </select>
-        <button className="btn btn-primary push" onClick={() => openForm(null)}>Add slot</button>
+        <button className="btn btn-primary push" onClick={() => openForm(null)}><i className="fa-solid fa-plus" style={{ marginRight: "6px" }} aria-hidden="true" />Add slot</button>
       </div>
 
       <div className="card table-wrap">
@@ -88,8 +88,8 @@ export default function Slots() {
                     <td>{z?.vehicleType}</td>
                     <td><StatusBadge status={slotStatus(s.id)} /></td>
                     <td className="actions">
-                      <button className="btn btn-sm" onClick={() => openForm(s)}>Edit</button>
-                      <button className="btn btn-sm btn-danger" onClick={() => remove(s)}>Delete</button>
+                      <button className="btn btn-sm" onClick={() => openForm(s)}><i className="fa-solid fa-pen-to-square" style={{ marginRight: "4px" }} aria-hidden="true" />Edit</button>
+                      <button className="btn btn-sm btn-danger" onClick={() => remove(s)}><i className="fa-solid fa-trash-can" style={{ marginRight: "4px" }} aria-hidden="true" />Delete</button>
                     </td>
                   </tr>
                 );

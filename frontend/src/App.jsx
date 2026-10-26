@@ -77,13 +77,13 @@ export default function App() {
                 <Route path="/admin/reservations" element={<Reservations />} />
                 <Route path="/admin/zones" element={<Zones />} />
                 <Route path="/admin/slots" element={<Slots />} />
+                <Route path="/admin/vehicles" element={<AdminVehicleVerification />} />
+                <Route path="/admin/vehicle-verification" element={<AdminVehicleVerification />} />
 
                 {/* Direct fallback routes */}
                 <Route path="/dashboard" element={<Navigate to="/admin" replace />} />
                 <Route path="/zones" element={<Navigate to="/admin/zones" replace />} />
               </Route>
-              <Route path="/admin/vehicles" element={<AdminVehicleVerification />} />
-              <Route path="/admin/vehicle-verification" element={<AdminVehicleVerification />} />
             </Route>
 
             {/* 404 Not Found Page */}

@@ -1,41 +1,86 @@
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useParking } from "../components/ParkingContext";
 import { StatusBadge } from "../components/ui";
+import { getVehicles } from "./vehicles/vehicleStore";
+import { adminApi } from "../services/api";
 
 export default function Dashboard() {
   const { zones, slots, reservations, slotStatus, getSlot } = useParking();
+  const [vehicles, setVehicles] = useState(getVehicles);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadVehicles() {
+      try {
+        const res = await adminApi.getAllVehicles();
+        if (isMounted && res?.vehicles && res.vehicles.length > 0) {
+          setVehicles(res.vehicles);
+        }
+      } catch {
+        // Fallback to local store
+      }
+    }
+    loadVehicles();
+    return () => { isMounted = false; };
+  }, []);
 
   const count = (s) => slots.filter((x) => slotStatus(x.id) === s).length;
   const expired = reservations.filter((r) => r.status === "expired").length;
 
+  const pendingVehicles = vehicles.filter((v) => {
+    const s = (v.status || v.verification_status || '').toLowerCase();
+    return s === 'pending';
+  });
+
   const stats = [
-    { label: "Total slots", value: slots.length },
-    { label: "Available", value: count("available") },
-    { label: "Reserved", value: count("reserved") },
-    { label: "Occupied", value: count("occupied") },
-    { label: "Expired reservations", value: expired },
+    { label: "Total slots", value: slots.length, icon: "fa-square-parking", color: "var(--primary, #b91c1c)" },
+    { label: "Available", value: count("available"), icon: "fa-circle-check", color: "#15803d" },
+    { label: "Reserved", value: count("reserved"), icon: "fa-clock", color: "#b45309" },
+    { label: "Occupied", value: count("occupied"), icon: "fa-car-side", color: "#dc2626" },
+    { label: "Expired", value: expired, icon: "fa-triangle-exclamation", color: "#64748b" },
+    { label: "Pending Vehicles", value: pendingVehicles.length, icon: "fa-id-card", color: "#b45309", link: "/admin/vehicles" },
   ];
 
   const recent = [...reservations].slice(-5).reverse();
+  const pendingQueue = pendingVehicles.slice(0, 4);
 
   return (
     <section>
-      <div className="page-head">
-        <h1>Dashboard</h1>
-        <p>Live overview of parking availability.</p>
+      <div className="page-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
+        <div>
+          <h1>Dashboard</h1>
+          <p>Live overview of campus parking availability and vehicle review queues.</p>
+        </div>
+        <Link to="/admin/vehicles" className="btn btn-primary" style={{ padding: '8px 16px', fontSize: '0.875rem' }}>
+          <i className="fa-solid fa-car-side" style={{ marginRight: '6px' }}></i>
+          Review Vehicles ({pendingVehicles.length})
+        </Link>
       </div>
 
-      <div className="stats">
+      <div className="stats" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
         {stats.map((s) => (
           <div className="card stat" key={s.label}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <span style={{ margin: 0 }}>{s.label}</span>
+              <i className={`fa-solid ${s.icon}`} style={{ color: s.color, fontSize: '1.1rem' }} aria-hidden="true" />
+            </div>
             <strong>{s.value}</strong>
-            <span>{s.label}</span>
+            {s.link && (
+              <Link to={s.link} style={{ fontSize: '0.78rem', color: 'var(--primary, #b91c1c)', textDecoration: 'none', fontWeight: 600, marginTop: '6px', display: 'inline-block' }}>
+                Open queue &rarr;
+              </Link>
+            )}
           </div>
         ))}
       </div>
 
       <div className="grid-2">
         <div className="card">
-          <h3>Zone usage</h3>
+          <h3>
+            <i className="fa-solid fa-chart-simple" style={{ color: 'var(--primary, #b91c1c)', marginRight: '8px' }}></i>
+            Zone usage
+          </h3>
           {zones.length === 0 && <p className="empty">No zones yet.</p>}
           {zones.map((z) => {
             const zs = slots.filter((s) => s.zoneId === z.id);
@@ -54,7 +99,15 @@ export default function Dashboard() {
         </div>
 
         <div className="card">
-          <h3>Recent reservations</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+            <h3 style={{ margin: 0 }}>
+              <i className="fa-solid fa-clock-rotate-left" style={{ color: 'var(--primary, #b91c1c)', marginRight: '8px' }}></i>
+              Recent reservations
+            </h3>
+            <Link to="/admin/reservations" style={{ fontSize: '0.8rem', color: 'var(--primary, #b91c1c)', textDecoration: 'none', fontWeight: 600 }}>
+              View all &rarr;
+            </Link>
+          </div>
           <table className="data">
             <thead>
               <tr><th>User</th><th>Slot</th><th>Status</th></tr>
@@ -67,9 +120,77 @@ export default function Dashboard() {
                   <td><StatusBadge status={r.status} /></td>
                 </tr>
               ))}
+              {recent.length === 0 && (
+                <tr>
+                  <td colSpan="3" style={{ textAlign: 'center', color: 'var(--text-soft, #64748b)', padding: '16px' }}>
+                    No recent reservations.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Vehicle Verification section as part of the admin dashboard */}
+      <div className="card" style={{ marginTop: '20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+          <div>
+            <h3 style={{ margin: '0 0 4px', fontSize: '1.1rem', fontWeight: 700 }}>
+              <i className="fa-solid fa-shield-halved" style={{ color: 'var(--primary, #b91c1c)', marginRight: '8px' }}></i>
+              Vehicle Verification Queue
+            </h3>
+            <p style={{ margin: 0, color: 'var(--text-soft, #64748b)', fontSize: '0.875rem' }}>
+              Pending submissions awaiting university permit approval.
+            </p>
+          </div>
+          <Link to="/admin/vehicles" className="btn btn-sm btn-primary">
+            <i className="fa-solid fa-arrow-up-right-from-square" style={{ marginRight: '6px' }}></i>
+            Manage All ({vehicles.length})
+          </Link>
+        </div>
+
+        {pendingQueue.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '24px 16px', color: 'var(--text-soft, #64748b)', fontSize: '0.9rem' }}>
+            <i className="fa-solid fa-circle-check" style={{ color: '#15803d', fontSize: '1.8rem', display: 'block', marginBottom: '8px' }}></i>
+            All submitted vehicles have been reviewed!
+          </div>
+        ) : (
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Plate</th>
+                <th>Owner</th>
+                <th>Model</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pendingQueue.map((v) => (
+                <tr key={v.id}>
+                  <td><strong>{v.plate || v.plate_number}</strong></td>
+                  <td>{v.owner || v.owner_name || 'Campus Member'}</td>
+                  <td>{v.model || v.make || 'Vehicle'}</td>
+                  <td>{v.type || v.vehicle_type || 'Car'}</td>
+                  <td>
+                    <span className="badge badge-reserved">
+                      <i className="fa-solid fa-clock" style={{ marginRight: '4px', fontSize: '10px' }}></i>
+                      Pending
+                    </span>
+                  </td>
+                  <td>
+                    <Link to="/admin/vehicles" className="btn btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem' }}>
+                      <i className="fa-solid fa-magnifying-glass" style={{ marginRight: '4px' }}></i>
+                      Review
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </section>
   );

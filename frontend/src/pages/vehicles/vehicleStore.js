@@ -1,3 +1,5 @@
+import React from 'react';
+
 export const STORAGE_KEY = 'campuspark_vehicles_v1';
 
 export function createId() {
@@ -52,7 +54,17 @@ export function saveVehicles(vehicles) {
 }
 
 export function vehicleIcon(type) {
-  return type === 'Motorcycle' ? '🏍️' : '🚘';
+  const t = (type || '').toLowerCase();
+  if (t === 'motorcycle') {
+    return React.createElement('i', { className: 'fa-solid fa-motorcycle', 'aria-hidden': 'true' });
+  }
+  if (t === 'bicycle') {
+    return React.createElement('i', { className: 'fa-solid fa-bicycle', 'aria-hidden': 'true' });
+  }
+  if (t === 'pwd') {
+    return React.createElement('i', { className: 'fa-solid fa-wheelchair', 'aria-hidden': 'true' });
+  }
+  return React.createElement('i', { className: 'fa-solid fa-car', 'aria-hidden': 'true' });
 }
 
 export function formatDate(value) {

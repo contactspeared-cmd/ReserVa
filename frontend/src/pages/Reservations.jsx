@@ -65,7 +65,7 @@ export default function Reservations() {
                       </select>
                     </td>
                     <td className="actions">
-                      <button className="btn btn-sm btn-danger" onClick={() => remove(r)}>Delete</button>
+                      <button className="btn btn-sm btn-danger" onClick={() => remove(r)}><i className="fa-solid fa-trash-can" style={{ marginRight: "4px" }} aria-hidden="true" />Delete</button>
                     </td>
                   </tr>
                 );
