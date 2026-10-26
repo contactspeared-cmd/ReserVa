@@ -23,8 +23,13 @@ export function clearAuth() {
 }
 
 export async function apiRequest(endpoint, options = {}) {
+  const currentUser = getCurrentUser();
   const headers = {
     'Content-Type': 'application/json',
+    ...(currentUser?.id ? {
+      'X-User-Id': String(currentUser.id),
+      'X-User-Role': currentUser.role || 'user'
+    } : {}),
     ...options.headers,
   };
 
@@ -60,7 +65,6 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    // On success, save the returned user object ({ id, name, email, role })
     if (data && data.id) {
       setCurrentUser(data);
     }
@@ -69,5 +73,89 @@ export const authApi = {
 
   logout() {
     clearAuth();
+  },
+};
+
+export const adminApi = {
+  // Live dashboard overview
+  getStats() {
+    return apiRequest('/admin/stats');
+  },
+
+  // Zones CRUD
+  getZones() {
+    return apiRequest('/zones');
+  },
+  createZone(data) {
+    return apiRequest('/zones', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+  updateZone(id, data) {
+    return apiRequest(`/zones/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+  deleteZone(id) {
+    return apiRequest(`/zones/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Slots CRUD
+  getSlots(zoneId) {
+    const query = zoneId ? `?zone_id=${zoneId}` : '';
+    return apiRequest(`/slots${query}`);
+  },
+  createSlot(data) {
+    return apiRequest('/slots', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+  updateSlot(id, data) {
+    return apiRequest(`/slots/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+  deleteSlot(id) {
+    return apiRequest(`/slots/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Reservations
+  getReservations() {
+    return apiRequest('/reservations');
+  },
+  updateReservationStatus(id, status) {
+    return apiRequest(`/reservations/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+  },
+  deleteReservation(id) {
+    return apiRequest(`/reservations/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Vehicles review queue
+  getAllVehicles() {
+    return apiRequest('/vehicles/all');
+  },
+  verifyVehicle(id) {
+    return apiRequest(`/vehicles/${id}/verify`, {
+      method: 'PATCH',
+    });
+  },
+  rejectVehicle(id, reason) {
+    return apiRequest(`/vehicles/${id}/reject`, {
+      method: 'PATCH',
+      body: JSON.stringify({ reason }),
+    });
   },
 };

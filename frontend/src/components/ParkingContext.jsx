@@ -1,30 +1,11 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
+import { adminApi } from "../services/api";
 
-/*
-  WHAT IS THIS FILE?
-  Our pages (Dashboard, Zones, Slots, Reservations) all need the same data.
-  This file keeps that data in ONE place and gives every page access to it.
-
-  It has 3 parts:
-    1. Starting (sample) data
-    2. Functions that change the data (add, edit, delete)
-    3. A "Provider" that shares the data and functions with all pages
-
-  Every page gets it with one line:
-    const { zones, addZone } = useParking();
-*/
-
-// This creates the "shared box". Don't worry about the details.
 const ParkingContext = createContext(null);
 
-// Pages call this function to open the shared box and take what they need.
 export function useParking() {
   return useContext(ParkingContext);
 }
-
-// ------------------------------------------------------------
-// PART 1: STARTING DATA (fake data for now, until you have a database)
-// ------------------------------------------------------------
 
 // Today's date as text, like "2026-10-23"
 const today = new Date().toISOString().slice(0, 10);
@@ -35,7 +16,6 @@ const startingZones = [
   { id: 3, name: "Zone C", location: "Gymnasium", vehicleType: "Bicycle", capacity: 3 },
 ];
 
-// Each slot belongs to a zone. "zoneId" points to the id of a zone above.
 const startingSlots = [
   { id: 1, code: "A-01", zoneId: 1 },
   { id: 2, code: "A-02", zoneId: 1 },
@@ -49,8 +29,6 @@ const startingSlots = [
   { id: 10, code: "C-02", zoneId: 3 },
 ];
 
-// Each reservation belongs to a slot. "slotId" points to the id of a slot above.
-// status can be: "reserved", "occupied", "expired" or "cancelled"
 const startingReservations = [
   { id: 1, user: "Maria Santos", plate: "ABC 123", slotId: 1, date: today, start: "08:00", end: "12:00", status: "occupied" },
   { id: 2, user: "John Reyes", plate: "XYZ 456", slotId: 2, date: today, start: "09:00", end: "11:00", status: "reserved" },
@@ -60,63 +38,88 @@ const startingReservations = [
   { id: 6, user: "Paul Tan", plate: "DEF 654", slotId: 4, date: today, start: "10:00", end: "12:00", status: "cancelled" },
 ];
 
-// ------------------------------------------------------------
-// PART 2 and 3: THE PROVIDER (holds the data + the functions)
-// ------------------------------------------------------------
-
 export function ParkingProvider({ children }) {
-  /*
-    useState keeps data that React watches.
-    When we change it with the "set" function, the screen updates by itself.
-
-    const [zones, setZones] = useState(startingZones);
-          ^data  ^function to change it   ^starting value
-  */
   const [zones, setZones] = useState(startingZones);
   const [slots, setSlots] = useState(startingSlots);
   const [reservations, setReservations] = useState(startingReservations);
+  const [loading, setLoading] = useState(true);
 
-  /*
-    Array tricks used below (all of them make a NEW list, they never edit the old one):
+  // Load live data from the backend if available
+  useEffect(() => {
+    let isMounted = true;
 
-    list.find(...)    -> get the FIRST item that matches
-    list.filter(...)  -> keep only the items that match (used to DELETE: keep everything except one)
-    list.map(...)     -> go through every item and change some (used to EDIT)
-    [...list, item]   -> a copy of the list with one more item at the end (used to ADD)
-  */
+    async function loadLiveData() {
+      try {
+        const [zonesRes, slotsRes, resRes] = await Promise.allSettled([
+          adminApi.getZones(),
+          adminApi.getSlots(),
+          adminApi.getReservations(),
+        ]);
 
-  // Makes a unique id for new items (the current time in milliseconds is always different)
+        if (!isMounted) return;
+
+        if (zonesRes.status === 'fulfilled' && zonesRes.value?.zones?.length) {
+          setZones(zonesRes.value.zones.map(z => ({
+            id: z.id,
+            name: z.name,
+            location: z.location,
+            vehicleType: z.vehicle_type ? (z.vehicle_type.charAt(0).toUpperCase() + z.vehicle_type.slice(1)) : 'Car',
+            capacity: z.capacity
+          })));
+        }
+
+        if (slotsRes.status === 'fulfilled' && slotsRes.value?.slots?.length) {
+          setSlots(slotsRes.value.slots.map(s => ({
+            id: s.id,
+            code: s.slot_code,
+            zoneId: s.zone_id,
+            status: s.status
+          })));
+        }
+
+        if (resRes.status === 'fulfilled' && resRes.value?.reservations?.length) {
+          setReservations(resRes.value.reservations.map(r => ({
+            id: r.id,
+            user: r.user_name || 'Campus User',
+            plate: r.plate_number || 'N/A',
+            slotId: r.slot_id,
+            date: r.start_time ? r.start_time.slice(0, 10) : today,
+            start: r.start_time ? new Date(r.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '08:00',
+            end: r.end_time ? new Date(r.end_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '12:00',
+            status: r.status
+          })));
+        }
+      } catch (err) {
+        console.warn('Backend not reachable; running with fallback parking state:', err.message);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+
+    loadLiveData();
+    return () => { isMounted = false; };
+  }, []);
+
   function makeId() {
     return Date.now();
   }
 
-  // ---------- Finding things ----------
-
   function getZone(zoneId) {
-    return zones.find(function (zone) {
-      return zone.id === zoneId;
-    });
+    return zones.find((zone) => zone.id === zoneId);
   }
 
   function getSlot(slotId) {
-    return slots.find(function (slot) {
-      return slot.id === slotId;
-    });
+    return slots.find((slot) => slot.id === slotId);
   }
 
-  // A slot is:
-  //   "occupied"  if someone with an "occupied" reservation is using it
-  //   "reserved"  if it has a "reserved" reservation
-  //   "available" otherwise
-  // Expired and cancelled reservations don't block a slot.
   function slotStatus(slotId) {
     let status = "available";
 
     for (const reservation of reservations) {
-      if (reservation.slotId !== slotId) continue; // not about this slot, skip it
+      if (reservation.slotId !== slotId) continue;
 
       if (reservation.status === "occupied") {
-        return "occupied"; // occupied wins, we can stop here
+        return "occupied";
       }
       if (reservation.status === "reserved") {
         status = "reserved";
@@ -128,89 +131,132 @@ export function ParkingProvider({ children }) {
 
   // ---------- Zones ----------
 
-  function addZone(newZone) {
-    const zoneWithId = { ...newZone, id: makeId() }; // copy the zone and add an id
-    setZones([...zones, zoneWithId]);
-  }
+  async function addZone(newZone) {
+    const tempId = makeId();
+    const zoneWithId = { ...newZone, id: tempId };
+    setZones(prev => [...prev, zoneWithId]);
 
-  function updateZone(zoneId, changes) {
-    const updatedList = zones.map(function (zone) {
-      if (zone.id === zoneId) {
-        return { ...zone, ...changes }; // this is the one: apply the changes
+    try {
+      const res = await adminApi.createZone({
+        name: newZone.name,
+        location: newZone.location,
+        vehicle_type: newZone.vehicleType.toLowerCase(),
+        capacity: newZone.capacity
+      });
+      if (res?.zone?.id) {
+        setZones(prev => prev.map(z => z.id === tempId ? { ...z, id: res.zone.id } : z));
       }
-      return zone; // not this one: leave it alone
-    });
-    setZones(updatedList);
+    } catch (err) {
+      console.warn('Could not persist new zone to backend:', err.message);
+    }
   }
 
-  function deleteZone(zoneId) {
-    // Find the slots inside this zone, because they must be deleted too
-    const slotsInZone = slots.filter(function (slot) {
-      return slot.zoneId === zoneId;
-    });
-    const slotIdsInZone = slotsInZone.map(function (slot) {
-      return slot.id;
-    });
+  async function updateZone(zoneId, changes) {
+    setZones(prev => prev.map(z => z.id === zoneId ? { ...z, ...changes } : z));
 
-    // Keep everything EXCEPT the zone, its slots, and their reservations
-    setZones(zones.filter((zone) => zone.id !== zoneId));
-    setSlots(slots.filter((slot) => slot.zoneId !== zoneId));
-    setReservations(reservations.filter((r) => !slotIdsInZone.includes(r.slotId)));
+    try {
+      await adminApi.updateZone(zoneId, {
+        name: changes.name,
+        location: changes.location,
+        vehicle_type: changes.vehicleType ? changes.vehicleType.toLowerCase() : undefined,
+        capacity: changes.capacity
+      });
+    } catch (err) {
+      console.warn('Could not persist zone update to backend:', err.message);
+    }
+  }
+
+  async function deleteZone(zoneId) {
+    const slotsInZone = slots.filter((slot) => slot.zoneId === zoneId);
+    const slotIdsInZone = slotsInZone.map((slot) => slot.id);
+
+    setZones(prev => prev.filter((zone) => zone.id !== zoneId));
+    setSlots(prev => prev.filter((slot) => slot.zoneId !== zoneId));
+    setReservations(prev => prev.filter((r) => !slotIdsInZone.includes(r.slotId)));
+
+    try {
+      await adminApi.deleteZone(zoneId);
+    } catch (err) {
+      console.warn('Could not persist zone deletion to backend:', err.message);
+    }
   }
 
   // ---------- Slots ----------
 
-  function addSlot(newSlot) {
-    const slotWithId = { ...newSlot, id: makeId() };
-    setSlots([...slots, slotWithId]);
-  }
+  async function addSlot(newSlot) {
+    const tempId = makeId();
+    const slotWithId = { ...newSlot, id: tempId };
+    setSlots(prev => [...prev, slotWithId]);
 
-  function updateSlot(slotId, changes) {
-    const updatedList = slots.map(function (slot) {
-      if (slot.id === slotId) {
-        return { ...slot, ...changes };
+    try {
+      const res = await adminApi.createSlot({
+        slot_code: newSlot.code,
+        zone_id: newSlot.zoneId
+      });
+      if (res?.slot?.id) {
+        setSlots(prev => prev.map(s => s.id === tempId ? { ...s, id: res.slot.id } : s));
       }
-      return slot;
-    });
-    setSlots(updatedList);
+    } catch (err) {
+      console.warn('Could not persist new slot to backend:', err.message);
+    }
   }
 
-  function deleteSlot(slotId) {
-    setSlots(slots.filter((slot) => slot.id !== slotId));
-    // Also remove reservations that belonged to this slot
-    setReservations(reservations.filter((r) => r.slotId !== slotId));
+  async function updateSlot(slotId, changes) {
+    setSlots(prev => prev.map(s => s.id === slotId ? { ...s, ...changes } : s));
+
+    try {
+      await adminApi.updateSlot(slotId, {
+        slot_code: changes.code,
+        zone_id: changes.zoneId
+      });
+    } catch (err) {
+      console.warn('Could not persist slot update to backend:', err.message);
+    }
+  }
+
+  async function deleteSlot(slotId) {
+    setSlots(prev => prev.filter((slot) => slot.id !== slotId));
+    setReservations(prev => prev.filter((r) => r.slotId !== slotId));
+
+    try {
+      await adminApi.deleteSlot(slotId);
+    } catch (err) {
+      console.warn('Could not persist slot deletion to backend:', err.message);
+    }
   }
 
   // ---------- Reservations ----------
 
-  function setReservationStatus(reservationId, newStatus) {
-    const updatedList = reservations.map(function (reservation) {
-      if (reservation.id === reservationId) {
-        return { ...reservation, status: newStatus };
-      }
-      return reservation;
-    });
-    setReservations(updatedList);
+  async function setReservationStatus(reservationId, newStatus) {
+    setReservations(prev => prev.map(r => r.id === reservationId ? { ...r, status: newStatus } : r));
+
+    try {
+      await adminApi.updateReservationStatus(reservationId, newStatus);
+    } catch (err) {
+      console.warn('Could not persist reservation status update to backend:', err.message);
+    }
   }
 
-  function deleteReservation(reservationId) {
-    setReservations(reservations.filter((r) => r.id !== reservationId));
+  async function deleteReservation(reservationId) {
+    setReservations(prev => prev.filter((r) => r.id !== reservationId));
+
+    try {
+      await adminApi.deleteReservation(reservationId);
+    } catch (err) {
+      console.warn('Could not persist reservation deletion to backend:', err.message);
+    }
   }
 
-  // ---------- Share everything with the pages ----------
-  // Anything listed here can be used by any page with useParking().
   const sharedStuff = {
-    // data
     zones,
     slots,
     reservations,
+    loading,
 
-    // finding things
     getZone,
     getSlot,
     slotStatus,
 
-    // changing things
     addZone,
     updateZone,
     deleteZone,
@@ -221,7 +267,5 @@ export function ParkingProvider({ children }) {
     deleteReservation,
   };
 
-  // "children" is the rest of your app (set up in App.jsx).
-  // Wrapping it in the Provider lets all of it use the shared data.
   return <ParkingContext.Provider value={sharedStuff}>{children}</ParkingContext.Provider>;
 }

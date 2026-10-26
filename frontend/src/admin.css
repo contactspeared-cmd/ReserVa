@@ -1,306 +1,327 @@
 /* ============================================================
-   admin.css  -  styles for the admin pages
-   Plain CSS, no framework.
-   Keep your existing index.css too (it styles the layout + sidebar).
-
-   HOW TO READ THIS FILE
-   - A rule looks like:   .name { property: value; }
-   - ".name" matches any element with className="name" in the JSX.
-   - Each section below says which page uses it.
+   admin.css  -  styles for the admin backoffice pages
+   WMSU ReserVa Theme: Red (#b91c1c), Slate neutrals, Inter font
    ============================================================ */
 
-
-/* ------------------------------------------------------------
-   COLORS (change them here and the whole app changes)
-   var(--main) means "use the color saved as --main"
-   ------------------------------------------------------------ */
 :root {
-  --main: var(--primary, #b91c1c);          /* green: buttons, bars, focus outline */
-  --main-dark: var(--primary-dark, #991b1b);     /* darker green: button hover */
-  --text-soft: var(--n500, #64748b);     /* grey text: descriptions, labels */
-  --border: var(--n200, #e2e8f0);        /* light grey lines around cards */
+  --main: var(--primary, #b91c1c);
+  --main-dark: var(--primary-dark, #991b1b);
+  --main-soft: var(--primary-soft, #fff1f2);
+  --text-main: var(--n900, #0f172a);
+  --text-soft: var(--n500, #64748b);
+  --border: var(--n200, #e2e8f0);
+  --border-focus: var(--primary, #b91c1c);
   --white: #ffffff;
-  --danger: var(--danger, #dc2626);        /* red: delete buttons, errors */
+  --bg-page: var(--n50, #f8fafc);
+  --danger: var(--danger, #dc2626);
+  --danger-soft: #fee2e2;
+  --success: var(--success, #15803d);
+  --success-soft: #dcfce7;
+  --warning: var(--warning, #b45309);
+  --warning-soft: #fef3c7;
 }
 
-
 /* ------------------------------------------------------------
-   PAGE HEADING (top of every page)
-   Used as: <div className="page-head"><h1>...</h1><p>...</p></div>
+   PAGE HEADING
    ------------------------------------------------------------ */
 .page-head {
-  margin-bottom: 20px;      /* space below the heading */
+  margin-bottom: 24px;
 }
 
 .page-head h1 {
-  margin: 0 0 4px 0;        /* top right bottom left */
-  font-size: 1.6rem;
+  margin: 0 0 4px 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
 }
 
 .page-head p {
   margin: 0;
   color: var(--text-soft);
+  font-size: 0.95rem;
 }
 
-
 /* ------------------------------------------------------------
-   CARD (the white box around tables and sections)
+   CARD
    ------------------------------------------------------------ */
 .card {
   background: var(--white);
   border: 1px solid var(--border);
-  border-radius: 10px;      /* rounded corners */
-  padding: 18px;            /* space between the border and the content */
+  border-radius: var(--radius, 8px);
+  padding: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .card h3 {
-  margin: 0 0 14px 0;
-  font-size: 1.05rem;
+  margin: 0 0 16px 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: -0.01em;
 }
 
-/* A card that holds a table: no padding, and it scrolls sideways
-   on small screens if the table is too wide */
 .table-wrap {
   padding: 0;
   overflow-x: auto;
 }
 
-
 /* ------------------------------------------------------------
-   TOOLBAR (search box + filters + "Add" button above a table)
-   Used in: Zones, Slots, Reservations
+   TOOLBAR
    ------------------------------------------------------------ */
 .toolbar {
-  display: flex;            /* put the items side by side */
-  flex-wrap: wrap;          /* move to the next line if there's no room */
-  gap: 10px;                /* space between the items */
-  margin-bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+  align-items: center;
 }
 
-/* Pushes the "Add slot" button to the far right */
 .toolbar .push {
   margin-left: auto;
 }
 
-
 /* ------------------------------------------------------------
-   INPUTS AND DROPDOWNS (text boxes and <select>)
-   These rules apply to EVERY input and select in the app.
+   INPUTS AND DROPDOWNS
    ------------------------------------------------------------ */
 input,
 select {
-  padding: 9px 11px;
-  border: 1px solid #c5cdd3;
-  border-radius: 6px;
-  font: inherit;            /* use the same font as the rest of the page */
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-size: 0.9rem;
   background: var(--white);
-  color: inherit;
+  color: var(--text-main);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-/* The outline you see when you click or tab into a field */
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--main);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--main);
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12);
 }
-
 
 /* ------------------------------------------------------------
    BUTTONS
-   A button can have several classes at once:
-   <button className="btn btn-primary">  -> normal button + green style
-   <button className="btn btn-sm btn-danger"> -> small + red style
    ------------------------------------------------------------ */
-
-/* The basic button (white with a grey border) */
 .btn {
-  padding: 9px 14px;
-  border: 1px solid #c5cdd3;
-  border-radius: 6px;
+  padding: 9px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
   background: var(--white);
-  font: inherit;
-  color: inherit;
-  cursor: pointer;          /* shows the hand icon on hover */
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 .btn:hover {
-  background: #eef1f0;
+  background: var(--n100, #f1f5f9);
+  border-color: var(--n300, #cbd5e1);
 }
 
-/* Green main action: "Add zone", "Save slot" */
 .btn-primary {
   background: var(--main);
   border-color: var(--main);
   color: var(--white);
+  box-shadow: 0 1px 2px rgba(185, 28, 28, 0.2);
 }
 
 .btn-primary:hover {
   background: var(--main-dark);
+  border-color: var(--main-dark);
+  box-shadow: 0 2px 6px rgba(185, 28, 28, 0.3);
 }
 
-/* Red delete button */
 .btn-danger {
   color: var(--danger);
-  border-color: #f0c2bd;
+  border-color: #fca5a5;
+  background: #ffffff;
 }
 
 .btn-danger:hover {
-  background: #fdeceb;
+  background: var(--danger-soft);
+  border-color: var(--danger);
 }
 
-/* Smaller button: "Edit", "Delete" inside table rows */
 .btn-sm {
-  padding: 5px 10px;
-  font-size: 0.875rem;
+  padding: 5px 12px;
+  font-size: 0.825rem;
 }
-
 
 /* ------------------------------------------------------------
    TABLES
-   Used as: <table className="data">
    ------------------------------------------------------------ */
 table.data {
   width: 100%;
-  border-collapse: collapse;   /* removes the gaps between cells */
+  border-collapse: collapse;
 }
 
-/* th = header cell, td = normal cell */
 table.data th,
 table.data td {
-  padding: 12px 16px;
+  padding: 12px 18px;
   text-align: left;
-  border-bottom: 1px solid #edf1f0;
-  white-space: nowrap;         /* keep each cell's text on one line */
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  font-size: 0.9rem;
 }
 
 table.data th {
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
   color: var(--text-soft);
-  background: #f8faf9;
+  background: var(--n50, #f8fafc);
 }
 
-/* No line under the very last row */
 table.data tr:last-child td {
   border-bottom: 0;
 }
 
-/* Small tables inside a card (the Dashboard "Recent reservations")
-   use tighter spacing */
-.card > table.data th,
-.card > table.data td {
-  padding: 10px 6px;
+table.data tr:hover td {
+  background-color: #fafbfc;
 }
 
-/* The cell with the Edit / Delete buttons: lined up on the right */
+.card > table.data th,
+.card > table.data td {
+  padding: 11px 10px;
+}
+
 td.actions {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
 }
 
-/* Message shown when a table has no rows ("No zones yet") */
 .empty {
-  padding: 28px;
+  padding: 36px 20px;
   text-align: center;
   color: var(--text-soft);
   margin: 0;
+  font-size: 0.95rem;
 }
 
-
 /* ------------------------------------------------------------
-   STATUS BADGES (the small colored labels)
-   Used as: <span className="badge badge-reserved">reserved</span>
-   Each status has its own background and text color.
+   STATUS BADGES
    ------------------------------------------------------------ */
 .badge {
-  padding: 3px 10px;
-  border-radius: 999px;        /* a very big radius makes a pill shape */
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: capitalize;  /* "reserved" shows as "Reserved" */
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.775rem;
+  font-weight: 700;
+  text-transform: capitalize;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.2;
 }
 
 .badge-available {
-  background: #dcfce7;         /* light green */
-  color: #166534;
+  background: var(--success-soft);
+  color: var(--success);
+  border: 1px solid #86efac;
 }
 
 .badge-reserved {
-  background: #fef3c7;         /* light yellow */
-  color: #92400e;
+  background: var(--warning-soft);
+  color: var(--warning);
+  border: 1px solid #fde68a;
 }
 
 .badge-occupied {
-  background: var(--primary-soft, #fff1f2); /* soft red */
-  color: var(--primary, #b91c1c);
+  background: var(--main-soft);
+  color: var(--main);
+  border: 1px solid #fca5a5;
 }
 
 .badge-expired {
-  background: #e5e7eb;         /* light grey */
-  color: #374151;
+  background: var(--n100, #f1f5f9);
+  color: var(--n600, #475569);
+  border: 1px solid var(--n200, #e2e8f0);
 }
 
 .badge-cancelled {
-  border: 1px solid var(--n300, #cbd5e1);
-  background: #ffffff;
-  color: var(--n500, #64748b);
+  border: 1px solid #fca5a5;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
-
 /* ------------------------------------------------------------
-   DASHBOARD
+   DASHBOARD STATS & GRIDS
    ------------------------------------------------------------ */
-
-/* The row of number boxes (Total slots, Available, ...).
-   "auto-fit" fits as many 150px+ boxes as the screen allows. */
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 14px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.stat {
+  padding: 18px 20px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stat:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
 .stat strong {
-  display: block;              /* put the number on its own line */
-  font-size: 2rem;
+  display: block;
+  font-size: 2.2rem;
+  font-weight: 800;
   line-height: 1.1;
+  color: var(--text-main);
+  letter-spacing: -0.02em;
 }
 
 .stat span {
   color: var(--text-soft);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-top: 4px;
+  display: block;
 }
 
-/* Two cards side by side (Zone usage + Recent reservations).
-   On narrow screens they stack on top of each other. */
 .grid-2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 20px;
 }
 
-/* One zone's row in "Zone usage" */
 .usage {
   margin-bottom: 16px;
 }
 
 .usage-row {
   display: flex;
-  justify-content: space-between;   /* name on the left, count on the right */
+  justify-content: space-between;
   margin-bottom: 6px;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-main);
 }
 
 .usage small {
   color: var(--text-soft);
+  font-weight: normal;
 }
 
-/* The progress bar: .bar is the grey track,
-   the <div> inside it is the green part (its width is set in the JSX) */
 .bar {
   height: 8px;
-  background: #e6ece9;
+  background: var(--n100, #f1f5f9);
   border-radius: 99px;
   overflow: hidden;
 }
@@ -308,81 +329,85 @@ td.actions {
 .bar > div {
   height: 100%;
   background: var(--main);
+  border-radius: 99px;
+  transition: width 0.3s ease;
 }
 
-
 /* ------------------------------------------------------------
-   POP-UP FORM (Modal) used by Zones and Slots
+   MODAL DIALOG
    ------------------------------------------------------------ */
-
-/* The dark transparent layer behind the pop-up */
 .modal-backdrop {
-  position: fixed;                  /* stays in place even when scrolling */
+  position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
-  left: 0;                          /* top/right/bottom/left 0 = cover the whole screen */
-  background: rgba(15, 30, 28, 0.5);   /* dark green, 50% see-through */
+  left: 0;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(2px);
   display: grid;
-  place-items: center;              /* centers the pop-up on the screen */
+  place-items: center;
   padding: 16px;
-  z-index: 50;                      /* higher number = shown on top of other things */
+  z-index: 50;
 }
 
-/* The white pop-up box */
 .modal {
   background: var(--white);
-  border-radius: 10px;
-  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  padding: 26px;
   width: 100%;
-  max-width: 440px;                 /* never wider than 440px */
+  max-width: 460px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
 }
 
 .modal-head {
   display: flex;
-  justify-content: space-between;   /* title left, Close button right */
+  justify-content: space-between;
   align-items: center;
-  margin-bottom: 14px;
+  margin-bottom: 18px;
 }
 
 .modal-head h2 {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: -0.01em;
 }
 
-
 /* ------------------------------------------------------------
-   FORM FIELDS (inside the pop-up)
-   Used as: <label className="field">Zone name <input /></label>
+   FORM FIELDS
    ------------------------------------------------------------ */
 .field {
   display: flex;
-  flex-direction: column;           /* label text on top, input below it */
+  flex-direction: column;
   gap: 6px;
-  margin-bottom: 14px;
-  font-size: 0.92rem;
+  margin-bottom: 16px;
+  font-size: 0.875rem;
   font-weight: 600;
+  color: var(--text-main);
 }
 
-/* The input itself is not bold, only the label text */
 .field input,
 .field select {
   font-weight: 400;
 }
 
-/* Red message above the buttons, e.g. "Slot A-01 already exists." */
 .error {
   color: var(--danger);
-  background: #fdeceb;
-  padding: 8px 10px;
-  border-radius: 6px;
-  margin: 0 0 14px 0;
-  font-size: 0.9rem;
+  background: var(--danger-soft);
+  border: 1px solid #fca5a5;
+  padding: 9px 12px;
+  border-radius: var(--radius, 8px);
+  margin: 0 0 16px 0;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
-/* Cancel + Save buttons at the bottom of the form, on the right */
 .form-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  margin-top: 20px;
 }

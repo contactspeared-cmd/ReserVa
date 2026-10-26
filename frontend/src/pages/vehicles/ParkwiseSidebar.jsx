@@ -6,7 +6,7 @@ export default function ParkwiseSidebar({ role = 'student' }) {
   return (
     <aside className="sidebar">
       <Link to={isAdmin ? '/admin' : '/find-parking'} className="brand">
-        <span className="brand-mark">P</span> PARKWISE
+        <span className="brand-mark">R</span> ReserVa
       </Link>
       <nav className="side-nav">
         <Link to={isAdmin ? '/admin' : '/find-parking'} className="nav-link">

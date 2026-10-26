@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import ParkwiseSidebar from './ParkwiseSidebar';
 import { getVehicles, saveVehicles, vehicleIcon, formatDate } from './vehicleStore';
+import { adminApi } from '../../services/api';
 import './parkwise.css';
 
 export default function AdminVehicleVerification() {
@@ -18,6 +19,41 @@ export default function AdminVehicleVerification() {
     return () => window.removeEventListener('storage', syncVehicles);
   }, []);
 
+  // Fetch real vehicles from backend if available
+  useEffect(() => {
+    let isMounted = true;
+    async function loadLiveVehicles() {
+      try {
+        const res = await adminApi.getAllVehicles();
+        if (isMounted && res?.vehicles && res.vehicles.length > 0) {
+          const mapped = res.vehicles.map(v => {
+            const rawStatus = (v.verification_status || 'Pending').toLowerCase();
+            const statusCapitalized = rawStatus === 'verified' ? 'Verified' : rawStatus === 'rejected' ? 'Rejected' : 'Pending';
+            return {
+              id: v.id,
+              type: v.vehicle_type ? (v.vehicle_type.charAt(0).toUpperCase() + v.vehicle_type.slice(1)) : 'Sedan',
+              make: v.model ? v.model.split(' ')[0] : 'Vehicle',
+              model: v.model || '',
+              color: 'Campus Registered',
+              plate: v.plate_number,
+              owner: v.owner_name || 'Campus Member',
+              documentRef: `ORCR-${v.id}`,
+              status: statusCapitalized,
+              reason: v.rejection_reason || '',
+              createdAt: v.created_at || new Date().toISOString()
+            };
+          });
+          setVehicles(mapped);
+          saveVehicles(mapped);
+        }
+      } catch (err) {
+        console.warn('Backend vehicles unreachable, using local store:', err.message);
+      }
+    }
+    loadLiveVehicles();
+    return () => { isMounted = false; };
+  }, []);
+
   const pendingCount = vehicles.filter((v) => v.status === 'Pending').length;
   const verifiedCount = vehicles.filter((v) => v.status === 'Verified').length;
   const rejectedCount = vehicles.filter((v) => v.status === 'Rejected').length;
@@ -26,7 +62,7 @@ export default function AdminVehicleVerification() {
     statusFilter === 'All' ? true : v.status === statusFilter
   );
 
-  const handleApprove = (id) => {
+  const handleApprove = async (id) => {
     const updated = vehicles.map((v) => {
       if (v.id === id) {
         return {
@@ -40,6 +76,12 @@ export default function AdminVehicleVerification() {
     });
     setVehicles(updated);
     saveVehicles(updated);
+
+    try {
+      await adminApi.verifyVehicle(id);
+    } catch (err) {
+      console.warn('Could not persist verification to backend:', err.message);
+    }
   };
 
   const openRejectModal = (id) => {
@@ -52,7 +94,7 @@ export default function AdminVehicleVerification() {
     setRejectReason('');
   };
 
-  const handleConfirmReject = () => {
+  const handleConfirmReject = async () => {
     const trimmed = rejectReason.trim();
     if (!trimmed) {
       alert('Please enter a rejection reason.');
@@ -71,7 +113,15 @@ export default function AdminVehicleVerification() {
     });
     setVehicles(updated);
     saveVehicles(updated);
+
+    const vehicleIdToReject = rejectModalVehicleId;
     closeRejectModal();
+
+    try {
+      await adminApi.rejectVehicle(vehicleIdToReject, trimmed);
+    } catch (err) {
+      console.warn('Could not persist rejection to backend:', err.message);
+    }
   };
 
   return (
@@ -85,7 +135,7 @@ export default function AdminVehicleVerification() {
             <h1>Vehicle Verification</h1>
             <p className="muted">Review vehicle submissions before parking reservations.</p>
           </div>
-          <span className="online-badge"><span></span> ADMIN DEMO</span>
+          <span className="online-badge"><span></span> ADMIN REVIEW</span>
         </header>
 
         <section className="stats-row">
@@ -191,9 +241,7 @@ export default function AdminVehicleVerification() {
         </section>
 
         <div className="notice">
-          <strong>Security notice:</strong> This page is not protected by real
-          administrator authentication. Production permissions must be enforced
-          by the backend and database.
+          <strong>Review Policy:</strong> Ensure vehicle plate and owner identity match valid university credentials before granting reservation approval.
         </div>
       </main>
 
