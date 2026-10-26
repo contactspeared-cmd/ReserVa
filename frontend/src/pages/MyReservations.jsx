@@ -4,7 +4,7 @@ import { userApi } from '../services/api';
 import './student.css';
 
 const STATUS_COLORS = {
-  reserved: { bg: '#e0f2fe', text: '#0369a1', border: '#bae6fd', label: 'Reserved' },
+  reserved: { bg: '#fff1f2', text: '#b91c1c', border: '#fca5a5', label: 'Reserved' },
   occupied: { bg: '#fef3c7', text: '#b45309', border: '#fde68a', label: 'Occupied' },
   completed: { bg: '#dcfce7', text: '#15803d', border: '#bbf7d0', label: 'Completed' },
   cancelled: { bg: '#f1f5f9', text: '#64748b', border: '#e2e8f0', label: 'Cancelled' },
