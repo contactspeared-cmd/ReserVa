@@ -1,6 +1,6 @@
 body {
   margin: 0;
-  font-family: sans-serif;
+  font-family: "Inter", sans-serif;
 }
 
 h2{
@@ -33,7 +33,7 @@ h2{
   color: #cbd5e1;
   text-decoration: none;
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius, 8px);
 }
 
 .sidebar a:hover {
@@ -41,7 +41,7 @@ h2{
 }
 
 .sidebar a.active {
-  background: #3b82f6;
+  background: var(--primary, #b91c1c);
   color: white;
 }
 

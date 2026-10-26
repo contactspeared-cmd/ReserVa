@@ -7,16 +7,16 @@
   --border-color: #2e3832;
 
   /* green */
-  --accent-color: #3df59a;
-  --accent-soft: rgba(61, 245, 154, 0.35);
-  --accent-faint: rgba(61, 245, 154, 0.12);
+  --accent-color: var(--primary, #b91c1c);
+  --accent-soft: rgba(185, 28, 28, 0.35);
+  --accent-faint: rgba(185, 28, 28, 0.12);
 
   /* text */
   --text-color: #e7f5ec;
   --muted-color: #85988c;
 
   /* feedback */
-  --error-color: #ff6b7a;
+  --error-color: var(--danger, #dc2626);
   --error-soft: rgba(255, 107, 122, 0.35);
 }
 
@@ -24,14 +24,14 @@
   min-height: 100vh;
   background-color: var(--base-shade);
   background-image: linear-gradient(rgba(15, 19, 17, 0.55), rgba(15, 19, 17, 0.55)),
-    radial-gradient(ellipse at 80% 50%, #173828 0%, #0c1511 70%);
+    radial-gradient(ellipse at 80% 50%, #7f1d1d 0%, #0c1511 70%);
   background-size: cover;
   background-position: right;
   display: flex;
   justify-content: flex-start;
   align-items: stretch;
   color: var(--text-color);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
 }
 
 .auth-page .wrapper {

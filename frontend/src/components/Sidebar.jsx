@@ -4,7 +4,7 @@ export default function Sidebar() {
   return (
     <aside className="sidebar">
       <div style={{ marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '1.4rem', margin: '0 0 4px', color: '#3df59a' }}>ReserVa</h2>
+        <h2 style={{ fontSize: '1.4rem', margin: '0 0 4px', color: 'var(--primary, #b91c1c)' }}>ReserVa</h2>
         <div style={{ fontSize: '0.78rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
           Admin Backoffice
         </div>

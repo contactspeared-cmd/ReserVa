@@ -15,12 +15,12 @@
    var(--main) means "use the color saved as --main"
    ------------------------------------------------------------ */
 :root {
-  --main: #0f766e;          /* green: buttons, bars, focus outline */
-  --main-dark: #0b5f58;     /* darker green: button hover */
-  --text-soft: #5b6b73;     /* grey text: descriptions, labels */
-  --border: #dde3e1;        /* light grey lines around cards */
+  --main: var(--primary, #b91c1c);          /* green: buttons, bars, focus outline */
+  --main-dark: var(--primary-dark, #991b1b);     /* darker green: button hover */
+  --text-soft: var(--n500, #64748b);     /* grey text: descriptions, labels */
+  --border: var(--n200, #e2e8f0);        /* light grey lines around cards */
   --white: #ffffff;
-  --danger: #b42318;        /* red: delete buttons, errors */
+  --danger: var(--danger, #dc2626);        /* red: delete buttons, errors */
 }
 
 
@@ -232,8 +232,8 @@ td.actions {
 }
 
 .badge-occupied {
-  background: #dbeafe;         /* light blue */
-  color: #1e40af;
+  background: var(--primary-soft, #fff1f2); /* soft red */
+  color: var(--primary, #b91c1c);
 }
 
 .badge-expired {
@@ -242,8 +242,9 @@ td.actions {
 }
 
 .badge-cancelled {
-  background: #fee2e2;         /* light red */
-  color: #991b1b;
+  border: 1px solid var(--n300, #cbd5e1);
+  background: #ffffff;
+  color: var(--n500, #64748b);
 }
 
 
