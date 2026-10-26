@@ -1,5 +1,5 @@
 // One labelled input row (icon box + input). Replaces the repeated <div><label><input> blocks.
-export default function Field({ id, name, type = 'text', placeholder, icon, value, onChange, invalid, required }) {
+export default function Field({ id, name, type = 'text', placeholder, icon, value, onChange, invalid, required, ...rest }) {
   return (
     <div className={invalid ? 'incorrect' : ''}>
       <label htmlFor={id}>{icon}</label>
@@ -11,6 +11,7 @@ export default function Field({ id, name, type = 'text', placeholder, icon, valu
         value={value}
         onChange={onChange}
         required={required}
+        {...rest}
       />
     </div>
   )

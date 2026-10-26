@@ -34,7 +34,18 @@ export default function Signup({ onSwitch }) {
   const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
+    let { name, value } = e.target;
+
+    // ── Real-time input filtering ──────────────────────────
+    // Name fields: strip anything that isn't a letter, space, hyphen, or apostrophe
+    if (['firstName', 'middleInitial', 'lastName'].includes(name)) {
+      value = value.replace(/[^a-zA-ZÀ-ÿ\s'\-]/g, '');
+    }
+    // ID number: strip anything that isn't a digit or hyphen
+    if (name === 'idNumber') {
+      value = value.replace(/[^\d\-]/g, '');
+    }
+
     setValues((v) => ({ ...v, [name]: value }));
     setServerError('');
     if (errors.invalid[name]) {
@@ -114,6 +125,7 @@ export default function Signup({ onSwitch }) {
                 placeholder="First Name *"
                 value={values.firstName}
                 onChange={handleChange}
+                maxLength={50}
                 required
               />
             </div>
@@ -134,17 +146,19 @@ export default function Signup({ onSwitch }) {
                 placeholder="Last Name *"
                 value={values.lastName}
                 onChange={handleChange}
+                maxLength={50}
                 required
               />
             </div>
           </div>
+          <p className="field-hint">Letters only — no numbers or special characters</p>
 
           {/* ── E-mail ── */}
           <Field
             id="email-input"
             name="email"
             type="email"
-            placeholder="E-mail"
+            placeholder="E-mail (e.g. name@wmsu.edu.ph)"
             icon={<EmailIcon />}
             value={values.email}
             onChange={handleChange}
@@ -156,7 +170,8 @@ export default function Signup({ onSwitch }) {
           <Field
             id="idnumber-input"
             name="idNumber"
-            placeholder="ID Number"
+            placeholder="ID Number (numbers only)"
+            inputMode="numeric"
             icon={<IdIcon />}
             value={values.idNumber}
             onChange={handleChange}
