@@ -76,21 +76,6 @@ export function Navbar({ role = "user", currentUser, onLogout }) {
               {item.label}
             </Link>
           ))}
-
-          <div className="mobile-profile">
-            <div>
-              <strong>{displayName}</strong>
-              <small>{role === "admin" ? "Administrator" : "Student"}</small>
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            icon="logout"
-            onClick={handleLogout}
-            className="mobile-logout"
-          >
-            Log out
-          </Button>
         </nav>
 
         <div className="nav-user">
