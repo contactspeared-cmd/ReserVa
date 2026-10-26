@@ -144,6 +144,91 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   color: var(--primary);
 }
 
+/* ════════════════════════════════════════════
+   User Dashboard Red Navbar with White Highlight
+   ════════════════════════════════════════════ */
+.navbar.navbar-user {
+  background: linear-gradient(135deg, #b91c1c 0%, #991b1b 100%);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+  box-shadow: 0 4px 16px rgba(185, 28, 28, 0.22);
+}
+
+.navbar.navbar-user .logo {
+  color: #ffffff;
+}
+
+.navbar.navbar-user .logo > span:last-child span {
+  color: #ffffff;
+}
+
+.navbar.navbar-user .logo-mark {
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.navbar.navbar-user .nav-links > button,
+.navbar.navbar-user .nav-links > a {
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--radius, 8px);
+  padding: 0 16px;
+  transition: all 160ms ease-in-out;
+}
+
+.navbar.navbar-user .nav-links > button:hover,
+.navbar.navbar-user .nav-links > a:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* Page switch highlight: solid crisp white background with primary crimson text */
+.navbar.navbar-user .nav-links > button.active,
+.navbar.navbar-user .nav-links > a.active {
+  background: #ffffff !important;
+  color: var(--primary, #b91c1c) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18) !important;
+}
+
+.navbar.navbar-user .nav-user {
+  color: #ffffff;
+}
+
+.navbar.navbar-user .nav-user .avatar {
+  background: #ffffff;
+  color: var(--primary, #b91c1c);
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.navbar.navbar-user .nav-user strong {
+  color: #ffffff;
+}
+
+.navbar.navbar-user .nav-user small {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.navbar.navbar-user .button-ghost {
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius, 8px);
+  transition: all 150ms ease;
+}
+
+.navbar.navbar-user .button-ghost:hover {
+  background: #ffffff;
+  color: var(--primary, #b91c1c);
+}
+
+.navbar.navbar-user .menu-button {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
 .nav-user {
   display: flex;
   margin-left: auto;

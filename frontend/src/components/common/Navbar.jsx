@@ -48,7 +48,7 @@ export function Navbar({ role = "user", currentUser, onLogout }) {
   };
 
   return (
-    <header className="navbar">
+    <header className={`navbar ${role === "user" ? "navbar-user" : "navbar-admin"}`}>
       <div className="nav-inner">
         <button
           className="logo-button"
