@@ -139,8 +139,6 @@ DO $$
 DECLARE
   v_zone_a INT;
   v_zone_b INT;
-  v_zone_c INT;
-  v_zone_d INT;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM zones LIMIT 1) THEN
     -- Sample admin user (password: admin1234)
@@ -152,51 +150,25 @@ BEGIN
       'admin'
     ) ON CONFLICT (email) DO NOTHING;
 
-    -- Zones
+    -- Zones: Campus A and Campus B (100 slots capacity each)
     INSERT INTO zones (name, location, vehicle_type, capacity)
-    VALUES ('Zone A - CEA Building', 'North Campus, beside CEA Building', 'car', 20)
+    VALUES ('Campus A', 'Main Campus A Grounds', 'all', 100)
     RETURNING id INTO v_zone_a;
 
     INSERT INTO zones (name, location, vehicle_type, capacity)
-    VALUES ('Zone B - Student Activity Center', 'South Campus, near Gym', 'motorcycle', 40)
+    VALUES ('Campus B', 'Campus B Grounds', 'all', 100)
     RETURNING id INTO v_zone_b;
 
-    INSERT INTO zones (name, location, vehicle_type, capacity)
-    VALUES ('Zone C - Main Admin & Library', 'Central Oval, front of Admin Building', 'pwd', 10)
-    RETURNING id INTO v_zone_c;
-
-    INSERT INTO zones (name, location, vehicle_type, capacity)
-    VALUES ('Zone D - Eco Trail Bike Rack', 'East Gate, near Sports Complex', 'bicycle', 30)
-    RETURNING id INTO v_zone_d;
-
-    -- Slots for Zone A
-    INSERT INTO slots (zone_id, slot_code, status) VALUES
-      (v_zone_a, 'A-01', 'active'),
-      (v_zone_a, 'A-02', 'active'),
-      (v_zone_a, 'A-03', 'active'),
-      (v_zone_a, 'A-04', 'maintenance'),
-      (v_zone_a, 'A-05', 'active'),
-      (v_zone_a, 'A-06', 'disabled')
+    -- 100 Slots for Campus A (A-001 to A-100)
+    INSERT INTO slots (zone_id, slot_code, status)
+    SELECT v_zone_a, 'A-' || LPAD(i::text, 3, '0'), 'active'
+    FROM generate_series(1, 100) AS i
     ON CONFLICT (slot_code) DO NOTHING;
 
-    -- Slots for Zone B
-    INSERT INTO slots (zone_id, slot_code, status) VALUES
-      (v_zone_b, 'B-01', 'active'),
-      (v_zone_b, 'B-02', 'active'),
-      (v_zone_b, 'B-03', 'active'),
-      (v_zone_b, 'B-04', 'active')
-    ON CONFLICT (slot_code) DO NOTHING;
-
-    -- Slots for Zone C
-    INSERT INTO slots (zone_id, slot_code, status) VALUES
-      (v_zone_c, 'C-01', 'active'),
-      (v_zone_c, 'C-02', 'active')
-    ON CONFLICT (slot_code) DO NOTHING;
-
-    -- Slots for Zone D
-    INSERT INTO slots (zone_id, slot_code, status) VALUES
-      (v_zone_d, 'D-01', 'active'),
-      (v_zone_d, 'D-02', 'active')
+    -- 100 Slots for Campus B (B-001 to B-100)
+    INSERT INTO slots (zone_id, slot_code, status)
+    SELECT v_zone_b, 'B-' || LPAD(i::text, 3, '0'), 'active'
+    FROM generate_series(1, 100) AS i
     ON CONFLICT (slot_code) DO NOTHING;
 
   END IF;
