@@ -150,13 +150,13 @@ BEGIN
       'admin'
     ) ON CONFLICT (email) DO NOTHING;
 
-    -- Zones: Campus A and Campus B (100 slots capacity each)
+    -- Zones: Campus A and Campus B (100 slots capacity each, 4-wheel / car)
     INSERT INTO zones (name, location, vehicle_type, capacity)
-    VALUES ('Campus A', 'Main Campus A Grounds', 'all', 100)
+    VALUES ('Campus A', 'Main Campus A Grounds', 'car', 100)
     RETURNING id INTO v_zone_a;
 
     INSERT INTO zones (name, location, vehicle_type, capacity)
-    VALUES ('Campus B', 'Campus B Grounds', 'all', 100)
+    VALUES ('Campus B', 'Campus B Grounds', 'car', 100)
     RETURNING id INTO v_zone_b;
 
     -- 100 Slots for Campus A (A-001 to A-100)
