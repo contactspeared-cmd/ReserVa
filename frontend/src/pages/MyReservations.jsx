@@ -45,6 +45,30 @@ export default function MyReservations() {
     }
   };
 
+  const handleOccupy = async (resId, slotCode) => {
+    try {
+      await userApi.occupyReservation(resId);
+      setToast(`Slot ${slotCode || ''} confirmed as Occupied. Drive safely!`);
+      await loadReservations();
+      setTimeout(() => setToast(''), 4000);
+    } catch (err) {
+      alert(err.message || 'Failed to confirm slot occupation');
+    }
+  };
+
+  const handleVacate = async (resId, slotCode) => {
+    if (window.confirm(`Have you left slot ${slotCode || ''}? Confirming will make this slot available for other students and faculty.`)) {
+      try {
+        await userApi.vacateReservation(resId);
+        setToast(`Slot ${slotCode || ''} vacated! The slot is now available for new reservations.`);
+        await loadReservations();
+        setTimeout(() => setToast(''), 4000);
+      } catch (err) {
+        alert(err.message || 'Failed to vacate slot');
+      }
+    }
+  };
+
   const filtered = reservations.filter((r) => {
     if (filter === 'active') return r.status === 'reserved' || r.status === 'occupied';
     if (filter === 'past') return r.status === 'completed' || r.status === 'expired' || r.status === 'cancelled';
@@ -166,15 +190,53 @@ export default function MyReservations() {
                   </div>
                 </div>
 
-                <div>
-                  {canCancel && (
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  {res.status === 'reserved' && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{
+                          background: '#dcfce7',
+                          color: '#166534',
+                          border: '1px solid #86efac',
+                          fontWeight: 700
+                        }}
+                        onClick={() => handleOccupy(res.id, res.slot_code)}
+                        title="Confirm that you have arrived and occupied this slot"
+                      >
+                        <i className="fa-solid fa-square-check" style={{ marginRight: '6px' }}></i>
+                        Confirm Occupied
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger"
+                        onClick={() => handleCancel(res.id)}
+                      >
+                        <i className="fa-solid fa-ban" style={{ marginRight: '4px' }}></i>
+                        Cancel
+                      </button>
+                    </>
+                  )}
+
+                  {res.status === 'occupied' && (
                     <button
                       type="button"
-                      className="btn btn-sm btn-danger"
-                      onClick={() => handleCancel(res.id)}
+                      className="btn btn-sm btn-primary"
+                      onClick={() => handleVacate(res.id, res.slot_code)}
+                      title="Confirm that you have vacated this parking slot so it becomes available"
                     >
-                      Cancel Reservation
+                      <i className="fa-solid fa-right-from-bracket" style={{ marginRight: '6px' }}></i>
+                      Confirm Left (Vacate Slot)
                     </button>
+                  )}
+
+                  {res.status === 'completed' && (
+                    <span style={{ fontSize: '0.82rem', color: '#16a34a', fontWeight: 600 }}>
+                      <i className="fa-solid fa-circle-check" style={{ marginRight: '4px' }}></i>
+                      Slot Vacated & Available
+                    </span>
                   )}
                 </div>
               </div>

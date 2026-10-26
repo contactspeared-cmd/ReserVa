@@ -416,7 +416,7 @@ h3 {
   background: currentColor;
 }
 
-.badge-available, .badge-verified {
+.badge-available, .badge-verified, .badge-completed {
   background: var(--success-soft);
   color: var(--success);
 }

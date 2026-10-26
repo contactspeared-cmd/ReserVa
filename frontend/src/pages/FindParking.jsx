@@ -84,7 +84,25 @@ export default function FindParking() {
 
     try {
       const startDateTime = new Date(`${reservationForm.date}T${reservationForm.startTime}:00`);
-      const endDateTime = new Date(`${reservationForm.date}T${reservationForm.endTime}:00`);
+      let endDateTime = new Date(`${reservationForm.date}T${reservationForm.endTime}:00`);
+
+      // If user selected an end time earlier than start time (e.g., parking overnight), treat it as next day
+      if (endDateTime <= startDateTime) {
+        endDateTime = new Date(endDateTime.getTime() + 24 * 60 * 60 * 1000);
+      }
+
+      const diffMs = endDateTime.getTime() - startDateTime.getTime();
+      const diffHours = diffMs / (1000 * 60 * 60);
+
+      if (diffHours <= 0) {
+        setErrorToast('End time must be after start time.');
+        return;
+      }
+
+      if (diffHours > 24) {
+        setErrorToast(`Reservation duration is ${diffHours.toFixed(1)} hours. The maximum allowed is 24 hours.`);
+        return;
+      }
 
       await userApi.createReservation({
         vehicle_id: parseInt(reservationForm.vehicleId, 10),
@@ -290,7 +308,7 @@ export default function FindParking() {
                   />
                 </div>
                 <div className="field">
-                  <label>End Time</label>
+                  <label>End Time (Expires)</label>
                   <input
                     type="time"
                     value={reservationForm.endTime}
@@ -298,6 +316,39 @@ export default function FindParking() {
                     required
                   />
                 </div>
+              </div>
+
+              <div style={{ margin: '-6px 0 14px', fontSize: '0.8rem', color: '#64748b' }}>
+                <i className="fa-regular fa-clock" style={{ marginRight: '5px', color: 'var(--primary, #b91c1c)' }}></i>
+                Quick duration presets (max 24h):{' '}
+                {[1, 2, 4, 8, 12, 24].map(h => (
+                  <button
+                    key={h}
+                    type="button"
+                    onClick={() => {
+                      const [sh, sm] = reservationForm.startTime.split(':').map(Number);
+                      const sDate = new Date();
+                      sDate.setHours(sh || 8, sm || 0, 0, 0);
+                      const eDate = new Date(sDate.getTime() + h * 60 * 60 * 1000);
+                      const pad = (n) => String(n).padStart(2, '0');
+                      setReservationForm({
+                        ...reservationForm,
+                        endTime: `${pad(eDate.getHours())}:${pad(eDate.getMinutes())}`
+                      });
+                    }}
+                    style={{
+                      background: '#f1f5f9',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '4px',
+                      padding: '2px 7px',
+                      margin: '0 3px',
+                      fontSize: '0.75rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    +{h}h
+                  </button>
+                ))}
               </div>
 
               <div className="field">

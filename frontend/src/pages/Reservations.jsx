@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useParking } from "../components/ParkingContext";
 import { StatusBadge, Empty } from "../components/ui";
 
-const STATUSES = ["reserved", "occupied", "expired", "cancelled"];
+const STATUSES = ["reserved", "occupied", "completed", "expired", "cancelled"];
 
 export default function Reservations() {
   const { reservations, getSlot, getZone, setReservationStatus, deleteReservation } = useParking();

@@ -6,6 +6,8 @@ import { userApi } from '../../services/api';
 export function ModalContent({ kind, data, close, showToast, navigate }) {
   const [vehicles, setVehicles] = useState([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
+  const [durationHours, setDurationHours] = useState(4);
+  const [customHours, setCustomHours] = useState(4);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -44,8 +46,12 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
         const matchedSlot = slotsRes?.slots?.find(s => s.slot_code === data || String(s.id) === String(data));
         const slotDbId = matchedSlot ? matchedSlot.id : (parseInt(data, 10) || 1);
 
+        const hoursToUse = durationHours === 'custom'
+          ? Math.min(24, Math.max(1, parseInt(customHours, 10) || 1))
+          : Math.min(24, Math.max(1, parseInt(durationHours, 10) || 4));
+
         const now = new Date();
-        const later = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+        const later = new Date(now.getTime() + hoursToUse * 60 * 60 * 1000);
 
         await userApi.createReservation({
           vehicle_id: parseInt(selectedVehicleId, 10),
@@ -106,6 +112,47 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
               <option value="" disabled>No vehicles registered in database</option>
             )}
           </select>
+        </div>
+
+        <div className="field" style={{ marginTop: '12px' }}>
+          <label htmlFor="duration-select" style={{ display: 'block', marginBottom: '6px', fontSize: '0.9rem', fontWeight: 600 }}>
+            Reservation Duration (Max 24 Hours)
+          </label>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <select
+              id="duration-select"
+              value={durationHours}
+              onChange={(e) => setDurationHours(e.target.value)}
+              style={{ flex: 1, padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            >
+              <option value="1">1 hour</option>
+              <option value="2">2 hours</option>
+              <option value="3">3 hours</option>
+              <option value="4">4 hours (Standard)</option>
+              <option value="6">6 hours</option>
+              <option value="8">8 hours (Work / Class)</option>
+              <option value="12">12 hours (Half day)</option>
+              <option value="24">24 hours (Maximum limit)</option>
+              <option value="custom">Custom hours...</option>
+            </select>
+            {durationHours === 'custom' && (
+              <input
+                type="number"
+                min="1"
+                max="24"
+                value={customHours}
+                onChange={(e) => {
+                  const val = Math.min(24, Math.max(1, parseInt(e.target.value, 10) || 1));
+                  setCustomHours(val);
+                }}
+                style={{ width: '90px', padding: '9px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                placeholder="1-24 hrs"
+              />
+            )}
+          </div>
+          <small style={{ color: '#64748b', display: 'block', marginTop: '6px' }}>
+            Reservation expires: <strong>{new Date(Date.now() + (durationHours === 'custom' ? (parseInt(customHours, 10) || 1) : parseInt(durationHours, 10) || 4) * 3600000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong> (Limit: up to 24 hrs)
+          </small>
         </div>
 
         <div className="info-note">
@@ -174,6 +221,107 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
             onClick={handleCancelReservation}
           >
             {submitting ? 'Cancelling...' : 'Cancel reservation'}
+          </Button>
+        </div>
+      </Modal>
+    );
+  }
+
+  if (kind === "occupy") {
+    const handleOccupy = async () => {
+      setSubmitting(true);
+      try {
+        await userApi.occupyReservation(data);
+        close();
+        showToast?.("Slot confirmed as Occupied.");
+        if (navigate) {
+          window.location.reload();
+        }
+      } catch (err) {
+        showToast?.(err.message || "Failed to mark slot as occupied", true);
+      } finally {
+        setSubmitting(false);
+      }
+    };
+
+    return (
+      <Modal
+        title="Confirm Slot Occupied"
+        subtitle="Signify that you have arrived and parked your vehicle in the reserved slot."
+        close={close}
+      >
+        <div className="reservation-summary" style={{ borderColor: '#86efac', background: '#f0fdf4' }}>
+          <span className="section-icon" style={{ color: '#16a34a' }}>
+            <Icon name="parking" />
+          </span>
+          <div>
+            <small>Arrival Confirmation</small>
+            <strong>Reservation #{data}</strong>
+          </div>
+        </div>
+        <p className="modal-copy">
+          Confirming occupation lets campus administration know that your vehicle is safely parked in this slot.
+        </p>
+        <div className="modal-actions">
+          <Button variant="secondary" onClick={close}>
+            Not yet
+          </Button>
+          <Button
+            disabled={submitting}
+            onClick={handleOccupy}
+          >
+            {submitting ? 'Updating...' : "I'm Parked (Occupy Slot)"}
+          </Button>
+        </div>
+      </Modal>
+    );
+  }
+
+  if (kind === "vacate") {
+    const handleVacate = async () => {
+      setSubmitting(true);
+      try {
+        await userApi.vacateReservation(data);
+        close();
+        showToast?.("Slot vacated and marked available for new reservations.");
+        if (navigate) {
+          window.location.reload();
+        }
+      } catch (err) {
+        showToast?.(err.message || "Failed to vacate slot", true);
+      } finally {
+        setSubmitting(false);
+      }
+    };
+
+    return (
+      <Modal
+        title="Confirm Slot Vacated"
+        subtitle="Signify that you have left the parking space so it becomes available for other campus members."
+        close={close}
+      >
+        <div className="reservation-summary" style={{ borderColor: '#fca5a5', background: '#fff1f2' }}>
+          <span className="section-icon" style={{ color: 'var(--primary, #b91c1c)' }}>
+            <Icon name="parking" />
+          </span>
+          <div>
+            <small>Departure Confirmation</small>
+            <strong>Reservation #{data}</strong>
+          </div>
+        </div>
+        <p className="modal-copy">
+          Are you leaving the slot? This will finalize your reservation and immediately free up the slot for others.
+        </p>
+        <div className="modal-actions">
+          <Button variant="secondary" onClick={close}>
+            Still parked
+          </Button>
+          <Button
+            variant="danger"
+            disabled={submitting}
+            onClick={handleVacate}
+          >
+            {submitting ? 'Updating...' : "I've Left (Vacate Slot)"}
           </Button>
         </div>
       </Modal>

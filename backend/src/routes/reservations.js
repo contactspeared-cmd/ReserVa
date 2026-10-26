@@ -11,7 +11,9 @@ router.get('/', reservationController.listReservations);
 router.get('/mine', requireUser, reservationController.listReservations);
 router.post('/', requireUser, reservationController.createReservation);
 
-// Cancellation (owner or admin)
+// Status lifecycle actions (owner or admin)
+router.patch('/:id/occupy', reservationController.occupyReservation);
+router.patch('/:id/vacate', reservationController.vacateReservation);
 router.patch('/:id/cancel', reservationController.cancelReservation);
 
 // Admin-only management routes

@@ -67,6 +67,12 @@ export const reservationController = {
         return res.status(400).json({ message: 'end_time must be after start_time' });
       }
 
+      // Duration cannot exceed 24 hours
+      const durationHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
+      if (durationHours > 24) {
+        return res.status(400).json({ message: 'Reservation duration cannot exceed 24 hours' });
+      }
+
       // Verify the vehicle belongs to the user (or allow admin)
       if (req.user?.role !== 'admin') {
         const vehicleCheck = await query('SELECT id FROM vehicles WHERE id = $1 AND user_id = $2', [vehicle_id, userId]);
@@ -145,6 +151,88 @@ export const reservationController = {
       return res.status(200).json({ reservation: result.rows[0] });
     } catch (err) {
       console.error('Cancel reservation error:', err);
+      return res.status(500).json({ message: 'Internal server error' });
+    }
+  },
+
+  // PATCH /api/reservations/:id/occupy — confirm user has occupied the slot
+  async occupyReservation(req, res) {
+    try {
+      const { id } = req.params;
+      const userId = req.user?.id || 1;
+      const userRole = req.user?.role || 'admin';
+
+      const existing = await query('SELECT id, user_id, status FROM reservations WHERE id = $1', [id]);
+      if (existing.rows.length === 0) {
+        return res.status(404).json({ message: 'Reservation not found' });
+      }
+
+      const reservation = existing.rows[0];
+
+      if (reservation.user_id !== userId && userRole !== 'admin') {
+        return res.status(403).json({ message: 'Forbidden: You can only update your own reservations' });
+      }
+
+      if (reservation.status !== 'reserved') {
+        return res.status(400).json({
+          message: `Cannot mark as occupied. Current status is already "${reservation.status}".`
+        });
+      }
+
+      const result = await query(
+        `UPDATE reservations SET status = 'occupied' WHERE id = $1
+         RETURNING id, user_id, vehicle_id, slot_id, start_time, end_time, status`,
+        [id]
+      );
+
+      return res.status(200).json({
+        message: 'Slot confirmed as occupied',
+        reservation: result.rows[0]
+      });
+    } catch (err) {
+      console.error('Occupy reservation error:', err);
+      return res.status(500).json({ message: 'Internal server error' });
+    }
+  },
+
+  // PATCH /api/reservations/:id/vacate — confirm user has gone out of the slot (slot becomes available)
+  async vacateReservation(req, res) {
+    try {
+      const { id } = req.params;
+      const userId = req.user?.id || 1;
+      const userRole = req.user?.role || 'admin';
+
+      const existing = await query('SELECT id, user_id, status FROM reservations WHERE id = $1', [id]);
+      if (existing.rows.length === 0) {
+        return res.status(404).json({ message: 'Reservation not found' });
+      }
+
+      const reservation = existing.rows[0];
+
+      if (reservation.user_id !== userId && userRole !== 'admin') {
+        return res.status(403).json({ message: 'Forbidden: You can only update your own reservations' });
+      }
+
+      if (reservation.status === 'completed') {
+        return res.status(400).json({ message: 'Slot has already been vacated and completed' });
+      }
+
+      if (reservation.status === 'cancelled') {
+        return res.status(400).json({ message: 'Reservation is cancelled' });
+      }
+
+      const result = await query(
+        `UPDATE reservations SET status = 'completed' WHERE id = $1
+         RETURNING id, user_id, vehicle_id, slot_id, start_time, end_time, status`,
+        [id]
+      );
+
+      return res.status(200).json({
+        message: 'Slot vacated successfully and is now available for new reservations',
+        reservation: result.rows[0]
+      });
+    } catch (err) {
+      console.error('Vacate reservation error:', err);
       return res.status(500).json({ message: 'Internal server error' });
     }
   },

@@ -37,6 +37,26 @@ export default function ReservationsPage({ openModal: propOpenModal }) {
     loadReservations();
   }, []);
 
+  const handleOccupy = async (id) => {
+    try {
+      await userApi.occupyReservation(id);
+      await loadReservations();
+    } catch (err) {
+      alert(err.message || 'Failed to confirm occupation');
+    }
+  };
+
+  const handleVacate = async (id) => {
+    if (window.confirm('Have you left the slot? Confirming will make this slot available for others.')) {
+      try {
+        await userApi.vacateReservation(id);
+        await loadReservations();
+      } catch (err) {
+        alert(err.message || 'Failed to vacate slot');
+      }
+    }
+  };
+
   const rows = tab === "All" ? mine : mine.filter((row) => row.status.toLowerCase() === tab.toLowerCase());
 
   return (
@@ -87,14 +107,37 @@ export default function ReservationsPage({ openModal: propOpenModal }) {
                   <Badge status={row.status} />
                 </td>
                 <td data-label="Action">
-                  {row.status === "reserved" ? (
+                  {row.status === "reserved" && (
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <Button
+                        size="sm"
+                        onClick={() => handleOccupy(row.id)}
+                        title="Confirm that you have parked in this slot"
+                      >
+                        Occupy Slot
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openModal ? openModal("cancel", row.id) : (window.confirm("Cancel reservation?") && userApi.cancelReservation(row.id).then(loadReservations))}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  )}
+                  {row.status === "occupied" && (
                     <Button
-                      variant="ghost"
-                      onClick={() => openModal?.("cancel", row.id)}
+                      size="sm"
+                      onClick={() => handleVacate(row.id)}
+                      title="Confirm that you have vacated this slot"
                     >
-                      Cancel
+                      Vacate Slot
                     </Button>
-                  ) : (
+                  )}
+                  {row.status === "completed" && (
+                    <span className="table-meta" style={{ color: '#16a34a', fontWeight: 600 }}>Vacated</span>
+                  )}
+                  {row.status !== "reserved" && row.status !== "occupied" && row.status !== "completed" && (
                     <span className="table-meta">No actions</span>
                   )}
                 </td>

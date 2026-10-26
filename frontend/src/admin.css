@@ -266,6 +266,12 @@ td.actions {
   border: 1px solid #86efac;
 }
 
+.badge-completed {
+  background: var(--success-soft);
+  color: var(--success);
+  border: 1px solid #86efac;
+}
+
 .badge-reserved {
   background: var(--warning-soft);
   color: var(--warning);

@@ -206,4 +206,14 @@ export const userApi = {
       method: 'PATCH',
     });
   },
+  occupyReservation(id) {
+    return apiRequest(`/reservations/${id}/occupy`, {
+      method: 'PATCH',
+    });
+  },
+  vacateReservation(id) {
+    return apiRequest(`/reservations/${id}/vacate`, {
+      method: 'PATCH',
+    });
+  },
 };
