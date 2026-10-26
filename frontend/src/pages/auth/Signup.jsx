@@ -2,35 +2,59 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Field, { PersonIcon, LockIcon } from './Field';
 import { validateSignup } from './validation';
+import { useAuth } from '../../context/AuthContext';
+import { Icon } from '../../components/common/Icons';
 import './auth.css';
 
 export default function Signup({ onSwitch }) {
   const navigate = useNavigate();
+  const { register } = useAuth();
   const [values, setValues] = useState({
     firstname: '',
     campusId: '',
     email: '',
     password: '',
     repeatPassword: '',
-    role: 'student'
   });
   const [errors, setErrors] = useState({ messages: [], invalid: {} });
+  const [serverError, setServerError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setValues((v) => ({ ...v, [name]: value }));
+    setServerError('');
     if (errors.invalid[name]) {
       setErrors({ messages: [], invalid: { ...errors.invalid, [name]: false } });
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const result = validateSignup(values);
     setErrors(result);
-    if (result.messages.length === 0) {
-      alert(`Registration simulated for ${values.firstname}! Directing to Student Portal.`);
-      navigate('/find-parking');
+    if (result.messages.length > 0) return;
+
+    if (values.password.length < 8) {
+      setServerError('Password must be at least 8 characters long.');
+      return;
+    }
+
+    if (values.password !== values.repeatPassword) {
+      setServerError('Passwords do not match.');
+      return;
+    }
+
+    setLoading(true);
+    setServerError('');
+    try {
+      await register(values.firstname, values.email, values.password);
+      // Success redirect to login per Step 5
+      navigate('/login');
+    } catch (err) {
+      setServerError(err.message || 'Registration failed. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -39,7 +63,17 @@ export default function Signup({ onSwitch }) {
       <div className="wrapper">
         <h1>ReserVa</h1>
         <p className="auth-subtitle">Create Your Campus Account</p>
-        <p id="error-message">{errors.messages.join('. ')}</p>
+
+        {serverError && (
+          <div className="alert alert-error" style={{ marginBottom: '14px', width: '100%', boxSizing: 'border-box' }}>
+            <Icon name="x" size={16} />
+            <span>{serverError}</span>
+          </div>
+        )}
+
+        {errors.messages.length > 0 && (
+          <p id="error-message">{errors.messages.join('. ')}</p>
+        )}
 
         <form id="form" onSubmit={handleSubmit} noValidate>
           <Field
@@ -73,31 +107,6 @@ export default function Signup({ onSwitch }) {
             invalid={errors.invalid.email}
           />
 
-          <div style={{ width: '100%', display: 'flex' }}>
-            <label htmlFor="role-select" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              👤
-            </label>
-            <select
-              id="role-select"
-              name="role"
-              value={values.role}
-              onChange={handleChange}
-              style={{
-                flexGrow: 1,
-                borderRadius: '0 10px 10px 0',
-                border: '1px solid var(--border-color)',
-                borderLeft: 'none',
-                background: 'var(--surface-color)',
-                color: 'var(--text-color)',
-                padding: '0.8em 1em',
-                font: 'inherit'
-              }}
-            >
-              <option value="student">Student</option>
-              <option value="staff">Staff / Faculty</option>
-            </select>
-          </div>
-
           <Field
             id="password-input"
             name="password"
@@ -120,10 +129,12 @@ export default function Signup({ onSwitch }) {
             invalid={errors.invalid.repeatPassword}
           />
 
-          <button type="submit">Create Account</button>
+          <button type="submit" disabled={loading}>
+            {loading ? 'Creating Account...' : 'Create Account'}
+          </button>
         </form>
 
-        <p style={{ fontSize: '0.9rem' }}>
+        <p style={{ fontSize: '0.9rem', marginTop: '16px' }}>
           Already have an account?{' '}
           {onSwitch ? (
             <a href="#login" onClick={(e) => { e.preventDefault(); onSwitch(); }}>
@@ -133,26 +144,6 @@ export default function Signup({ onSwitch }) {
             <Link to="/login">Sign In</Link>
           )}
         </p>
-
-        <div className="auth-demo-links">
-          <span>Quick Demo Access:</span>
-          <div className="demo-btn-group">
-            <button
-              type="button"
-              className="demo-btn"
-              onClick={() => navigate('/find-parking')}
-            >
-              🚗 Student Portal
-            </button>
-            <button
-              type="button"
-              className="demo-btn"
-              onClick={() => navigate('/admin')}
-            >
-              🛡️ Admin Backoffice
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

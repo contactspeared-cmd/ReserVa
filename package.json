@@ -8,6 +8,8 @@
     "backend"
   ],
   "scripts": {
+    "start": "npm --prefix backend start",
+    "seed": "npm --prefix backend run seed",
     "dev": "npm --prefix backend run dev",
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",

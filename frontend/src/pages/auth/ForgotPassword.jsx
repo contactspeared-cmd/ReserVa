@@ -32,7 +32,7 @@ export default function ForgotPassword() {
             <p style={{ color: 'var(--muted-color)', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: '20px' }}>
               We sent a password reset link to <strong style={{ color: '#fff' }}>{email}</strong>. Follow the instructions to reset your password.
             </p>
-            <Link to="/login" className="demo-btn" style={{ padding: '10px 24px', display: 'inline-block' }}>
+            <Link to="/login" style={{ padding: '10px 24px', display: 'inline-block', background: 'var(--primary, #b91c1c)', color: '#fff', borderRadius: 'var(--radius, 8px)', textDecoration: 'none', fontWeight: 600 }}>
               Return to Login
             </Link>
           </div>
