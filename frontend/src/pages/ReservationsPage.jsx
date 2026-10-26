@@ -1,17 +1,41 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { PageHead, Badge, Button } from '../components/common/UIComponents';
-// TEMP-MOCK: replace with API call
-import { figmaReservations } from '../mockData';
+import { userApi } from '../services/api';
 
 export default function ReservationsPage({ openModal: propOpenModal }) {
   const outletCtx = useOutletContext();
   const openModal = propOpenModal || outletCtx?.openModal;
 
   const [tab, setTab] = useState("All");
+  const [mine, setMine] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  // TEMP-MOCK: replace with API call
-  const mine = figmaReservations;
+  async function loadReservations() {
+    try {
+      const res = await userApi.getMyReservations();
+      if (res?.reservations) {
+        const mapped = res.reservations.map(r => ({
+          id: r.id,
+          slot: r.slot_code || 'A-01',
+          zone: r.zone_name || 'Campus Zone',
+          plate: r.plate_number || 'N/A',
+          reserved: r.start_time ? new Date(r.start_time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Today',
+          expires: r.end_time ? new Date(r.end_time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Later',
+          status: (r.status || 'reserved').toLowerCase()
+        }));
+        setMine(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load reservations from database:', err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadReservations();
+  }, []);
 
   const rows = tab === "All" ? mine : mine.filter((row) => row.status.toLowerCase() === tab.toLowerCase());
 
@@ -20,7 +44,7 @@ export default function ReservationsPage({ openModal: propOpenModal }) {
       <PageHead
         eyebrow="RESERVATION HISTORY"
         title="My Reservations"
-        description="Review current parking sessions and past reservations."
+        description="Review current parking sessions and past reservations recorded in PostgreSQL."
       />
 
       <div className="tabs">
@@ -49,37 +73,40 @@ export default function ReservationsPage({ openModal: propOpenModal }) {
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr
-                key={row.slot + row.status}
-                className={row.status === "expired" ? "row-muted" : ""}
-              >
+              <tr key={row.id}>
                 <td data-label="Slot">
-                  <strong>
-                    {row.slot.startsWith("A")
-                      ? "Zone A - Main Gate"
-                      : "Zone B - Library"}
-                  </strong>
-                  <small>Slot {row.slot}</small>
+                  <strong>Slot {row.slot}</strong>
+                  <span className="table-meta">{row.zone}</span>
                 </td>
-                <td data-label="Vehicle">{row.plate}</td>
-                <td data-label="Reserved">{row.reserved}</td>
+                <td data-label="Plate">{row.plate}</td>
+                <td data-label="Reserved">
+                  <span>{row.reserved}</span>
+                  <span className="table-meta">Expires: {row.expires}</span>
+                </td>
                 <td data-label="Status">
                   <Badge status={row.status} />
                 </td>
                 <td data-label="Action">
                   {row.status === "reserved" ? (
                     <Button
-                      variant="danger"
-                      onClick={() => openModal?.("cancel", row.slot)}
+                      variant="ghost"
+                      onClick={() => openModal?.("cancel", row.id)}
                     >
                       Cancel
                     </Button>
                   ) : (
-                    <span className="muted">—</span>
+                    <span className="table-meta">No actions</span>
                   )}
                 </td>
               </tr>
             ))}
+            {rows.length === 0 && !loading && (
+              <tr>
+                <td colSpan="5" style={{ textAlign: 'center', padding: '32px', color: 'var(--text-soft, #64748b)' }}>
+                  No reservations found for this filter in the database.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

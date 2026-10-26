@@ -1,23 +1,47 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { mockReservations, mockCurrentUser, mockSlots, mockVehicles, STATUS_COLORS } from '../mockData.js';
+import { userApi } from '../services/api';
 import './student.css';
 
+const STATUS_COLORS = {
+  reserved: { bg: '#e0f2fe', text: '#0369a1', border: '#bae6fd', label: 'Reserved' },
+  occupied: { bg: '#fef3c7', text: '#b45309', border: '#fde68a', label: 'Occupied' },
+  completed: { bg: '#dcfce7', text: '#15803d', border: '#bbf7d0', label: 'Completed' },
+  cancelled: { bg: '#f1f5f9', text: '#64748b', border: '#e2e8f0', label: 'Cancelled' },
+  expired: { bg: '#fee2e2', text: '#b91c1c', border: '#fecaca', label: 'Expired' }
+};
+
 export default function MyReservations() {
-  const [reservations, setReservations] = useState(() =>
-    mockReservations.filter((r) => r.user_id === mockCurrentUser.id)
-  );
+  const [reservations, setReservations] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
   const [toast, setToast] = useState('');
 
-  const getSlot = (id) => mockSlots.find((s) => s.id === id);
-  const getVehicle = (id) => mockVehicles.find((v) => v.id === id);
+  const loadReservations = async () => {
+    try {
+      const data = await userApi.getMyReservations();
+      setReservations(data.reservations || []);
+    } catch (err) {
+      console.error('Failed to load reservations:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const handleCancel = (resId) => {
+  useEffect(() => {
+    loadReservations();
+  }, []);
+
+  const handleCancel = async (resId) => {
     if (window.confirm('Are you sure you want to cancel this reservation?')) {
-      setReservations(reservations.map((r) => r.id === resId ? { ...r, status: 'cancelled' } : r));
-      setToast('Reservation successfully cancelled.');
-      setTimeout(() => setToast(''), 4000);
+      try {
+        await userApi.cancelReservation(resId);
+        setToast('Reservation successfully cancelled.');
+        await loadReservations();
+        setTimeout(() => setToast(''), 4000);
+      } catch (err) {
+        alert(err.message || 'Failed to cancel reservation');
+      }
     }
   };
 
@@ -35,14 +59,18 @@ export default function MyReservations() {
           <p>Review current and past campus parking slot reservations.</p>
         </div>
 
-        <Link to="/find-parking" className="btn btn-primary">
-          ➕ Book New Slot
+        <Link to="/slots" className="btn btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+          <i className="fa-solid fa-plus"></i>
+          <span>Book New Slot</span>
         </Link>
       </div>
 
       {toast && (
-        <div className="alert-success">
-          <span>✅ {toast}</span>
+        <div className="alert-success" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <i className="fa-solid fa-circle-check" style={{ color: '#16a34a' }}></i>
+            {toast}
+          </span>
           <button type="button" className="btn btn-sm" onClick={() => setToast('')}>Dismiss</button>
         </div>
       )}
@@ -72,18 +100,21 @@ export default function MyReservations() {
         </button>
       </div>
 
-      {filtered.length === 0 ? (
+      {loading ? (
+        <div className="card empty">
+          <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '1.8rem', color: 'var(--primary, #b91c1c)', marginBottom: '12px' }}></i>
+          <p>Loading reservations from campus database...</p>
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="card empty">
           <p>No reservations found for this filter.</p>
-          <Link to="/find-parking" className="btn btn-primary" style={{ marginTop: '12px', display: 'inline-block' }}>
+          <Link to="/slots" className="btn btn-primary" style={{ marginTop: '12px', display: 'inline-block' }}>
             Browse Available Slots
           </Link>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {filtered.map((res) => {
-            const slot = getSlot(res.slot_id);
-            const vehicle = getVehicle(res.vehicle_id);
             const badgeStyle = STATUS_COLORS[res.status] || STATUS_COLORS.reserved;
             const canCancel = res.status === 'reserved';
 
@@ -94,8 +125,8 @@ export default function MyReservations() {
                     width: '60px',
                     height: '60px',
                     borderRadius: '10px',
-                    background: '#e0f2fe',
-                    color: '#0369a1',
+                    background: '#fee2e2',
+                    color: 'var(--primary, #b91c1c)',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
@@ -103,13 +134,13 @@ export default function MyReservations() {
                     fontWeight: 800,
                     fontSize: '1.1rem'
                   }}>
-                    <span>🅿️</span>
-                    <span style={{ fontSize: '0.85rem' }}>{slot?.slot_code || 'SLOT'}</span>
+                    <i className="fa-solid fa-square-parking" style={{ fontSize: '1.3rem' }}></i>
+                    <span style={{ fontSize: '0.8rem', marginTop: '2px' }}>{res.slot_code || 'SLOT'}</span>
                   </div>
 
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-                      <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Slot {slot?.slot_code || res.slot_id}</h3>
+                      <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Slot {res.slot_code || res.slot_id}</h3>
                       <span
                         className="badge"
                         style={{
@@ -122,12 +153,15 @@ export default function MyReservations() {
                       </span>
                     </div>
 
-                    <div style={{ color: '#64748b', fontSize: '0.88rem' }}>
-                      📅 <strong>{new Date(res.start_time).toLocaleDateString()}</strong> • {new Date(res.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - {new Date(res.end_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    <div style={{ color: '#64748b', fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <i className="fa-regular fa-calendar-days" style={{ color: 'var(--primary, #b91c1c)' }}></i>
+                      <span><strong>{new Date(res.start_time).toLocaleDateString()}</strong> • {new Date(res.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - {new Date(res.end_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
 
-                    <div style={{ color: '#475569', fontSize: '0.84rem', marginTop: '2px' }}>
-                      Vehicle: <strong>{vehicle ? `${vehicle.plate_number} (${vehicle.make} ${vehicle.model})` : 'Registered Vehicle'}</strong>
+                    <div style={{ color: '#475569', fontSize: '0.84rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <i className="fa-solid fa-car-side" style={{ color: '#64748b' }}></i>
+                      <span>Vehicle: <strong>{res.plate_number ? `${res.plate_number} (${res.vehicle_type || 'Vehicle'})` : 'Registered Vehicle'}</strong></span>
+                      {res.zone_name && <span style={{ color: '#94a3b8' }}>• {res.zone_name}</span>}
                     </div>
                   </div>
                 </div>

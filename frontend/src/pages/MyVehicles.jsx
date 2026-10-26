@@ -1,48 +1,74 @@
-import { useState } from 'react';
-import { mockVehicles, mockCurrentUser, STATUS_COLORS, VEHICLE_TYPES } from '../mockData.js';
+import { useState, useEffect } from 'react';
+import { userApi } from '../services/api';
 import './student.css';
 
-const TYPE_ICONS = {
-  car: '🚗',
-  motorcycle: '🏍️',
-  bicycle: '🚲',
-  pwd: '♿'
+const VEHICLE_TYPES = [
+  { value: 'car', label: 'Four-Wheeler / Car', icon: 'fa-car' },
+  { value: 'motorcycle', label: 'Motorcycle / Scooter', icon: 'fa-motorcycle' },
+  { value: 'bicycle', label: 'Bicycle / E-Bike', icon: 'fa-bicycle' },
+  { value: 'pwd', label: 'PWD Accessible Vehicle', icon: 'fa-wheelchair' },
+];
+
+const STATUS_COLORS = {
+  verified: { bg: '#dcfce7', text: '#15803d', border: '#86efac', label: 'Verified' },
+  pending: { bg: '#fef3c7', text: '#b45309', border: '#fde68a', label: 'Pending Review' },
+  rejected: { bg: '#fee2e2', text: '#b91c1c', border: '#fca5a5', label: 'Rejected' },
 };
 
+function getVehicleIcon(type) {
+  const t = (type || '').toLowerCase();
+  if (t === 'motorcycle') return 'fa-solid fa-motorcycle';
+  if (t === 'bicycle') return 'fa-solid fa-bicycle';
+  if (t === 'pwd') return 'fa-solid fa-wheelchair';
+  return 'fa-solid fa-car';
+}
+
 export default function MyVehicles() {
-  const [vehicles, setVehicles] = useState(() =>
-    mockVehicles.filter((v) => v.owner_id === mockCurrentUser.id)
-  );
+  const [vehicles, setVehicles] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [form, setForm] = useState({
     plate_number: '',
-    type: 'car',
-    make: '',
+    vehicle_type: 'car',
     model: '',
-    color: ''
   });
   const [toast, setToast] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleAddSubmit = (e) => {
+  const loadVehicles = async () => {
+    try {
+      const data = await userApi.getMyVehicles();
+      setVehicles(data.vehicles || []);
+    } catch (err) {
+      console.error('Failed to load user vehicles:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadVehicles();
+  }, []);
+
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
-    const newVehicle = {
-      id: `veh_${Date.now()}`,
-      owner_id: mockCurrentUser.id,
-      plate_number: form.plate_number.toUpperCase(),
-      type: form.type,
-      make: form.make,
-      model: form.model,
-      color: form.color,
-      verification: 'pending',
-      rejection_reason: null,
-      created_at: new Date().toISOString()
-    };
-
-    setVehicles([newVehicle, ...vehicles]);
-    setShowAddModal(false);
-    setForm({ plate_number: '', type: 'car', make: '', model: '', color: '' });
-    setToast(`Vehicle ${newVehicle.plate_number} submitted! Pending Admin verification.`);
-    setTimeout(() => setToast(''), 6000);
+    setSubmitting(true);
+    try {
+      await userApi.addVehicle({
+        plate_number: form.plate_number.toUpperCase().trim(),
+        vehicle_type: form.vehicle_type,
+        model: form.model.trim(),
+      });
+      setShowAddModal(false);
+      setForm({ plate_number: '', vehicle_type: 'car', model: '' });
+      setToast(`Vehicle ${form.plate_number.toUpperCase()} submitted for admin verification!`);
+      await loadVehicles();
+      setTimeout(() => setToast(''), 6000);
+    } catch (err) {
+      alert(err.message || 'Failed to register vehicle');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -56,60 +82,99 @@ export default function MyVehicles() {
         <button
           type="button"
           className="btn btn-primary"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
           onClick={() => setShowAddModal(true)}
         >
-          ➕ Register New Vehicle
+          <i className="fa-solid fa-plus"></i>
+          <span>Register New Vehicle</span>
         </button>
       </div>
 
       {toast && (
-        <div className="alert-success">
-          <span>✅ {toast}</span>
+        <div className="alert-success" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <i className="fa-solid fa-circle-check" style={{ color: '#16a34a' }}></i>
+            {toast}
+          </span>
           <button type="button" className="btn btn-sm" onClick={() => setToast('')}>Dismiss</button>
         </div>
       )}
 
-      {/* Vehicle Grid */}
-      <div className="vehicle-grid">
-        {vehicles.map((v) => {
-          const badgeStyle = STATUS_COLORS[v.verification] || STATUS_COLORS.pending;
-          return (
-            <div key={v.id} className="card vehicle-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
-                <span style={{ fontSize: '2rem' }}>{TYPE_ICONS[v.type] || '🚗'}</span>
-                <span
-                  className="badge"
-                  style={{
-                    backgroundColor: badgeStyle.bg,
-                    color: badgeStyle.text,
-                    border: `1px solid ${badgeStyle.border}`
-                  }}
-                >
-                  {badgeStyle.label}
-                </span>
-              </div>
+      {loading ? (
+        <div className="card empty">
+          <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '1.8rem', color: 'var(--primary, #b91c1c)', marginBottom: '12px' }}></i>
+          <p>Loading your vehicles from campus database...</p>
+        </div>
+      ) : vehicles.length === 0 ? (
+        <div className="card empty">
+          <i className="fa-solid fa-car-side" style={{ fontSize: '2.5rem', color: '#94a3b8', marginBottom: '12px' }}></i>
+          <p>No vehicles registered yet.</p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ marginTop: '14px' }}
+            onClick={() => setShowAddModal(true)}
+          >
+            Register Your First Vehicle
+          </button>
+        </div>
+      ) : (
+        <div className="vehicle-grid">
+          {vehicles.map((v) => {
+            const statusKey = (v.verification_status || 'pending').toLowerCase();
+            const badgeStyle = STATUS_COLORS[statusKey] || STATUS_COLORS.pending;
 
-              <h2 style={{ margin: '0 0 4px 0', fontSize: '1.4rem', letterSpacing: '0.04em', textAlign: 'left' }}>
-                {v.plate_number}
-              </h2>
-              <div style={{ color: '#475569', fontSize: '0.92rem', marginBottom: '12px' }}>
-                {v.make} {v.model} • <span style={{ textTransform: 'capitalize' }}>{v.color}</span>
-              </div>
-
-              <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '10px', fontSize: '0.82rem', color: '#64748b' }}>
-                Vehicle Type: <strong style={{ textTransform: 'capitalize', color: '#334155' }}>{v.type}</strong>
-              </div>
-
-              {v.verification === 'rejected' && v.rejection_reason && (
-                <div className="rejection-notice">
-                  <strong>Verification Rejected:</strong>
-                  <div style={{ marginTop: '4px' }}>{v.rejection_reason}</div>
+            return (
+              <div key={v.id} className="card vehicle-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
+                  <div style={{
+                    width: '48px',
+                    height: '48px',
+                    borderRadius: '10px',
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'var(--primary, #b91c1c)',
+                    fontSize: '1.4rem'
+                  }}>
+                    <i className={getVehicleIcon(v.vehicle_type)}></i>
+                  </div>
+                  <span
+                    className="badge"
+                    style={{
+                      backgroundColor: badgeStyle.bg,
+                      color: badgeStyle.text,
+                      border: `1px solid ${badgeStyle.border}`
+                    }}
+                  >
+                    {badgeStyle.label}
+                  </span>
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+
+                <h2 style={{ margin: '0 0 4px 0', fontSize: '1.35rem', letterSpacing: '0.04em', textAlign: 'left' }}>
+                  {v.plate_number}
+                </h2>
+                <div style={{ color: '#475569', fontSize: '0.92rem', marginBottom: '12px' }}>
+                  {v.model || 'Standard Model'}
+                </div>
+
+                <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '10px', fontSize: '0.82rem', color: '#64748b' }}>
+                  Vehicle Type: <strong style={{ textTransform: 'capitalize', color: '#334155' }}>{v.vehicle_type}</strong>
+                </div>
+
+                {statusKey === 'rejected' && v.rejection_reason && (
+                  <div className="rejection-notice" style={{ marginTop: '10px', padding: '8px 12px', background: '#fee2e2', borderRadius: '6px', color: '#b91c1c', fontSize: '0.82rem' }}>
+                    <strong>Verification Rejected:</strong>
+                    <div style={{ marginTop: '2px' }}>{v.rejection_reason}</div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Add Vehicle Modal */}
       {showAddModal && (
@@ -127,7 +192,7 @@ export default function MyVehicles() {
                 <label>Plate Number / Conduction Sticker</label>
                 <input
                   type="text"
-                  placeholder="e.g. ABC-1234 or MV-8899"
+                  placeholder="e.g. ABC 1234 or MV 8899"
                   required
                   value={form.plate_number}
                   onChange={(e) => setForm({ ...form, plate_number: e.target.value })}
@@ -137,49 +202,25 @@ export default function MyVehicles() {
               <div className="field">
                 <label>Vehicle Type</label>
                 <select
-                  value={form.type}
-                  onChange={(e) => setForm({ ...form, type: e.target.value })}
+                  value={form.vehicle_type}
+                  onChange={(e) => setForm({ ...form, vehicle_type: e.target.value })}
                 >
                   {VEHICLE_TYPES.map((t) => (
                     <option key={t.value} value={t.value}>
-                      {TYPE_ICONS[t.value]} {t.label}
+                      {t.label}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div className="field">
-                  <label>Make / Brand</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Toyota, Yamaha"
-                    required
-                    value={form.make}
-                    onChange={(e) => setForm({ ...form, make: e.target.value })}
-                  />
-                </div>
-
-                <div className="field">
-                  <label>Model</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Vios, NMAX"
-                    required
-                    value={form.model}
-                    onChange={(e) => setForm({ ...form, model: e.target.value })}
-                  />
-                </div>
-              </div>
-
               <div className="field">
-                <label>Color</label>
+                <label>Model / Description (Make, Model, Color)</label>
                 <input
                   type="text"
-                  placeholder="e.g. Pearl White, Silver"
+                  placeholder="e.g. Toyota Vios Silver"
                   required
-                  value={form.color}
-                  onChange={(e) => setForm({ ...form, color: e.target.value })}
+                  value={form.model}
+                  onChange={(e) => setForm({ ...form, model: e.target.value })}
                 />
               </div>
 
@@ -187,8 +228,8 @@ export default function MyVehicles() {
                 <button type="button" className="btn" onClick={() => setShowAddModal(false)}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary">
-                  Submit For Verification
+                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  {submitting ? 'Submitting...' : 'Submit for Verification'}
                 </button>
               </div>
             </form>

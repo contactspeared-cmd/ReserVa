@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { PageHead, Search, Button, Badge, EmptyState } from '../components/common/UIComponents';
 import { Icon } from '../components/common/Icons';
-// TEMP-MOCK: replace with API call
-import { figmaSlots } from '../mockData';
+import { userApi } from '../services/api';
 
 export default function SlotsPage({ openModal: propOpenModal }) {
   const outletCtx = useOutletContext();
   const openModal = propOpenModal || outletCtx?.openModal;
+
+  const [slots, setSlots] = useState([]);
+  const [zonesList, setZonesList] = useState(["All zones"]);
+  const [loading, setLoading] = useState(true);
 
   const [query, setQuery] = useState("");
   const [zone, setZone] = useState("All zones");
@@ -15,8 +18,49 @@ export default function SlotsPage({ openModal: propOpenModal }) {
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [view, setView] = useState("list");
 
-  // TEMP-MOCK: replace with API call
-  const slots = figmaSlots;
+  useEffect(() => {
+    let isMounted = true;
+    async function loadData() {
+      try {
+        const [slotsData, zonesData] = await Promise.all([
+          userApi.getSlots(),
+          userApi.getZones(),
+        ]);
+
+        if (!isMounted) return;
+
+        if (zonesData?.zones) {
+          const names = ["All zones", ...zonesData.zones.map(z => z.name)];
+          setZonesList(names);
+        }
+
+        if (slotsData?.slots) {
+          const mapped = slotsData.slots.map(s => {
+            const vType = s.vehicle_type ? (s.vehicle_type.charAt(0).toUpperCase() + s.vehicle_type.slice(1)) : 'Car';
+            let normStatus = (s.status || 'available').toLowerCase();
+            if (normStatus === 'active') normStatus = 'available';
+
+            return {
+              id: s.slot_code,
+              slotDbId: s.id,
+              zone: s.zone_name || 'Campus Zone',
+              location: s.location || s.zone_name || 'Campus Area',
+              type: vType,
+              status: normStatus
+            };
+          });
+          setSlots(mapped);
+        }
+      } catch (err) {
+        console.error('Failed to load slots from database:', err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+
+    loadData();
+    return () => { isMounted = false; };
+  }, []);
 
   const filtered = slots.filter((slot) => {
     const matchesQuery = (slot.id + " " + slot.zone + " " + slot.location)
@@ -46,14 +90,16 @@ export default function SlotsPage({ openModal: propOpenModal }) {
         />
         <div className="desktop-filters">
           <select value={zone} onChange={(e) => setZone(e.target.value)}>
-            <option>All zones</option>
-            <option>Zone A</option>
-            <option>Zone B</option>
+            {zonesList.map(z => (
+              <option key={z}>{z}</option>
+            ))}
           </select>
           <select value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
             <option>All vehicle types</option>
             <option>Car</option>
             <option>Motorcycle</option>
+            <option>Bicycle</option>
+            <option>PWD</option>
           </select>
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option>All statuses</option>
@@ -105,7 +151,7 @@ export default function SlotsPage({ openModal: propOpenModal }) {
       <div className="live-row">
         <span className="live-indicator">
           <i />
-          Updated just now
+          {loading ? 'Fetching from database...' : 'Updated just now'}
         </span>
         <span>{availableCount} slots available</span>
       </div>
@@ -152,8 +198,8 @@ export default function SlotsPage({ openModal: propOpenModal }) {
         </div>
       ) : (
         <EmptyState
-          title="No slots match your filters"
-          text="Try changing or clearing your current filters."
+          title={loading ? "Loading slots from database..." : "No slots match your filters"}
+          text={loading ? "Connecting to PostgreSQL..." : "Try changing or clearing your current filters."}
           action="Clear filters"
           onClick={() => {
             setZone("All zones");

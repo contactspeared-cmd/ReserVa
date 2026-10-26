@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ParkwiseSidebar from './ParkwiseSidebar';
 import { getVehicles, saveVehicles, createId } from './vehicleStore';
+import { userApi } from '../../services/api';
 import './parkwise.css';
 
 export default function AddVehicle() {
@@ -22,7 +23,7 @@ export default function AddVehicle() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const vehicle = {
@@ -80,6 +81,17 @@ export default function AddVehicle() {
     ];
 
     saveVehicles(updated);
+
+    // Persist to PostgreSQL backend
+    try {
+      await userApi.addVehicle({
+        plate_number: vehicle.plate,
+        vehicle_type: vehicle.type.toLowerCase(),
+        model: `${vehicle.make} ${vehicle.model} (${vehicle.color})`.trim(),
+      });
+    } catch (apiErr) {
+      console.warn('Backend vehicle registration note:', apiErr.message);
+    }
 
     setMessage({
       text: 'Vehicle submitted successfully! Status: Pending verification.',

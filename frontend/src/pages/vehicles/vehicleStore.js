@@ -13,40 +13,9 @@ export function getVehicles() {
       return saved;
     }
   } catch (error) {
-    console.error('Unable to load demo vehicles:', error);
+    console.error('Unable to load vehicles:', error);
   }
-
-  const examples = [
-    {
-      id: createId(),
-      type: 'Sedan',
-      make: 'Toyota',
-      model: 'Vios',
-      color: 'White',
-      plate: 'ABC 1234',
-      owner: 'Student Demo',
-      documentRef: 'DEMO-001',
-      status: 'Verified',
-      reason: '',
-      createdAt: new Date().toISOString()
-    },
-    {
-      id: createId(),
-      type: 'Motorcycle',
-      make: 'Honda',
-      model: 'Click 125',
-      color: 'Black',
-      plate: 'XYZ 5678',
-      owner: 'Student Demo',
-      documentRef: 'DEMO-002',
-      status: 'Pending',
-      reason: '',
-      createdAt: new Date().toISOString()
-    }
-  ];
-
-  saveVehicles(examples);
-  return examples;
+  return [];
 }
 
 export function saveVehicles(vehicles) {

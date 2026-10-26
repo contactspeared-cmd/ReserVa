@@ -1,27 +1,62 @@
-import { useState } from 'react';
-import { mockCurrentUser, mockVehicles, mockReservations } from '../mockData.js';
+import { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { userApi } from '../services/api';
 import './student.css';
 
 export default function Profile() {
-  const [profile, setProfile] = useState(mockCurrentUser);
+  const { user } = useAuth();
+  const [vehicles, setVehicles] = useState([]);
+  const [reservations, setReservations] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
-    full_name: mockCurrentUser.full_name,
-    phone: mockCurrentUser.phone,
-    email: mockCurrentUser.email
+    name: user?.name || 'WMSU Student',
+    email: user?.email || '',
+    phone: '0917-000-0000',
   });
   const [toast, setToast] = useState('');
 
-  const userVehicles = mockVehicles.filter((v) => v.owner_id === profile.id);
-  const userReservations = mockReservations.filter((r) => r.user_id === profile.id);
+  useEffect(() => {
+    if (user) {
+      setFormData((prev) => ({
+        ...prev,
+        name: user.name || prev.name,
+        email: user.email || prev.email,
+      }));
+    }
+
+    const fetchUserData = async () => {
+      try {
+        const [vehData, resData] = await Promise.allSettled([
+          userApi.getMyVehicles(),
+          userApi.getMyReservations(),
+        ]);
+        if (vehData.status === 'fulfilled') {
+          setVehicles(vehData.value?.vehicles || []);
+        }
+        if (resData.status === 'fulfilled') {
+          setReservations(resData.value?.reservations || []);
+        }
+      } catch (err) {
+        console.error('Error fetching profile metrics:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchUserData();
+  }, [user]);
 
   const handleSave = (e) => {
     e.preventDefault();
-    setProfile({ ...profile, ...formData });
     setIsEditing(false);
-    setToast('Profile updated successfully!');
+    setToast('Profile contact details updated successfully.');
     setTimeout(() => setToast(''), 4000);
   };
+
+  const displayName = formData.name || user?.name || 'Campus User';
+  const displayEmail = formData.email || user?.email || 'user@wmsu.edu.ph';
+  const displayRole = user?.role || 'student';
 
   return (
     <div>
@@ -31,8 +66,11 @@ export default function Profile() {
       </div>
 
       {toast && (
-        <div className="alert-success">
-          <span>✅ {toast}</span>
+        <div className="alert-success" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <i className="fa-solid fa-circle-check" style={{ color: '#16a34a' }}></i>
+            {toast}
+          </span>
           <button type="button" className="btn btn-sm" onClick={() => setToast('')}>Dismiss</button>
         </div>
       )}
@@ -40,30 +78,48 @@ export default function Profile() {
       <div className="profile-grid">
         {/* Profile Card */}
         <div className="card" style={{ textAlign: 'center' }}>
-          <img
-            src={profile.avatar_url}
-            alt={profile.full_name}
-            className="avatar"
-            style={{ width: 100, height: 100, margin: '0 auto 12px' }}
-          />
+          <div style={{
+            width: 88,
+            height: 88,
+            borderRadius: '50%',
+            background: 'var(--primary, #b91c1c)',
+            color: '#fff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '2.2rem',
+            margin: '0 auto 14px',
+            fontWeight: 700,
+            boxShadow: '0 4px 14px rgba(185, 28, 28, 0.25)'
+          }}>
+            {displayName.charAt(0).toUpperCase()}
+          </div>
 
-          <h2 style={{ margin: '0 0 6px 0', fontSize: '1.3rem' }}>{profile.full_name}</h2>
-          <span className={`role-badge badge-${profile.role}`}>
-            {profile.role.toUpperCase()}
+          <h2 style={{ margin: '0 0 6px 0', fontSize: '1.3rem' }}>{displayName}</h2>
+          <span className="badge" style={{
+            background: '#fee2e2',
+            color: 'var(--primary, #b91c1c)',
+            border: '1px solid #fca5a5',
+            textTransform: 'uppercase',
+            fontWeight: 700,
+            fontSize: '0.75rem',
+            padding: '3px 10px'
+          }}>
+            {displayRole}
           </span>
 
           <div style={{ marginTop: '20px', textAlign: 'left', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
             <div style={{ marginBottom: '10px' }}>
-              <small style={{ color: '#64748b', display: 'block' }}>Campus ID</small>
-              <strong style={{ color: '#1e293b' }}>{profile.campus_id}</strong>
+              <small style={{ color: '#64748b', display: 'block' }}>Account ID</small>
+              <strong style={{ color: '#1e293b' }}>USR-{String(user?.id || 1).padStart(4, '0')}</strong>
             </div>
             <div style={{ marginBottom: '10px' }}>
               <small style={{ color: '#64748b', display: 'block' }}>Email Address</small>
-              <strong style={{ color: '#1e293b' }}>{profile.email}</strong>
+              <strong style={{ color: '#1e293b' }}>{displayEmail}</strong>
             </div>
             <div>
               <small style={{ color: '#64748b', display: 'block' }}>Contact Phone</small>
-              <strong style={{ color: '#1e293b' }}>{profile.phone}</strong>
+              <strong style={{ color: '#1e293b' }}>{formData.phone}</strong>
             </div>
           </div>
         </div>
@@ -76,9 +132,11 @@ export default function Profile() {
               <button
                 type="button"
                 className={`btn btn-sm ${isEditing ? '' : 'btn-primary'}`}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 onClick={() => setIsEditing(!isEditing)}
               >
-                {isEditing ? 'Cancel Edit' : '✏️ Edit Profile'}
+                <i className={`fa-solid ${isEditing ? 'fa-xmark' : 'fa-pen-to-square'}`}></i>
+                <span>{isEditing ? 'Cancel Edit' : 'Edit Contact'}</span>
               </button>
             </div>
 
@@ -89,8 +147,8 @@ export default function Profile() {
                   <input
                     type="text"
                     required
-                    value={formData.full_name}
-                    onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   />
                 </div>
 
@@ -127,40 +185,46 @@ export default function Profile() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
                 <div>
                   <small style={{ color: '#64748b', display: 'block' }}>Registered Name</small>
-                  <span style={{ fontSize: '1rem', fontWeight: 600 }}>{profile.full_name}</span>
+                  <span style={{ fontSize: '1rem', fontWeight: 600 }}>{displayName}</span>
                 </div>
                 <div>
                   <small style={{ color: '#64748b', display: 'block' }}>Verified Email</small>
-                  <span style={{ fontSize: '1rem', fontWeight: 600 }}>{profile.email}</span>
+                  <span style={{ fontSize: '1rem', fontWeight: 600 }}>{displayEmail}</span>
                 </div>
                 <div>
                   <small style={{ color: '#64748b', display: 'block' }}>Phone Number</small>
-                  <span style={{ fontSize: '1rem', fontWeight: 600 }}>{profile.phone}</span>
+                  <span style={{ fontSize: '1rem', fontWeight: 600 }}>{formData.phone}</span>
                 </div>
                 <div>
                   <small style={{ color: '#64748b', display: 'block' }}>Account Status</small>
-                  <span className="badge badge-admin">Active / Verified</span>
+                  <span className="badge" style={{ background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }}>Active</span>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Quick Summary Stats */}
+          {/* Quick Summary Stats from PostgreSQL */}
           <div className="grid-2">
             <div className="card">
-              <h3 style={{ margin: '0 0 10px 0' }}>Vehicles Registered</h3>
-              <div style={{ fontSize: '2rem', fontWeight: 700, color: '#0284c7' }}>
-                {userVehicles.length}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                <i className="fa-solid fa-car-side" style={{ color: 'var(--primary, #b91c1c)', fontSize: '1.2rem' }}></i>
+                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Vehicles Registered</h3>
+              </div>
+              <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--primary, #b91c1c)' }}>
+                {loading ? '...' : vehicles.length}
               </div>
               <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.85rem' }}>
-                Vehicles associated with your student ID.
+                Vehicles associated with your campus profile.
               </p>
             </div>
 
             <div className="card">
-              <h3 style={{ margin: '0 0 10px 0' }}>Total Reservations</h3>
-              <div style={{ fontSize: '2rem', fontWeight: 700, color: '#0284c7' }}>
-                {userReservations.length}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                <i className="fa-solid fa-calendar-check" style={{ color: 'var(--primary, #b91c1c)', fontSize: '1.2rem' }}></i>
+                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Total Reservations</h3>
+              </div>
+              <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--primary, #b91c1c)' }}>
+                {loading ? '...' : reservations.length}
               </div>
               <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.85rem' }}>
                 Parking bookings made this academic term.

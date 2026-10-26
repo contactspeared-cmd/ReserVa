@@ -159,3 +159,41 @@ export const adminApi = {
     });
   },
 };
+
+export const userApi = {
+  // Available zones & slots
+  getZones() {
+    return apiRequest('/zones');
+  },
+  getSlots(zoneId) {
+    const query = zoneId ? `?zone_id=${zoneId}` : '';
+    return apiRequest(`/slots${query}`);
+  },
+
+  // User personal vehicles
+  getMyVehicles() {
+    return apiRequest('/vehicles');
+  },
+  addVehicle({ plate_number, vehicle_type, model }) {
+    return apiRequest('/vehicles', {
+      method: 'POST',
+      body: JSON.stringify({ plate_number, vehicle_type, model }),
+    });
+  },
+
+  // User personal reservations
+  getMyReservations() {
+    return apiRequest('/reservations/mine');
+  },
+  createReservation({ vehicle_id, slot_id, start_time, end_time }) {
+    return apiRequest('/reservations', {
+      method: 'POST',
+      body: JSON.stringify({ vehicle_id, slot_id, start_time, end_time }),
+    });
+  },
+  cancelReservation(id) {
+    return apiRequest(`/reservations/${id}/cancel`, {
+      method: 'PATCH',
+    });
+  },
+};

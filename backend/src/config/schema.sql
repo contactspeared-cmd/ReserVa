@@ -135,50 +135,69 @@ CREATE INDEX IF NOT EXISTS idx_reservations_slot ON reservations(slot_id);
 -- ============================================================
 -- Sample seed data (runs only if no zones exist yet)
 -- ============================================================
-DO $$ BEGIN
+DO $$ 
+DECLARE
+  v_zone_a INT;
+  v_zone_b INT;
+  v_zone_c INT;
+  v_zone_d INT;
+BEGIN
   IF NOT EXISTS (SELECT 1 FROM zones LIMIT 1) THEN
-
     -- Sample admin user (password: admin1234)
     INSERT INTO users (name, email, password_hash, role)
     VALUES (
       'ReserVa Admin',
       'admin@reserva.edu.ph',
-      '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', -- bcrypt of 'admin1234'
+      '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
       'admin'
     ) ON CONFLICT (email) DO NOTHING;
 
     -- Zones
-    INSERT INTO zones (name, location, vehicle_type, capacity) VALUES
-      ('Zone A - CEA Building',          'North Campus, beside CEA Building',           'car',        20),
-      ('Zone B - Student Activity Center','South Campus, near Gym',                     'motorcycle',  40),
-      ('Zone C - Main Admin & Library',  'Central Oval, front of Admin Building',       'pwd',         10),
-      ('Zone D - Eco Trail Bike Rack',   'East Gate, near Sports Complex',              'bicycle',     30);
+    INSERT INTO zones (name, location, vehicle_type, capacity)
+    VALUES ('Zone A - CEA Building', 'North Campus, beside CEA Building', 'car', 20)
+    RETURNING id INTO v_zone_a;
 
-    -- Slots for Zone A (id=1)
-    INSERT INTO slots (zone_id, slot_code, status) VALUES
-      (1, 'A-01', 'active'),
-      (1, 'A-02', 'active'),
-      (1, 'A-03', 'active'),
-      (1, 'A-04', 'maintenance'),
-      (1, 'A-05', 'active'),
-      (1, 'A-06', 'disabled');
+    INSERT INTO zones (name, location, vehicle_type, capacity)
+    VALUES ('Zone B - Student Activity Center', 'South Campus, near Gym', 'motorcycle', 40)
+    RETURNING id INTO v_zone_b;
 
-    -- Slots for Zone B (id=2)
-    INSERT INTO slots (zone_id, slot_code, status) VALUES
-      (2, 'B-01', 'active'),
-      (2, 'B-02', 'active'),
-      (2, 'B-03', 'active'),
-      (2, 'B-04', 'active');
+    INSERT INTO zones (name, location, vehicle_type, capacity)
+    VALUES ('Zone C - Main Admin & Library', 'Central Oval, front of Admin Building', 'pwd', 10)
+    RETURNING id INTO v_zone_c;
 
-    -- Slots for Zone C (id=3)
-    INSERT INTO slots (zone_id, slot_code, status) VALUES
-      (3, 'C-01', 'active'),
-      (3, 'C-02', 'active');
+    INSERT INTO zones (name, location, vehicle_type, capacity)
+    VALUES ('Zone D - Eco Trail Bike Rack', 'East Gate, near Sports Complex', 'bicycle', 30)
+    RETURNING id INTO v_zone_d;
 
-    -- Slots for Zone D (id=4)
+    -- Slots for Zone A
     INSERT INTO slots (zone_id, slot_code, status) VALUES
-      (4, 'D-01', 'active'),
-      (4, 'D-02', 'active');
+      (v_zone_a, 'A-01', 'active'),
+      (v_zone_a, 'A-02', 'active'),
+      (v_zone_a, 'A-03', 'active'),
+      (v_zone_a, 'A-04', 'maintenance'),
+      (v_zone_a, 'A-05', 'active'),
+      (v_zone_a, 'A-06', 'disabled')
+    ON CONFLICT (slot_code) DO NOTHING;
+
+    -- Slots for Zone B
+    INSERT INTO slots (zone_id, slot_code, status) VALUES
+      (v_zone_b, 'B-01', 'active'),
+      (v_zone_b, 'B-02', 'active'),
+      (v_zone_b, 'B-03', 'active'),
+      (v_zone_b, 'B-04', 'active')
+    ON CONFLICT (slot_code) DO NOTHING;
+
+    -- Slots for Zone C
+    INSERT INTO slots (zone_id, slot_code, status) VALUES
+      (v_zone_c, 'C-01', 'active'),
+      (v_zone_c, 'C-02', 'active')
+    ON CONFLICT (slot_code) DO NOTHING;
+
+    -- Slots for Zone D
+    INSERT INTO slots (zone_id, slot_code, status) VALUES
+      (v_zone_d, 'D-01', 'active'),
+      (v_zone_d, 'D-02', 'active')
+    ON CONFLICT (slot_code) DO NOTHING;
 
   END IF;
 END $$;

@@ -1,8 +1,71 @@
+import { useState, useEffect } from 'react';
 import { Modal, Button, Badge, Field, SelectField } from './UIComponents';
 import { Icon } from './Icons';
+import { userApi } from '../../services/api';
 
 export function ModalContent({ kind, data, close, showToast, navigate }) {
+  const [vehicles, setVehicles] = useState([]);
+  const [selectedVehicleId, setSelectedVehicleId] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (kind === "reserve") {
+      userApi.getMyVehicles().then(res => {
+        if (isMounted && res?.vehicles) {
+          setVehicles(res.vehicles);
+          const firstVerified = res.vehicles.find(v => (v.verification_status || '').toLowerCase() === 'verified');
+          if (firstVerified) {
+            setSelectedVehicleId(String(firstVerified.id));
+          } else if (res.vehicles.length) {
+            setSelectedVehicleId(String(res.vehicles[0].id));
+          }
+        }
+      }).catch(err => {
+        console.error('Failed to load user vehicles:', err);
+      });
+    }
+    return () => { isMounted = false; };
+  }, [kind]);
+
   if (kind === "reserve") {
+    const verifiedVehicles = vehicles.filter(v => (v.verification_status || '').toLowerCase() === 'verified');
+
+    const handleConfirmReservation = async () => {
+      if (!selectedVehicleId) {
+        showToast?.("Please register and select a verified vehicle first.", true);
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        // Resolve slot id from slot_code data
+        const slotsRes = await userApi.getSlots();
+        const matchedSlot = slotsRes?.slots?.find(s => s.slot_code === data || String(s.id) === String(data));
+        const slotDbId = matchedSlot ? matchedSlot.id : (parseInt(data, 10) || 1);
+
+        const now = new Date();
+        const later = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+
+        await userApi.createReservation({
+          vehicle_id: parseInt(selectedVehicleId, 10),
+          slot_id: slotDbId,
+          start_time: now.toISOString(),
+          end_time: later.toISOString(),
+        });
+
+        close();
+        showToast?.(`Slot ${data || "A-01"} reserved successfully in PostgreSQL.`);
+        if (navigate) {
+          window.setTimeout(() => navigate("/reservations"), 700);
+        }
+      } catch (err) {
+        showToast?.(err.message || "Failed to create reservation", true);
+      } finally {
+        setSubmitting(false);
+      }
+    };
+
     return (
       <Modal
         title="Reserve parking slot"
@@ -14,36 +77,52 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
             <Icon name="parking" />
           </span>
           <div>
-            <small>Zone A - Main Gate</small>
+            <small>Campus Parking Slot</small>
             <strong>Slot {data || "A-01"}</strong>
           </div>
           <Badge status="available" />
         </div>
-        <SelectField
-          label="Vehicle"
-          options={[
-            "ABC 1234 · Toyota Vios · Verified",
-            "XYZ 567 · Honda Click · Pending (Unavailable)",
-          ]}
-        />
+
+        <div className="field">
+          <label htmlFor="vehicle-select" style={{ display: 'block', marginBottom: '6px', fontSize: '0.9rem', fontWeight: 600 }}>
+            Choose Verified Vehicle
+          </label>
+          <select
+            id="vehicle-select"
+            value={selectedVehicleId}
+            onChange={(e) => setSelectedVehicleId(e.target.value)}
+            style={{ width: '100%', boxSizing: 'border-box' }}
+          >
+            {vehicles.map(v => (
+              <option
+                key={v.id}
+                value={v.id}
+                disabled={(v.verification_status || '').toLowerCase() !== 'verified'}
+              >
+                {v.plate_number} &bull; {v.model || v.vehicle_type} &bull; {(v.verification_status || 'Pending').toUpperCase()}
+              </option>
+            ))}
+            {vehicles.length === 0 && (
+              <option value="" disabled>No vehicles registered in database</option>
+            )}
+          </select>
+        </div>
+
         <div className="info-note">
           <Icon name="shield" size={17} />
-          Only verified vehicles can be used for reservations.
+          {verifiedVehicles.length > 0
+            ? "Only verified vehicles can be used for reservations."
+            : "No verified vehicles found. Please register a vehicle and wait for admin approval."}
         </div>
         <div className="modal-actions">
           <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
           <Button
-            onClick={() => {
-              close();
-              showToast?.(`Slot ${data || "A-01"} reserved successfully.`);
-              if (navigate) {
-                window.setTimeout(() => navigate("/reservations"), 700);
-              }
-            }}
+            disabled={submitting || verifiedVehicles.length === 0}
+            onClick={handleConfirmReservation}
           >
-            Confirm reservation
+            {submitting ? 'Reserving...' : 'Confirm reservation'}
           </Button>
         </div>
       </Modal>
@@ -51,10 +130,26 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
   }
 
   if (kind === "cancel") {
+    const handleCancelReservation = async () => {
+      setSubmitting(true);
+      try {
+        await userApi.cancelReservation(data);
+        close();
+        showToast?.("Reservation cancelled in PostgreSQL.");
+        if (navigate) {
+          window.location.reload();
+        }
+      } catch (err) {
+        showToast?.(err.message || "Failed to cancel reservation", true);
+      } finally {
+        setSubmitting(false);
+      }
+    };
+
     return (
       <Modal
         title="Cancel this reservation?"
-        subtitle="Your slot will become available to other campus users."
+        subtitle="Your slot will become available to other campus users in PostgreSQL."
         close={close}
       >
         <div className="reservation-summary danger-summary">
@@ -62,12 +157,12 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
             <Icon name="parking" />
           </span>
           <div>
-            <small>Zone A - Main Gate</small>
-            <strong>Slot {data}</strong>
+            <small>Active Booking</small>
+            <strong>Reservation #{data}</strong>
           </div>
         </div>
         <p className="modal-copy">
-          This action cannot be undone. You can make a new reservation later if a slot is available.
+          This action will update the booking status to cancelled. You can make a new reservation later if a slot is available.
         </p>
         <div className="modal-actions">
           <Button variant="secondary" onClick={close}>
@@ -75,234 +170,10 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
           </Button>
           <Button
             variant="danger"
-            onClick={() => {
-              close();
-              showToast?.("Reservation cancelled.");
-            }}
+            disabled={submitting}
+            onClick={handleCancelReservation}
           >
-            Cancel reservation
-          </Button>
-        </div>
-      </Modal>
-    );
-  }
-
-  if (kind === "zone") {
-    return (
-      <Modal
-        title={data ? "Edit parking zone" : "Add parking zone"}
-        subtitle="Configure the zone details and capacity."
-        close={close}
-      >
-        <div className="form-grid">
-          <Field
-            label="Zone name"
-            defaultValue={data || ""}
-            placeholder="e.g. Zone C - Gymnasium"
-          />
-          <Field
-            label="Location"
-            defaultValue={data ? "Main Gate, East Entrance" : ""}
-            placeholder="Describe the campus location"
-          />
-          <Field
-            label="Capacity"
-            type="number"
-            defaultValue={data ? "20" : ""}
-            placeholder="0"
-          />
-          <SelectField label="Vehicle type" options={["Car", "Motorcycle"]} />
-        </div>
-        <div className="modal-actions">
-          <Button variant="secondary" onClick={close}>
-            Cancel
-          </Button>
-          <Button
-            onClick={() => {
-              close();
-              showToast?.(`Zone ${data ? "updated" : "created"}.`);
-            }}
-          >
-            Save zone
-          </Button>
-        </div>
-      </Modal>
-    );
-  }
-
-  if (kind === "slot") {
-    return (
-      <Modal
-        title={data ? "Edit parking slot" : "Add parking slot"}
-        subtitle="Assign this slot to a parking zone."
-        close={close}
-      >
-        <SelectField
-          label="Parking zone"
-          options={["Zone A - Main Gate", "Zone B - Library"]}
-        />
-        <Field
-          label="Slot number"
-          defaultValue={data || ""}
-          placeholder="e.g. A-05"
-        />
-        <label className="toggle-field">
-          <div>
-            <strong>Active slot</strong>
-            <small>Available slots can receive reservations.</small>
-          </div>
-          <span className="switch">
-            <input type="checkbox" defaultChecked />
-            <span />
-          </span>
-        </label>
-        <div className="modal-actions">
-          <Button variant="secondary" onClick={close}>
-            Cancel
-          </Button>
-          <Button
-            onClick={() => {
-              close();
-              showToast?.(`Slot ${data ? "updated" : "created"}.`);
-            }}
-          >
-            Save slot
-          </Button>
-        </div>
-      </Modal>
-    );
-  }
-
-  if (kind === "delete") {
-    const isReserved = String(data || "").includes("reserved");
-    return (
-      <Modal
-        title={`Delete this ${String(data || "").includes("zone") ? "zone" : "slot"}?`}
-        subtitle="This action cannot be undone."
-        close={close}
-      >
-        <div className="delete-icon">
-          <Icon name="trash" size={24} />
-        </div>
-        {isReserved && (
-          <div className="alert alert-error">
-            This slot has an active reservation and cannot be deleted.
-          </div>
-        )}
-        <p className="modal-copy">
-          All associated information will be permanently removed from WMSU ReserVa.
-        </p>
-        <div className="modal-actions">
-          <Button variant="secondary" onClick={close}>
-            Cancel
-          </Button>
-          <Button
-            variant="danger"
-            disabled={isReserved}
-            onClick={() => {
-              close();
-              showToast?.("Item deleted.");
-            }}
-          >
-            Delete permanently
-          </Button>
-        </div>
-      </Modal>
-    );
-  }
-
-  if (kind === "review") {
-    return (
-      <Modal
-        title="Review vehicle"
-        subtitle="Verify the vehicle information against the submitted document."
-        close={close}
-        wide
-      >
-        <div className="review-grid">
-          <div>
-            <div className="detail-grid">
-              <span>
-                <small>Owner</small>
-                <strong>{data === "XYZ 567" ? "Maria Santos" : "Juan Dela Cruz"}</strong>
-              </span>
-              <span>
-                <small>Plate number</small>
-                <strong>{data || "ABC 1234"}</strong>
-              </span>
-              <span>
-                <small>Vehicle</small>
-                <strong>Toyota Vios · Car</strong>
-              </span>
-              <span>
-                <small>Submitted</small>
-                <strong>Sep 22, 2025</strong>
-              </span>
-            </div>
-            <Field
-              label="Rejection reason"
-              placeholder="Required when rejecting a vehicle"
-            />
-          </div>
-          <div className="document-preview">
-            <Icon name="upload" size={28} />
-            <strong>OR/CR Document</strong>
-            <span>registration-document.pdf</span>
-            <button type="button">Preview document</button>
-          </div>
-        </div>
-        <div className="modal-actions">
-          <Button
-            variant="danger"
-            onClick={() => {
-              close();
-              showToast?.("Vehicle rejected with reason.");
-            }}
-          >
-            Reject
-          </Button>
-          <Button
-            onClick={() => {
-              close();
-              showToast?.("Vehicle verified successfully.");
-            }}
-          >
-            Approve vehicle
-          </Button>
-        </div>
-      </Modal>
-    );
-  }
-
-  if (kind === "status") {
-    return (
-      <Modal
-        title="Update reservation status"
-        subtitle={`Reservation for slot ${data}`}
-        close={close}
-      >
-        <div className="status-transition">
-          <div>
-            <small>Current status</small>
-            <Badge status="reserved" />
-          </div>
-          <Icon name="chevron" />
-          <SelectField
-            label="New status"
-            options={["Occupied", "Expired", "Cancelled"]}
-          />
-        </div>
-        <div className="modal-actions">
-          <Button variant="secondary" onClick={close}>
-            Cancel
-          </Button>
-          <Button
-            onClick={() => {
-              close();
-              showToast?.("Reservation status updated.");
-            }}
-          >
-            Confirm update
+            {submitting ? 'Cancelling...' : 'Cancel reservation'}
           </Button>
         </div>
       </Modal>
@@ -317,12 +188,8 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
         close={close}
       >
         <SelectField
-          label="Zone"
-          options={["All zones", "Zone A - Main Gate", "Zone B - Library"]}
-        />
-        <SelectField
           label="Vehicle type"
-          options={["All types", "Car", "Motorcycle"]}
+          options={["All types", "Car", "Motorcycle", "Bicycle", "PWD"]}
         />
         <SelectField
           label="Status"

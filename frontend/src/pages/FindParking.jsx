@@ -1,60 +1,128 @@
-import { useState } from 'react';
-import { mockZones, mockSlots, mockVehicles, mockCurrentUser, VEHICLE_TYPES } from '../mockData.js';
+import { useState, useEffect } from 'react';
+import { userApi } from '../services/api';
 import './student.css';
 
 const VEHICLE_ICONS = {
-  car: '🚗',
-  motorcycle: '🏍️',
-  bicycle: '🚲',
-  pwd: '♿'
+  car: <i className="fa-solid fa-car" aria-hidden="true" />,
+  motorcycle: <i className="fa-solid fa-motorcycle" aria-hidden="true" />,
+  bicycle: <i className="fa-solid fa-bicycle" aria-hidden="true" />,
+  pwd: <i className="fa-solid fa-wheelchair" aria-hidden="true" />
 };
 
 export default function FindParking() {
+  const [zones, setZones] = useState([]);
+  const [slots, setSlots] = useState([]);
+  const [userVehicles, setUserVehicles] = useState([]);
+  const [loading, setLoading] = useState(true);
+
   const [search, setSearch] = useState('');
   const [vehicleFilter, setVehicleFilter] = useState('all');
-  const [selectedZone, setSelectedZone] = useState(mockZones[0]?.id || null);
+  const [selectedZone, setSelectedZone] = useState(null);
   const [reservingSlot, setReservingSlot] = useState(null);
-  const [userVehicles, setUserVehicles] = useState(() =>
-    mockVehicles.filter((v) => v.owner_id === mockCurrentUser.id)
-  );
   const [reservationForm, setReservationForm] = useState({
     date: new Date().toISOString().slice(0, 10),
     startTime: '08:00',
     endTime: '12:00',
-    vehicleId: userVehicles[0]?.id || ''
+    vehicleId: ''
   });
   const [successToast, setSuccessToast] = useState('');
+  const [errorToast, setErrorToast] = useState('');
+
+  async function loadData() {
+    try {
+      const [zonesRes, slotsRes, vehiclesRes] = await Promise.all([
+        userApi.getZones(),
+        userApi.getSlots(),
+        userApi.getMyVehicles()
+      ]);
+
+      if (zonesRes?.zones) {
+        setZones(zonesRes.zones);
+        if (zonesRes.zones.length > 0 && !selectedZone) {
+          setSelectedZone(zonesRes.zones[0].id);
+        }
+      }
+      if (slotsRes?.slots) setSlots(slotsRes.slots);
+      if (vehiclesRes?.vehicles) {
+        setUserVehicles(vehiclesRes.vehicles);
+        const verified = vehiclesRes.vehicles.find(v => (v.verification_status || '').toLowerCase() === 'verified');
+        if (verified) {
+          setReservationForm(prev => ({ ...prev, vehicleId: String(verified.id) }));
+        } else if (vehiclesRes.vehicles.length) {
+          setReservationForm(prev => ({ ...prev, vehicleId: String(vehiclesRes.vehicles[0].id) }));
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load parking data from database:', err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
 
   // Filtered zones
-  const filteredZones = mockZones.filter((z) => {
-    const matchSearch = z.name.toLowerCase().includes(search.toLowerCase()) ||
-      z.location.toLowerCase().includes(search.toLowerCase());
-    const matchType = vehicleFilter === 'all' || z.allowed_vehicle === vehicleFilter;
+  const filteredZones = zones.filter((z) => {
+    const matchSearch = (z.name || '').toLowerCase().includes(search.toLowerCase()) ||
+      (z.location || '').toLowerCase().includes(search.toLowerCase());
+    const matchType = vehicleFilter === 'all' || (z.vehicle_type || '').toLowerCase() === vehicleFilter.toLowerCase();
     return matchSearch && matchType;
   });
 
-  // Calculate zone stats
-  const getZoneSlots = (zoneId) => mockSlots.filter((s) => s.zone_id === zoneId);
+  const getZoneSlots = (zoneId) => slots.filter((s) => s.zone_id === zoneId);
 
-  const handleConfirmReservation = (e) => {
+  const handleConfirmReservation = async (e) => {
     e.preventDefault();
     if (!reservingSlot) return;
-    setSuccessToast(`Slot ${reservingSlot?.slot_code || ''} successfully reserved for ${reservationForm.date} (${reservationForm.startTime} - ${reservationForm.endTime})!`);
-    setReservingSlot(null);
-    setTimeout(() => setSuccessToast(''), 6000);
+
+    if (!reservationForm.vehicleId) {
+      setErrorToast('Please select a verified vehicle first.');
+      return;
+    }
+
+    try {
+      const startDateTime = new Date(`${reservationForm.date}T${reservationForm.startTime}:00`);
+      const endDateTime = new Date(`${reservationForm.date}T${reservationForm.endTime}:00`);
+
+      await userApi.createReservation({
+        vehicle_id: parseInt(reservationForm.vehicleId, 10),
+        slot_id: reservingSlot.id,
+        start_time: startDateTime.toISOString(),
+        end_time: endDateTime.toISOString(),
+      });
+
+      setSuccessToast(`Slot ${reservingSlot?.slot_code || ''} successfully reserved in PostgreSQL!`);
+      setReservingSlot(null);
+      await loadData();
+      setTimeout(() => setSuccessToast(''), 5000);
+    } catch (err) {
+      setErrorToast(err.message || 'Failed to reserve slot');
+      setTimeout(() => setErrorToast(''), 5000);
+    }
   };
+
+  const selectedZoneObj = zones.find(z => z.id === selectedZone);
 
   return (
     <div>
       <div className="page-head">
         <h1>Find Campus Parking</h1>
-        <p>Explore designated parking zones, inspect live slot availability, and book your spot.</p>
+        <p>Explore designated parking zones, inspect live slot availability in PostgreSQL, and book your spot.</p>
       </div>
 
       {successToast && (
         <div className="alert-success">
-          <span>✅ {successToast}</span>
+          <span><i className="fa-solid fa-circle-check" style={{ marginRight: '6px' }}></i> {successToast}</span>
           <button type="button" className="btn btn-sm" onClick={() => setSuccessToast('')}>Dismiss</button>
+        </div>
+      )}
+
+      {errorToast && (
+        <div className="alert alert-error" style={{ marginBottom: '16px' }}>
+          <span><i className="fa-solid fa-circle-exclamation" style={{ marginRight: '6px' }}></i> {errorToast}</span>
+          <button type="button" className="btn btn-sm" onClick={() => setErrorToast('')}>Dismiss</button>
         </div>
       )}
 
@@ -70,14 +138,13 @@ export default function FindParking() {
 
         <select value={vehicleFilter} onChange={(e) => setVehicleFilter(e.target.value)}>
           <option value="all">All Vehicle Types</option>
-          {VEHICLE_TYPES.map((t) => (
-            <option key={t.value} value={t.value}>
-              {VEHICLE_ICONS[t.value]} {t.label}
-            </option>
-          ))}
+          <option value="car">Car (4-Wheels)</option>
+          <option value="motorcycle">Motorcycle</option>
+          <option value="bicycle">Bicycle</option>
+          <option value="pwd">PWD Accessible</option>
         </select>
 
-        <span className="push" style={{ color: '#64748b', fontSize: '0.9rem' }}>
+        <span className="push" style={{ color: 'var(--text-soft, #64748b)', fontSize: '0.9rem' }}>
           Showing <strong>{filteredZones.length}</strong> zone{filteredZones.length !== 1 ? 's' : ''}
         </span>
       </div>
@@ -95,7 +162,7 @@ export default function FindParking() {
               key={zone.id}
               className="card"
               style={{
-                borderColor: isSelected ? '#0284c7' : '#e2e8f0',
+                borderColor: isSelected ? 'var(--primary, #b91c1c)' : '#e2e8f0',
                 borderWidth: isSelected ? '2px' : '1px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -104,36 +171,35 @@ export default function FindParking() {
             >
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '1.8rem' }}>{VEHICLE_ICONS[zone.allowed_vehicle] || '🅿️'}</span>
+                  <span style={{ fontSize: '1.6rem', color: 'var(--primary, #b91c1c)' }}>
+                    {VEHICLE_ICONS[(zone.vehicle_type || '').toLowerCase()] || <i className="fa-solid fa-square-parking" />}
+                  </span>
                   <span className={`badge ${zone.is_active ? 'badge-admin' : 'badge-student'}`}>
                     {zone.is_active ? 'Open' : 'Closed'}
                   </span>
                 </div>
 
                 <h3 style={{ margin: '0 0 6px 0', fontSize: '1.15rem' }}>{zone.name}</h3>
-                <p style={{ margin: '0 0 12px 0', color: '#64748b', fontSize: '0.88rem' }}>
-                  📍 {zone.location}
+                <p style={{ margin: '0 0 12px 0', color: 'var(--text-soft, #64748b)', fontSize: '0.88rem' }}>
+                  <i className="fa-solid fa-location-dot" style={{ marginRight: '6px' }}></i>
+                  {zone.location}
                 </p>
 
                 <div style={{ margin: '12px 0' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', fontWeight: 600 }}>
                     <span style={{ color: '#166534' }}>{activeSlots.length} available</span>
-                    <span style={{ color: '#64748b' }}>{zoneSlots.length} total slots</span>
+                    <span style={{ color: 'var(--text-soft, #64748b)' }}>{zoneSlots.length} total slots</span>
                   </div>
-                  <div className="bar">
+                  <div className="bar" style={{ marginTop: '6px' }}>
                     <div style={{ width: `${pctAvailable}%`, backgroundColor: '#16a34a' }} />
                   </div>
                 </div>
-
-                <p style={{ fontSize: '0.82rem', color: '#64748b', margin: '8px 0 16px' }}>
-                  {zone.description}
-                </p>
               </div>
 
               <button
                 type="button"
                 className={`btn ${isSelected ? 'btn-primary' : ''}`}
-                style={{ width: '100%' }}
+                style={{ width: '100%', marginTop: '12px' }}
                 onClick={() => setSelectedZone(isSelected ? null : zone.id)}
               >
                 {isSelected ? 'Hide Slots' : `View Slots (${activeSlots.length} Available)`}
@@ -145,60 +211,61 @@ export default function FindParking() {
 
       {/* Expanded Slot Selection Area */}
       {selectedZone && (
-        <div className="card" style={{ marginTop: '24px', borderColor: '#0284c7' }}>
+        <div className="card" style={{ marginTop: '24px', borderColor: 'var(--primary, #b91c1c)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: '1.25rem', textAlign: 'left' }}>
-                Slots in {mockZones.find((z) => z.id === selectedZone)?.name}
+              <h2 style={{ margin: '0 0 4px', fontSize: '1.25rem' }}>
+                Slots in {selectedZoneObj?.name}
               </h2>
-              <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.88rem' }}>
-                Select an active green slot to book a reservation.
+              <p style={{ margin: 0, color: 'var(--text-soft, #64748b)', fontSize: '0.88rem' }}>
+                Click on any active slot to make a reservation.
               </p>
             </div>
-
-            <div style={{ display: 'flex', gap: '12px', fontSize: '0.82rem' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ width: 12, height: 12, borderRadius: '50%', background: '#86efac' }} /> Active / Available
-              </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ width: 12, height: 12, borderRadius: '50%', background: '#fde047' }} /> Maintenance
-              </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ width: 12, height: 12, borderRadius: '50%', background: '#cbd5e1' }} /> Disabled
-              </span>
-            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setSelectedZone(null)}
+            >
+              Close Slots
+            </button>
           </div>
 
-          <div className="slot-grid">
-            {getZoneSlots(selectedZone).map((slot) => {
-              const isSlotActive = slot.status === 'active';
-              return (
-                <button
-                  key={slot.id}
-                  type="button"
-                  className={`slot-pill ${slot.status}`}
-                  disabled={!isSlotActive}
-                  onClick={() => setReservingSlot(slot)}
-                  title={isSlotActive ? `Click to reserve ${slot.slot_code}` : `Slot ${slot.status}`}
-                >
-                  <div>{slot.slot_code}</div>
-                  <small style={{ fontSize: '0.7rem', fontWeight: 500 }}>{slot.status}</small>
-                </button>
-              );
-            })}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '12px' }}>
+            {getZoneSlots(selectedZone).map(slot => (
+              <button
+                key={slot.id}
+                type="button"
+                disabled={slot.status !== 'active'}
+                onClick={() => setReservingSlot(slot)}
+                style={{
+                  padding: '16px 12px',
+                  borderRadius: '8px',
+                  border: '1.5px solid',
+                  borderColor: slot.status === 'active' ? '#86efac' : '#e2e8f0',
+                  background: slot.status === 'active' ? '#f0fdf4' : '#f8fafc',
+                  cursor: slot.status === 'active' ? 'pointer' : 'not-allowed',
+                  textAlign: 'center'
+                }}
+              >
+                <strong style={{ display: 'block', fontSize: '1.1rem', color: 'var(--text-main, #0f172a)' }}>
+                  {slot.slot_code}
+                </strong>
+                <span style={{ fontSize: '0.75rem', color: slot.status === 'active' ? '#166534' : '#64748b', fontWeight: 600 }}>
+                  {slot.status === 'active' ? 'Available' : slot.status}
+                </span>
+              </button>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Reservation Popup Modal */}
+      {/* Reservation Dialog Modal */}
       {reservingSlot && (
-        <div className="reserve-modal" onClick={() => setReservingSlot(null)}>
-          <div className="reserve-box" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-              <h2 style={{ margin: 0, fontSize: '1.25rem', textAlign: 'left' }}>
-                Reserve Slot {reservingSlot?.slot_code}
-              </h2>
-              <button type="button" className="btn btn-sm" onClick={() => setReservingSlot(null)}>✕</button>
+        <div className="modal-backdrop" onClick={() => setReservingSlot(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h2>Reserve Slot {reservingSlot.slot_code}</h2>
+              <button className="btn btn-sm" onClick={() => setReservingSlot(null)}>Close</button>
             </div>
 
             <form onSubmit={handleConfirmReservation}>
@@ -206,55 +273,56 @@ export default function FindParking() {
                 <label>Date</label>
                 <input
                   type="date"
-                  required
                   value={reservationForm.date}
                   onChange={(e) => setReservationForm({ ...reservationForm, date: e.target.value })}
+                  required
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div className="field">
                   <label>Start Time</label>
                   <input
                     type="time"
-                    required
                     value={reservationForm.startTime}
                     onChange={(e) => setReservationForm({ ...reservationForm, startTime: e.target.value })}
+                    required
                   />
                 </div>
                 <div className="field">
                   <label>End Time</label>
                   <input
                     type="time"
-                    required
                     value={reservationForm.endTime}
                     onChange={(e) => setReservationForm({ ...reservationForm, endTime: e.target.value })}
+                    required
                   />
                 </div>
               </div>
 
               <div className="field">
-                <label>Vehicle to Park</label>
+                <label>Verified Vehicle</label>
                 <select
-                  required
                   value={reservationForm.vehicleId}
                   onChange={(e) => setReservationForm({ ...reservationForm, vehicleId: e.target.value })}
+                  required
                 >
-                  {userVehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.plate_number} - {v.make} {v.model} ({v.type})
+                  <option value="">Choose vehicle</option>
+                  {userVehicles.map(v => (
+                    <option
+                      key={v.id}
+                      value={v.id}
+                      disabled={(v.verification_status || '').toLowerCase() !== 'verified'}
+                    >
+                      {v.plate_number} &bull; {v.model || v.vehicle_type} &bull; {(v.verification_status || 'Pending').toUpperCase()}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
-                <button type="button" className="btn" onClick={() => setReservingSlot(null)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Confirm Reservation
-                </button>
+              <div className="form-actions" style={{ marginTop: '20px' }}>
+                <button type="button" className="btn" onClick={() => setReservingSlot(null)}>Cancel</button>
+                <button type="submit" className="btn btn-primary">Confirm Reservation</button>
               </div>
             </form>
           </div>
