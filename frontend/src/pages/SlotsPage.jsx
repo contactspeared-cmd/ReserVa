@@ -1,0 +1,168 @@
+import { useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import { PageHead, Search, Button, Badge, EmptyState } from '../components/common/UIComponents';
+import { Icon } from '../components/common/Icons';
+// TEMP-MOCK: replace with API call
+import { figmaSlots } from '../mockData';
+
+export default function SlotsPage({ openModal: propOpenModal }) {
+  const outletCtx = useOutletContext();
+  const openModal = propOpenModal || outletCtx?.openModal;
+
+  const [query, setQuery] = useState("");
+  const [zone, setZone] = useState("All zones");
+  const [vehicleType, setVehicleType] = useState("All vehicle types");
+  const [statusFilter, setStatusFilter] = useState("All statuses");
+  const [view, setView] = useState("list");
+
+  // TEMP-MOCK: replace with API call
+  const slots = figmaSlots;
+
+  const filtered = slots.filter((slot) => {
+    const matchesQuery = (slot.id + " " + slot.zone + " " + slot.location)
+      .toLowerCase()
+      .includes(query.toLowerCase());
+    const matchesZone = zone === "All zones" || slot.zone.startsWith(zone);
+    const matchesVehicle = vehicleType === "All vehicle types" || slot.type.toLowerCase() === vehicleType.toLowerCase();
+    const matchesStatus = statusFilter === "All statuses" || slot.status.toLowerCase() === statusFilter.toLowerCase();
+    return matchesQuery && matchesZone && matchesVehicle && matchesStatus;
+  });
+
+  const availableCount = filtered.filter((s) => s.status === "available").length;
+
+  return (
+    <div className="page-container">
+      <PageHead
+        eyebrow="LIVE AVAILABILITY"
+        title="Available Parking Slots"
+        description="Find and reserve a slot for your verified vehicle."
+      />
+
+      <div className="toolbar">
+        <Search
+          placeholder="Search slot number or zone"
+          value={query}
+          onChange={setQuery}
+        />
+        <div className="desktop-filters">
+          <select value={zone} onChange={(e) => setZone(e.target.value)}>
+            <option>All zones</option>
+            <option>Zone A</option>
+            <option>Zone B</option>
+          </select>
+          <select value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
+            <option>All vehicle types</option>
+            <option>Car</option>
+            <option>Motorcycle</option>
+          </select>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option>All statuses</option>
+            <option>Available</option>
+            <option>Reserved</option>
+            <option>Occupied</option>
+          </select>
+          {(zone !== "All zones" || vehicleType !== "All vehicle types" || statusFilter !== "All statuses") && (
+            <button
+              type="button"
+              onClick={() => {
+                setZone("All zones");
+                setVehicleType("All vehicle types");
+                setStatusFilter("All statuses");
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+        <Button
+          variant="secondary"
+          icon="filter"
+          className="mobile-filter"
+          onClick={() => openModal?.("filters")}
+        >
+          Filters
+        </Button>
+        <div className="view-toggle">
+          <button
+            type="button"
+            className={view === "list" ? "active" : ""}
+            onClick={() => setView("list")}
+            aria-label="List view"
+          >
+            <Icon name="menu" size={17} />
+          </button>
+          <button
+            type="button"
+            className={view === "grid" ? "active" : ""}
+            onClick={() => setView("grid")}
+            aria-label="Grid view"
+          >
+            <Icon name="grid" size={17} />
+          </button>
+        </div>
+      </div>
+
+      <div className="live-row">
+        <span className="live-indicator">
+          <i />
+          Updated just now
+        </span>
+        <span>{availableCount} slots available</span>
+      </div>
+
+      {filtered.length ? (
+        <div className={view === "grid" ? "slot-grid" : "table-card"}>
+          <table className={view === "grid" ? "grid-table" : ""}>
+            <thead>
+              <tr>
+                <th>Zone</th>
+                <th>Location</th>
+                <th>Slot number</th>
+                <th>Vehicle type</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((slot) => (
+                <tr key={slot.id} className={slot.id === "A-01" ? "row-changed" : ""}>
+                  <td data-label="Zone">
+                    <strong>{slot.zone}</strong>
+                  </td>
+                  <td data-label="Location">{slot.location}</td>
+                  <td data-label="Slot">
+                    <span className="slot-number">{slot.id}</span>
+                  </td>
+                  <td data-label="Vehicle">{slot.type}</td>
+                  <td data-label="Status">
+                    <Badge status={slot.status} />
+                  </td>
+                  <td data-label="Action">
+                    <Button
+                      disabled={slot.status !== "available"}
+                      onClick={() => openModal?.("reserve", slot.id)}
+                    >
+                      Reserve
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <EmptyState
+          title="No slots match your filters"
+          text="Try changing or clearing your current filters."
+          action="Clear filters"
+          onClick={() => {
+            setZone("All zones");
+            setVehicleType("All vehicle types");
+            setStatusFilter("All statuses");
+            setQuery("");
+          }}
+        />
+      )}
+    </div>
+  );
+}
