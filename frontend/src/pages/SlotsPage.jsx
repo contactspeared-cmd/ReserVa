@@ -15,7 +15,7 @@ export default function SlotsPage({ openModal: propOpenModal }) {
   const [query, setQuery] = useState("");
   const [zone, setZone] = useState("All zones");
   const [vehicleType, setVehicleType] = useState("All vehicle types");
-  const [statusFilter, setStatusFilter] = useState("All statuses");
+  const [statusFilter, setStatusFilter] = useState("Available");
   const [view, setView] = useState("list");
 
   useEffect(() => {
@@ -37,8 +37,7 @@ export default function SlotsPage({ openModal: propOpenModal }) {
         if (slotsData?.slots) {
           const mapped = slotsData.slots.map(s => {
             const vType = s.vehicle_type ? (s.vehicle_type.charAt(0).toUpperCase() + s.vehicle_type.slice(1)) : 'Car';
-            let normStatus = (s.status || 'available').toLowerCase();
-            if (normStatus === 'active') normStatus = 'available';
+            const normStatus = (s.status || 'available').toLowerCase();
 
             return {
               id: s.slot_code,
@@ -59,7 +58,21 @@ export default function SlotsPage({ openModal: propOpenModal }) {
     }
 
     loadData();
-    return () => { isMounted = false; };
+
+    // Listen for reservation changes and periodically sync with database
+    const handleSync = () => loadData();
+    window.addEventListener('reservationChange', handleSync);
+    window.addEventListener('storage', handleSync);
+    window.addEventListener('focus', handleSync);
+    const interval = setInterval(loadData, 4000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+      window.removeEventListener('reservationChange', handleSync);
+      window.removeEventListener('storage', handleSync);
+      window.removeEventListener('focus', handleSync);
+    };
   }, []);
 
   const filtered = slots.filter((slot) => {
@@ -102,18 +115,18 @@ export default function SlotsPage({ openModal: propOpenModal }) {
             <option>PWD</option>
           </select>
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option>All statuses</option>
             <option>Available</option>
+            <option>All statuses</option>
             <option>Reserved</option>
             <option>Occupied</option>
           </select>
-          {(zone !== "All zones" || vehicleType !== "All vehicle types" || statusFilter !== "All statuses") && (
+          {(zone !== "All zones" || vehicleType !== "All vehicle types" || statusFilter !== "Available") && (
             <button
               type="button"
               onClick={() => {
                 setZone("All zones");
                 setVehicleType("All vehicle types");
-                setStatusFilter("All statuses");
+                setStatusFilter("Available");
               }}
             >
               Clear filters

@@ -60,6 +60,7 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
           end_time: later.toISOString(),
         });
 
+        window.dispatchEvent(new Event('reservationChange'));
         close();
         showToast?.(`Slot ${data || "A-01"} reserved successfully in PostgreSQL.`);
         if (navigate) {
@@ -181,6 +182,7 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
       setSubmitting(true);
       try {
         await userApi.cancelReservation(data);
+        window.dispatchEvent(new Event('reservationChange'));
         close();
         showToast?.("Reservation cancelled in PostgreSQL.");
         if (navigate) {
@@ -232,6 +234,7 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
       setSubmitting(true);
       try {
         await userApi.occupyReservation(data);
+        window.dispatchEvent(new Event('reservationChange'));
         close();
         showToast?.("Slot confirmed as Occupied.");
         if (navigate) {
@@ -282,6 +285,7 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
       setSubmitting(true);
       try {
         await userApi.vacateReservation(data);
+        window.dispatchEvent(new Event('reservationChange'));
         close();
         showToast?.("Slot vacated and marked available for new reservations.");
         if (navigate) {

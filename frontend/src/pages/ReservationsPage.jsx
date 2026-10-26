@@ -40,6 +40,7 @@ export default function ReservationsPage({ openModal: propOpenModal }) {
   const handleOccupy = async (id) => {
     try {
       await userApi.occupyReservation(id);
+      window.dispatchEvent(new Event('reservationChange'));
       await loadReservations();
     } catch (err) {
       alert(err.message || 'Failed to confirm occupation');
@@ -50,6 +51,7 @@ export default function ReservationsPage({ openModal: propOpenModal }) {
     if (window.confirm('Have you left the slot? Confirming will make this slot available for others.')) {
       try {
         await userApi.vacateReservation(id);
+        window.dispatchEvent(new Event('reservationChange'));
         await loadReservations();
       } catch (err) {
         alert(err.message || 'Failed to vacate slot');

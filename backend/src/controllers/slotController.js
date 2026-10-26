@@ -6,8 +6,20 @@ export const slotController = {
     try {
       const { zone_id } = req.query;
       let sql = `
-        SELECT s.id, s.zone_id, s.slot_code, s.status, s.created_at,
-               z.name AS zone_name, z.vehicle_type
+        SELECT s.id, s.zone_id, s.slot_code, s.status AS base_status, s.created_at,
+               z.name AS zone_name, z.vehicle_type,
+               COALESCE(
+                 (
+                   SELECT r.status
+                   FROM reservations r
+                   WHERE r.slot_id = s.id
+                     AND r.status IN ('reserved', 'occupied')
+                     AND r.end_time > CURRENT_TIMESTAMP
+                   ORDER BY r.created_at DESC
+                   LIMIT 1
+                 ),
+                 CASE WHEN s.status = 'active' THEN 'available' ELSE s.status END
+               ) AS status
         FROM slots s
         JOIN zones z ON z.id = s.zone_id
       `;

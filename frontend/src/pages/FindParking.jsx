@@ -111,6 +111,7 @@ export default function FindParking() {
         end_time: endDateTime.toISOString(),
       });
 
+      window.dispatchEvent(new Event('reservationChange'));
       setSuccessToast(`Slot ${reservingSlot?.slot_code || ''} successfully reserved in PostgreSQL!`);
       setReservingSlot(null);
       await loadData();

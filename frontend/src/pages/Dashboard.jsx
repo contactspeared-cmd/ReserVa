@@ -6,23 +6,53 @@ import { getVehicles } from "./vehicles/vehicleStore";
 import { adminApi } from "../services/api";
 
 export default function Dashboard() {
-  const { zones, slots, reservations, slotStatus, getSlot } = useParking();
+  const { zones, slots, reservations, slotStatus, getSlot, refreshData } = useParking();
   const [vehicles, setVehicles] = useState(getVehicles);
+  const [statsData, setStatsData] = useState(null);
 
   useEffect(() => {
     let isMounted = true;
-    async function loadVehicles() {
+    async function loadDashboardData() {
       try {
-        const res = await adminApi.getAllVehicles();
-        if (isMounted && res?.vehicles && res.vehicles.length > 0) {
-          setVehicles(res.vehicles);
+        const [statsRes, vehRes] = await Promise.allSettled([
+          adminApi.getStats(),
+          adminApi.getAllVehicles(),
+        ]);
+
+        if (!isMounted) return;
+
+        if (statsRes.status === 'fulfilled' && statsRes.value?.stats) {
+          setStatsData(statsRes.value);
         }
-      } catch {
-        // Fallback to local store
+
+        if (vehRes.status === 'fulfilled' && vehRes.value?.vehicles) {
+          setVehicles(vehRes.value.vehicles);
+        }
+
+        if (typeof refreshData === 'function') {
+          refreshData();
+        }
+      } catch (err) {
+        console.error('Failed to load admin dashboard data:', err);
       }
     }
-    loadVehicles();
-    return () => { isMounted = false; };
+
+    loadDashboardData();
+
+    // Auto-sync whenever a reservation changes or window regains focus, and poll every 4s
+    const handleSync = () => loadDashboardData();
+    window.addEventListener('reservationChange', handleSync);
+    window.addEventListener('storage', handleSync);
+    window.addEventListener('focus', handleSync);
+    const interval = setInterval(loadDashboardData, 4000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+      window.removeEventListener('reservationChange', handleSync);
+      window.removeEventListener('storage', handleSync);
+      window.removeEventListener('focus', handleSync);
+    };
   }, []);
 
   const count = (s) => slots.filter((x) => slotStatus(x.id) === s).length;
@@ -45,16 +75,22 @@ export default function Dashboard() {
     return s === 'pending';
   });
 
+  const totalSlots = statsData?.stats?.totalSlots ?? slots.length;
+  const availableSlots = statsData?.stats?.available ?? count("available");
+  const reservedSlots = statsData?.stats?.reserved ?? count("reserved");
+  const occupiedSlots = statsData?.stats?.occupied ?? count("occupied");
+  const expiredSlots = statsData?.stats?.expired ?? expired;
+
   const stats = [
-    { label: "Total slots", value: slots.length, icon: "fa-square-parking", color: "var(--primary, #b91c1c)" },
-    { label: "Available", value: count("available"), icon: "fa-circle-check", color: "#15803d" },
-    { label: "Reserved", value: count("reserved"), icon: "fa-clock", color: "#b45309" },
-    { label: "Occupied", value: count("occupied"), icon: "fa-car-side", color: "#dc2626" },
-    { label: "Expired", value: expired, icon: "fa-triangle-exclamation", color: "#64748b" },
+    { label: "Total slots", value: totalSlots, icon: "fa-square-parking", color: "var(--primary, #b91c1c)" },
+    { label: "Available", value: availableSlots, icon: "fa-circle-check", color: "#15803d" },
+    { label: "Reserved", value: reservedSlots, icon: "fa-clock", color: "#b45309" },
+    { label: "Occupied", value: occupiedSlots, icon: "fa-car-side", color: "#dc2626" },
+    { label: "Expired", value: expiredSlots, icon: "fa-triangle-exclamation", color: "#64748b" },
     { label: "Pending Vehicles", value: pendingVehicles.length, icon: "fa-id-card", color: "#b45309", link: "/admin/vehicles" },
   ];
 
-  const recent = [...reservations].slice(-5).reverse();
+  const recentList = statsData?.recentReservations || [...reservations].slice(-5).reverse();
   const pendingQueue = pendingVehicles.slice(0, 4);
 
   return (
@@ -93,16 +129,18 @@ export default function Dashboard() {
             <i className="fa-solid fa-chart-simple" style={{ color: 'var(--primary, #b91c1c)', marginRight: '8px' }}></i>
             Zone usage
           </h3>
-          {zones.length === 0 && <p className="empty">No zones yet.</p>}
-          {zones.map((z) => {
-            const zs = slots.filter((s) => s.zoneId === z.id);
-            const used = zs.filter((s) => slotStatus(s.id) !== "available").length;
-            const pct = zs.length ? Math.round((used / zs.length) * 100) : 0;
+          {(statsData?.zoneUsage || zones).length === 0 && <p className="empty">No zones yet.</p>}
+          {(statsData?.zoneUsage || zones).map((z) => {
+            const name = z.name;
+            const vType = z.vehicleType || z.vehicle_type || 'Car';
+            const inUse = z.inUse ?? slots.filter((s) => s.zoneId === z.id && slotStatus(s.id) !== "available").length;
+            const total = z.slotsCount ?? slots.filter((s) => s.zoneId === z.id).length;
+            const pct = z.pct ?? (total ? Math.round((inUse / total) * 100) : 0);
             return (
               <div className="usage" key={z.id}>
                 <div className="usage-row">
-                  <span>{z.name} <small>({z.vehicleType})</small></span>
-                  <span>{used}/{zs.length} in use</span>
+                  <span>{name} <small>({vType})</small></span>
+                  <span>{inUse}/{total} in use</span>
                 </div>
                 <div className="bar"><div style={{ width: `${pct}%` }} /></div>
               </div>
@@ -125,14 +163,14 @@ export default function Dashboard() {
               <tr><th>User</th><th>Slot</th><th>Status</th></tr>
             </thead>
             <tbody>
-              {recent.map((r) => (
+              {recentList.map((r) => (
                 <tr key={r.id}>
-                  <td>{r.user}</td>
-                  <td>{getSlot(r.slotId)?.code ?? "-"}</td>
+                  <td>{r.user_name || r.user || 'Campus User'}</td>
+                  <td>{r.slot_code || getSlot(r.slotId)?.code || '-'}</td>
                   <td><StatusBadge status={r.status} /></td>
                 </tr>
               ))}
-              {recent.length === 0 && (
+              {recentList.length === 0 && (
                 <tr>
                   <td colSpan="3" style={{ textAlign: 'center', color: 'var(--text-soft, #64748b)', padding: '16px' }}>
                     No recent reservations.

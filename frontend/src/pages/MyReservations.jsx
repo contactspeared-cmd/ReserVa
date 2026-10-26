@@ -36,6 +36,7 @@ export default function MyReservations() {
     if (window.confirm('Are you sure you want to cancel this reservation?')) {
       try {
         await userApi.cancelReservation(resId);
+        window.dispatchEvent(new Event('reservationChange'));
         setToast('Reservation successfully cancelled.');
         await loadReservations();
         setTimeout(() => setToast(''), 4000);
@@ -48,6 +49,7 @@ export default function MyReservations() {
   const handleOccupy = async (resId, slotCode) => {
     try {
       await userApi.occupyReservation(resId);
+      window.dispatchEvent(new Event('reservationChange'));
       setToast(`Slot ${slotCode || ''} confirmed as Occupied. Drive safely!`);
       await loadReservations();
       setTimeout(() => setToast(''), 4000);
@@ -60,6 +62,7 @@ export default function MyReservations() {
     if (window.confirm(`Have you left slot ${slotCode || ''}? Confirming will make this slot available for other students and faculty.`)) {
       try {
         await userApi.vacateReservation(resId);
+        window.dispatchEvent(new Event('reservationChange'));
         setToast(`Slot ${slotCode || ''} vacated! The slot is now available for new reservations.`);
         await loadReservations();
         setTimeout(() => setToast(''), 4000);
