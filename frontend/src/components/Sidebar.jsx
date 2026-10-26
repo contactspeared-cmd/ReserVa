@@ -1,6 +1,16 @@
-import { NavLink, Link } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 export default function Sidebar() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSignOut = (e) => {
+    e.preventDefault();
+    logout();
+    navigate('/login');
+  };
+
   return (
     <aside className="sidebar">
       <div style={{ marginBottom: '24px' }}>
@@ -19,30 +29,26 @@ export default function Sidebar() {
       </nav>
 
       <div style={{ marginTop: 'auto', paddingTop: '24px', borderTop: '1px solid #334155', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <Link
-          to="/find-parking"
+        <button
+          type="button"
+          onClick={handleSignOut}
           style={{
-            fontSize: '0.85rem',
-            color: '#38bdf8',
-            textDecoration: 'none',
-            padding: '8px 10px',
-            borderRadius: '6px',
-            background: 'rgba(56, 189, 248, 0.1)'
-          }}
-        >
-          🚗 Switch to Student View
-        </Link>
-        <Link
-          to="/login"
-          style={{
+            background: 'none',
+            border: 'none',
+            textAlign: 'left',
+            font: 'inherit',
             fontSize: '0.85rem',
             color: '#94a3b8',
-            textDecoration: 'none',
-            padding: '8px 10px'
+            cursor: 'pointer',
+            padding: '8px 10px',
+            borderRadius: '6px',
+            transition: 'color 0.15s ease'
           }}
+          onMouseEnter={(e) => { e.currentTarget.style.color = '#ffffff'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = '#94a3b8'; }}
         >
           🚪 Sign Out
-        </Link>
+        </button>
       </div>
     </aside>
   );

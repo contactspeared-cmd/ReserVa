@@ -50,8 +50,8 @@ export default function App() {
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/landing" element={<Landing />} />
 
-            {/* Protected User Portal Routes: guests redirected to /login */}
-            <Route element={<ProtectedRoute />}>
+            {/* Protected User Portal Routes: only role 'user' allowed; admins redirected to /admin/dashboard */}
+            <Route element={<ProtectedRoute requiredRole="user" />}>
               <Route element={<StudentLayout />}>
                 <Route path="/slots" element={<SlotsPage />} />
                 <Route path="/vehicles" element={<VehiclesPage />} />

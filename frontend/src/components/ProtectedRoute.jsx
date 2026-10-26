@@ -2,9 +2,10 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 /**
- * Guards protected routes:
+ * Guards protected routes by role:
  * - Unauthenticated guest -> /login
- * - Authenticated user accessing admin route -> /slots
+ * - Regular user attempting to access admin route -> /slots
+ * - Admin attempting to access user route -> /admin/dashboard
  * - Authorized -> renders Outlet or children
  */
 export function ProtectedRoute({ requiredRole, children }) {
@@ -22,9 +23,14 @@ export function ProtectedRoute({ requiredRole, children }) {
     return <Navigate to="/login" replace />;
   }
 
-  if (requiredRole && user?.role !== requiredRole) {
-    // If regular user attempts to access /admin/*, redirect to /slots
+  if (requiredRole === 'admin' && user?.role !== 'admin') {
+    // Non-admin attempting to access /admin/*
     return <Navigate to="/slots" replace />;
+  }
+
+  if (requiredRole === 'user' && user?.role !== 'user') {
+    // Admin attempting to access user frontend routes
+    return <Navigate to="/admin/dashboard" replace />;
   }
 
   return children ? children : <Outlet />;
