@@ -29,7 +29,23 @@ export default function MyReservations() {
   };
 
   useEffect(() => {
-    loadReservations();
+    let ignore = false;
+    async function fetchReservations() {
+      try {
+        const data = await userApi.getMyReservations();
+        if (!ignore) {
+          setReservations(data.reservations || []);
+        }
+      } catch (err) {
+        console.error('Failed to load reservations:', err);
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    }
+    fetchReservations();
+    return () => { ignore = true; };
   }, []);
 
   const handleCancel = async (resId) => {
@@ -143,7 +159,6 @@ export default function MyReservations() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {filtered.map((res) => {
             const badgeStyle = STATUS_COLORS[res.status] || STATUS_COLORS.reserved;
-            const canCancel = res.status === 'reserved';
 
             return (
               <div key={res.id} className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>

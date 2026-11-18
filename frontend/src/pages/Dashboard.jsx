@@ -53,7 +53,7 @@ export default function Dashboard() {
       window.removeEventListener('storage', handleSync);
       window.removeEventListener('focus', handleSync);
     };
-  }, []);
+  }, [refreshData]);
 
   const count = (s) => slots.filter((x) => slotStatus(x.id) === s).length;
   const expired = reservations.filter((r) => r.status === "expired").length;

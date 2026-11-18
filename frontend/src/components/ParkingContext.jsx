@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { adminApi } from "../services/api";
 
 const ParkingContext = createContext(null);
@@ -16,7 +16,7 @@ export function ParkingProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   // Load live data from PostgreSQL via backend API
-  async function loadLiveData() {
+  const loadLiveData = useCallback(async () => {
     try {
       const [zonesRes, slotsRes, resRes] = await Promise.allSettled([
         adminApi.getZones(),
@@ -60,10 +60,60 @@ export function ParkingProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    loadLiveData();
+    let ignore = false;
+    async function fetchData() {
+      try {
+        const [zonesRes, slotsRes, resRes] = await Promise.allSettled([
+          adminApi.getZones(),
+          adminApi.getSlots(),
+          adminApi.getReservations(),
+        ]);
+
+        if (ignore) return;
+
+        if (zonesRes.status === 'fulfilled' && zonesRes.value?.zones) {
+          setZones(zonesRes.value.zones.map(z => ({
+            id: z.id,
+            name: z.name,
+            location: z.location,
+            vehicleType: z.vehicle_type ? (z.vehicle_type.charAt(0).toUpperCase() + z.vehicle_type.slice(1)) : 'Car',
+            capacity: z.capacity
+          })));
+        }
+
+        if (slotsRes.status === 'fulfilled' && slotsRes.value?.slots) {
+          setSlots(slotsRes.value.slots.map(s => ({
+            id: s.id,
+            code: s.slot_code,
+            zoneId: s.zone_id,
+            status: s.status
+          })));
+        }
+
+        if (resRes.status === 'fulfilled' && resRes.value?.reservations) {
+          setReservations(resRes.value.reservations.map(r => ({
+            id: r.id,
+            user: r.user_name || 'Campus User',
+            plate: r.plate_number || 'N/A',
+            slotId: r.slot_id,
+            date: r.start_time ? r.start_time.slice(0, 10) : today,
+            start: r.start_time ? new Date(r.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '08:00',
+            end: r.end_time ? new Date(r.end_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '12:00',
+            status: r.status
+          })));
+        }
+      } catch (err) {
+        console.error('Failed to load data from PostgreSQL:', err);
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    }
+
+    fetchData();
+    return () => { ignore = true; };
   }, []);
 
   function makeId() {

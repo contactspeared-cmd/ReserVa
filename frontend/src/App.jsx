@@ -18,7 +18,6 @@ import SlotsPage from './pages/SlotsPage';
 import ReservationsPage from './pages/ReservationsPage';
 import VehiclesPage from './pages/VehiclesPage';
 import FindParking from './pages/FindParking';
-import MyVehicles from './pages/MyVehicles';
 import Profile from './pages/Profile';
 import MyReservations from './pages/MyReservations';
 

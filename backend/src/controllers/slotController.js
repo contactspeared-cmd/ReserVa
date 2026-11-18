@@ -1,13 +1,13 @@
 import { query } from '../config/db.js';
 
 export const slotController = {
-  // GET /api/slots — list slots, optionally filtered by ?zone_id=
+  // GET /api/slots — list slots, optionally filtered by ?zone_id=, ?campus=, or ?vehicle_type=
   async getSlots(req, res) {
     try {
-      const { zone_id } = req.query;
+      const { zone_id, campus, vehicle_type } = req.query;
       let sql = `
         SELECT s.id, s.zone_id, s.slot_code, s.status AS base_status, s.created_at,
-               z.name AS zone_name, z.vehicle_type,
+               z.name AS zone_name, z.location AS zone_location, z.vehicle_type,
                COALESCE(
                  (
                    SELECT r.status
@@ -22,11 +22,20 @@ export const slotController = {
                ) AS status
         FROM slots s
         JOIN zones z ON z.id = s.zone_id
+        WHERE 1=1
       `;
       const params = [];
       if (zone_id) {
-        sql += ' WHERE s.zone_id = $1';
         params.push(zone_id);
+        sql += ` AND s.zone_id = $${params.length}`;
+      }
+      if (campus && campus !== 'all') {
+        params.push(`%${campus.trim()}%`);
+        sql += ` AND (z.name ILIKE $${params.length} OR z.location ILIKE $${params.length})`;
+      }
+      if (vehicle_type && vehicle_type !== 'all') {
+        params.push(vehicle_type.trim().toLowerCase());
+        sql += ` AND LOWER(z.vehicle_type) = $${params.length}`;
       }
       sql += ' ORDER BY s.slot_code ASC';
 

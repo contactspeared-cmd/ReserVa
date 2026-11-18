@@ -1,12 +1,25 @@
 import { query } from '../config/db.js';
 
 export const zoneController = {
-  // GET /api/zones — list all active zones (public; any logged-in user)
+  // GET /api/zones — list all active zones with optional campus/vehicle filtering
   async getZones(req, res) {
     try {
-      const result = await query(
-        'SELECT id, name, location, vehicle_type, capacity, is_active, created_at FROM zones ORDER BY name ASC'
-      );
+      const { campus, vehicle_type } = req.query;
+      let sql = 'SELECT id, name, location, vehicle_type, capacity, is_active, created_at FROM zones WHERE 1=1';
+      const params = [];
+
+      if (campus && campus !== 'all') {
+        params.push(`%${campus.trim()}%`);
+        sql += ` AND (name ILIKE $${params.length} OR location ILIKE $${params.length})`;
+      }
+
+      if (vehicle_type && vehicle_type !== 'all') {
+        params.push(vehicle_type.trim().toLowerCase());
+        sql += ` AND LOWER(vehicle_type) = $${params.length}`;
+      }
+
+      sql += ' ORDER BY name ASC';
+      const result = await query(sql, params);
       return res.status(200).json({ zones: result.rows });
     } catch (err) {
       console.error('Get zones error:', err);

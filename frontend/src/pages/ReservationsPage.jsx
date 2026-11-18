@@ -34,7 +34,32 @@ export default function ReservationsPage({ openModal: propOpenModal }) {
   }
 
   useEffect(() => {
-    loadReservations();
+    let ignore = false;
+    async function fetchReservations() {
+      try {
+        const res = await userApi.getMyReservations();
+        if (ignore) return;
+        if (res?.reservations) {
+          const mapped = res.reservations.map(r => ({
+            id: r.id,
+            slot: r.slot_code || 'A-01',
+            zone: r.zone_name || 'Campus Zone',
+            plate: r.plate_number || 'N/A',
+            reserved: r.start_time ? new Date(r.start_time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Today',
+            expires: r.end_time ? new Date(r.end_time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Later',
+            status: (r.status || 'reserved').toLowerCase()
+          }));
+          setMine(mapped);
+        }
+      } catch (err) {
+        console.error('Failed to load reservations from database:', err);
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    }
+
+    fetchReservations();
+    return () => { ignore = true; };
   }, []);
 
   const handleOccupy = async (id) => {

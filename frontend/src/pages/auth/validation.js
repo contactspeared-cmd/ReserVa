@@ -3,11 +3,11 @@
 const isEmpty = (v) => v == null || String(v).trim() === ''
 
 // Only letters, spaces, hyphens, and apostrophes (for compound names like O'Brien, Maria-Clara)
-const NAME_RE = /^[a-zA-ZÀ-ÿ\s'\-]+$/
+const NAME_RE = /^[a-zA-ZÀ-ÿ\s'-]+$/
 // Standard e-mail
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // ID number: digits only (optionally separated by dashes, e.g. 2021-00123)
-const ID_RE = /^[\d\-]+$/
+const ID_RE = /^[\d-]+$/
 // Password strength: at least one uppercase, one lowercase, one digit
 const PASS_STRONG_RE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/
 

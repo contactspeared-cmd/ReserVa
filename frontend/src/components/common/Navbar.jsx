@@ -25,17 +25,6 @@ export function Navbar({ role = "user", currentUser, onLogout }) {
   const items = role === "admin" ? adminNav : userNav;
   const currentPath = location.pathname;
 
-  const initials = currentUser?.name
-    ? currentUser.name
-        .split(" ")
-        .map((p) => p[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase()
-    : role === "admin"
-    ? "AR"
-    : "JD";
-
   const displayName = currentUser?.name || (role === "admin" ? "Admin Reyes" : "Juan Dela Cruz");
 
   const handleLogout = () => {

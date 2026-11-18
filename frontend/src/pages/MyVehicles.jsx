@@ -47,7 +47,23 @@ export default function MyVehicles() {
   };
 
   useEffect(() => {
-    loadVehicles();
+    let ignore = false;
+    async function fetchVehicles() {
+      try {
+        const data = await userApi.getMyVehicles();
+        if (!ignore) {
+          setVehicles(data.vehicles || []);
+        }
+      } catch (err) {
+        console.error('Failed to load user vehicles:', err);
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    }
+    fetchVehicles();
+    return () => { ignore = true; };
   }, []);
 
   const handleAddSubmit = async (e) => {

@@ -13,11 +13,11 @@
   --border-focus: var(--primary, #b91c1c);
   --white: #ffffff;
   --bg-page: var(--n50, #f8fafc);
-  --danger: var(--danger, #dc2626);
+  --danger: #dc2626;
   --danger-soft: #fee2e2;
-  --success: var(--success, #15803d);
+  --success: #15803d;
   --success-soft: #dcfce7;
-  --warning: var(--warning, #b45309);
+  --warning: #b45309;
   --warning-soft: #fef3c7;
 }
 

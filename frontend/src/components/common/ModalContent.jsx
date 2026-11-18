@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Modal, Button, Badge, Field, SelectField } from './UIComponents';
+import { Modal, Button, Badge, SelectField } from './UIComponents';
 import { Icon } from './Icons';
 import { userApi } from '../../services/api';
 
 export function ModalContent({ kind, data, close, showToast, navigate }) {
+  const [mountTime] = useState(() => Date.now());
   const [vehicles, setVehicles] = useState([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [durationHours, setDurationHours] = useState(4);
@@ -152,7 +153,7 @@ export function ModalContent({ kind, data, close, showToast, navigate }) {
             )}
           </div>
           <small style={{ color: '#64748b', display: 'block', marginTop: '6px' }}>
-            Reservation expires: <strong>{new Date(Date.now() + (durationHours === 'custom' ? (parseInt(customHours, 10) || 1) : parseInt(durationHours, 10) || 4) * 3600000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong> (Limit: up to 24 hrs)
+            Reservation expires: <strong>{new Date(mountTime + (durationHours === 'custom' ? (parseInt(customHours, 10) || 1) : parseInt(durationHours, 10) || 4) * 3600000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong> (Limit: up to 24 hrs)
           </small>
         </div>
 

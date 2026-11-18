@@ -1,4 +1,4 @@
-export const iconPaths = {
+const iconPaths = {
   car: (
     <>
       <path d="m5 17-2-2v-4l2-5h14l2 5v4l-2 2" />

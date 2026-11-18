@@ -17,34 +17,36 @@ export default function Profile() {
   const [toast, setToast] = useState('');
 
   useEffect(() => {
-    if (user) {
-      setFormData((prev) => ({
-        ...prev,
-        name: user.name || prev.name,
-        email: user.email || prev.email,
-      }));
-    }
-
+    let ignore = false;
     const fetchUserData = async () => {
       try {
         const [vehData, resData] = await Promise.allSettled([
           userApi.getMyVehicles(),
           userApi.getMyReservations(),
         ]);
+        if (ignore) return;
         if (vehData.status === 'fulfilled') {
           setVehicles(vehData.value?.vehicles || []);
         }
         if (resData.status === 'fulfilled') {
           setReservations(resData.value?.reservations || []);
         }
+        if (user) {
+          setFormData((prev) => ({
+            ...prev,
+            name: user.name || prev.name,
+            email: user.email || prev.email,
+          }));
+        }
       } catch (err) {
         console.error('Error fetching profile metrics:', err);
       } finally {
-        setLoading(false);
+        if (!ignore) setLoading(false);
       }
     };
 
     fetchUserData();
+    return () => { ignore = true; };
   }, [user]);
 
   const handleSave = (e) => {

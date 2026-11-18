@@ -4,9 +4,8 @@ import { PageHead, Button, Badge, Field, SelectField } from '../components/commo
 import { Icon } from '../components/common/Icons';
 import { userApi } from '../services/api';
 
-export default function VehiclesPage({ openModal: propOpenModal, showToast: propShowToast }) {
+export default function VehiclesPage({ showToast: propShowToast }) {
   const outletCtx = useOutletContext();
-  const openModal = propOpenModal || outletCtx?.openModal;
   const showToast = propShowToast || outletCtx?.showToast;
 
   const [rows, setRows] = useState([]);
@@ -39,7 +38,32 @@ export default function VehiclesPage({ openModal: propOpenModal, showToast: prop
   }
 
   useEffect(() => {
-    loadVehicles();
+    let ignore = false;
+    async function fetchVehicles() {
+      try {
+        const res = await userApi.getMyVehicles();
+        if (ignore) return;
+        if (res?.vehicles) {
+          const mapped = res.vehicles.map(v => ({
+            id: v.id,
+            plate: v.plate_number,
+            type: v.vehicle_type ? (v.vehicle_type.charAt(0).toUpperCase() + v.vehicle_type.slice(1)) : 'Car',
+            model: v.model || 'Vehicle',
+            date: v.created_at ? new Date(v.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Today',
+            status: (v.verification_status || 'pending').toLowerCase(),
+            reason: v.rejection_reason || ""
+          }));
+          setRows(mapped);
+        }
+      } catch (err) {
+        console.error('Failed to load user vehicles from database:', err);
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    }
+
+    fetchVehicles();
+    return () => { ignore = true; };
   }, []);
 
   const handleAdd = async (event) => {

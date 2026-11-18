@@ -12,8 +12,20 @@ import adminRoutes from './routes/admin.js';
 const app = express();
 
 // Enable CORS for frontend clients
+const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+
 app.use(cors({
-  origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  origin: (origin, callback) => {
+    // Allow non-browser requests (e.g. mobile apps, curl, Postman)
+    if (!origin) return callback(null, true);
+
+    // Allow configured CLIENT_ORIGIN or any localhost / 127.0.0.1 dev port
+    const isLocalhost = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    if (origin === clientOrigin || isLocalhost) {
+      return callback(null, true);
+    }
+    return callback(new Error(`Origin ${origin} not allowed by CORS`));
+  },
   credentials: true
 }));
 

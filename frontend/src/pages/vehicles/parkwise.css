@@ -17,9 +17,9 @@
   --text: var(--n900, #0f172a);
   --muted: var(--n500, #64748b);
 
-  --danger: var(--danger, #dc2626);
-  --warning: var(--warning, #b45309);
-  --success: var(--success, #15803d);
+  --danger: #dc2626;
+  --warning: #b45309;
+  --success: #15803d;
 
   min-height: 100vh;
   background: var(--bg);

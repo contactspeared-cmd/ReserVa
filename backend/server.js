@@ -6,18 +6,14 @@ const PORT = process.env.PORT || 5000;
 
 async function startServer() {
   try {
-    // 1. Connect and verify PostgreSQL connection
     await testDbConnection();
 
-    // 2. Ensure database schema is present
     await initDb();
 
-    // 3. Start listening for incoming requests
     const server = app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });
 
-    // Graceful shutdown handling
     const shutdown = async () => {
       console.log('\nShutting down server...');
       server.close(() => {

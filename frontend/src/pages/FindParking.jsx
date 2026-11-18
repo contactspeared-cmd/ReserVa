@@ -16,6 +16,7 @@ export default function FindParking() {
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState('');
+  const [campusFilter, setCampusFilter] = useState('all');
   const [vehicleFilter, setVehicleFilter] = useState('all');
   const [selectedZone, setSelectedZone] = useState(null);
   const [reservingSlot, setReservingSlot] = useState(null);
@@ -60,15 +61,51 @@ export default function FindParking() {
   }
 
   useEffect(() => {
-    loadData();
-  }, []);
+    let ignore = false;
+    async function fetchData() {
+      try {
+        const [zonesRes, slotsRes, vehiclesRes] = await Promise.all([
+          userApi.getZones(),
+          userApi.getSlots(),
+          userApi.getMyVehicles()
+        ]);
+        if (ignore) return;
+        if (zonesRes?.zones) {
+          setZones(zonesRes.zones);
+          if (zonesRes.zones.length > 0 && !selectedZone) {
+            setSelectedZone(zonesRes.zones[0].id);
+          }
+        }
+        if (slotsRes?.slots) setSlots(slotsRes.slots);
+        if (vehiclesRes?.vehicles) {
+          setUserVehicles(vehiclesRes.vehicles);
+          const verified = vehiclesRes.vehicles.find(v => (v.verification_status || '').toLowerCase() === 'verified');
+          if (verified) {
+            setReservationForm(prev => ({ ...prev, vehicleId: String(verified.id) }));
+          } else if (vehiclesRes.vehicles.length) {
+            setReservationForm(prev => ({ ...prev, vehicleId: String(vehiclesRes.vehicles[0].id) }));
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load parking data from database:', err);
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    }
+
+    fetchData();
+    return () => { ignore = true; };
+  }, [selectedZone]);
 
   // Filtered zones
   const filteredZones = zones.filter((z) => {
     const matchSearch = (z.name || '').toLowerCase().includes(search.toLowerCase()) ||
       (z.location || '').toLowerCase().includes(search.toLowerCase());
     const matchType = vehicleFilter === 'all' || (z.vehicle_type || '').toLowerCase() === vehicleFilter.toLowerCase();
-    return matchSearch && matchType;
+    const matchCampus = campusFilter === 'all' ||
+      (z.name || '').toLowerCase().includes(campusFilter.toLowerCase()) ||
+      (z.location || '').toLowerCase().includes(campusFilter.toLowerCase());
+    return matchSearch && matchType && matchCampus;
   });
 
   const getZoneSlots = (zoneId) => slots.filter((s) => s.zone_id === zoneId);
@@ -131,6 +168,13 @@ export default function FindParking() {
         <p>Explore designated parking zones, inspect live slot availability in PostgreSQL, and book your spot.</p>
       </div>
 
+      {loading && (
+        <div style={{ color: 'var(--text-soft, #64748b)', padding: '12px 0' }}>
+          <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '8px' }} />
+          Loading parking data...
+        </div>
+      )}
+
       {successToast && (
         <div className="alert-success">
           <span><i className="fa-solid fa-circle-check" style={{ marginRight: '6px' }}></i> {successToast}</span>
@@ -154,6 +198,12 @@ export default function FindParking() {
           onChange={(e) => setSearch(e.target.value)}
           style={{ width: '280px' }}
         />
+
+        <select value={campusFilter} onChange={(e) => setCampusFilter(e.target.value)}>
+          <option value="all">All Campuses</option>
+          <option value="Campus A">Campus A (Main Grounds)</option>
+          <option value="Campus B">Campus B (External Grounds)</option>
+        </select>
 
         <select value={vehicleFilter} onChange={(e) => setVehicleFilter(e.target.value)}>
           <option value="all">All Vehicle Types</option>

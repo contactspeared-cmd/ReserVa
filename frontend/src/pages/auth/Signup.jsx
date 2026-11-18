@@ -39,11 +39,11 @@ export default function Signup({ onSwitch }) {
     // ── Real-time input filtering ──────────────────────────
     // Name fields: strip anything that isn't a letter, space, hyphen, or apostrophe
     if (['firstName', 'middleInitial', 'lastName'].includes(name)) {
-      value = value.replace(/[^a-zA-ZÀ-ÿ\s'\-]/g, '');
+      value = value.replace(/[^a-zA-ZÀ-ÿ\s'-]/g, '');
     }
     // ID number: strip anything that isn't a digit or hyphen
     if (name === 'idNumber') {
-      value = value.replace(/[^\d\-]/g, '');
+      value = value.replace(/[^\d-]/g, '');
     }
 
     setValues((v) => ({ ...v, [name]: value }));

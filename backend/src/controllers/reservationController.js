@@ -1,4 +1,4 @@
-import { query } from '../config/db.js';
+import { query, pool } from '../config/db.js';
 
 export const reservationController = {
   // GET /api/reservations — list reservations
@@ -48,8 +48,9 @@ export const reservationController = {
     }
   },
 
-  // POST /api/reservations — create a reservation
+  // POST /api/reservations — create a reservation with transactional conflict prevention
   async createReservation(req, res) {
+    let client;
     try {
       const { vehicle_id, slot_id, start_time, end_time } = req.body;
       const userId = req.user?.id || 1;
@@ -73,25 +74,62 @@ export const reservationController = {
         return res.status(400).json({ message: 'Reservation duration cannot exceed 24 hours' });
       }
 
-      // Verify the vehicle belongs to the user (or allow admin)
+      client = await pool.connect();
+      await client.query('BEGIN');
+
+      // Verify the vehicle belongs to the user and is verified (or allow admin)
+      let vehicleType = null;
       if (req.user?.role !== 'admin') {
-        const vehicleCheck = await query('SELECT id FROM vehicles WHERE id = $1 AND user_id = $2', [vehicle_id, userId]);
+        const vehicleCheck = await client.query(
+          'SELECT id, vehicle_type, verification_status FROM vehicles WHERE id = $1 AND user_id = $2',
+          [vehicle_id, userId]
+        );
         if (vehicleCheck.rows.length === 0) {
+          await client.query('ROLLBACK');
           return res.status(404).json({ message: 'Vehicle not found or does not belong to you' });
+        }
+        if ((vehicleCheck.rows[0].verification_status || '').toLowerCase() !== 'verified') {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ message: 'Only verified vehicles can be used to reserve a parking slot' });
+        }
+        vehicleType = vehicleCheck.rows[0].vehicle_type;
+      } else {
+        const vehicleCheck = await client.query('SELECT vehicle_type FROM vehicles WHERE id = $1', [vehicle_id]);
+        if (vehicleCheck.rows.length > 0) {
+          vehicleType = vehicleCheck.rows[0].vehicle_type;
         }
       }
 
-      // Verify slot exists and is active
-      const slotCheck = await query("SELECT id, status FROM slots WHERE id = $1", [slot_id]);
+      // Verify slot exists, lock slot row to serialize concurrent booking, and inspect zone type
+      const slotCheck = await client.query(
+        `SELECT s.id, s.status, z.vehicle_type AS zone_vehicle_type
+         FROM slots s
+         JOIN zones z ON z.id = s.zone_id
+         WHERE s.id = $1 FOR UPDATE`,
+        [slot_id]
+      );
       if (slotCheck.rows.length === 0) {
+        await client.query('ROLLBACK');
         return res.status(404).json({ message: 'Slot not found' });
       }
       if (slotCheck.rows[0].status !== 'active') {
+        await client.query('ROLLBACK');
         return res.status(400).json({ message: 'Slot is not available (maintenance or disabled)' });
       }
 
+      // Zone vehicle compatibility check
+      const zoneVehicleType = slotCheck.rows[0].zone_vehicle_type;
+      if (vehicleType && zoneVehicleType && zoneVehicleType.toLowerCase() !== 'all') {
+        if (vehicleType.toLowerCase() !== zoneVehicleType.toLowerCase()) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({
+            message: `Vehicle type mismatch: slot is designated for ${zoneVehicleType}s, but vehicle is ${vehicleType}`
+          });
+        }
+      }
+
       // Double-booking check: reject if any active reservation overlaps with this time window
-      const overlap = await query(
+      const overlap = await client.query(
         `SELECT id FROM reservations
          WHERE slot_id = $1
            AND status IN ('reserved', 'occupied')
@@ -100,20 +138,27 @@ export const reservationController = {
         [slot_id, start.toISOString(), end.toISOString()]
       );
       if (overlap.rows.length > 0) {
+        await client.query('ROLLBACK');
         return res.status(409).json({ message: 'Slot is already reserved during this time period' });
       }
 
-      const result = await query(
+      const result = await client.query(
         `INSERT INTO reservations (user_id, vehicle_id, slot_id, start_time, end_time, status)
          VALUES ($1, $2, $3, $4, $5, 'reserved')
          RETURNING id, user_id, vehicle_id, slot_id, start_time, end_time, status, created_at`,
         [userId, vehicle_id, slot_id, start.toISOString(), end.toISOString()]
       );
 
+      await client.query('COMMIT');
       return res.status(201).json({ reservation: result.rows[0] });
     } catch (err) {
+      if (client) {
+        try { await client.query('ROLLBACK'); } catch {}
+      }
       console.error('Create reservation error:', err);
       return res.status(500).json({ message: 'Internal server error' });
+    } finally {
+      if (client) client.release();
     }
   },
 

@@ -360,12 +360,16 @@ h3 {
 }
 
 .button-danger {
-  background: var(--danger);
-  color: white;
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3);
 }
 
 .button-danger:hover {
   background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff !important;
 }
 
 .button-ghost {
