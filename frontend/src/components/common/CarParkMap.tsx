@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
+import L from 'leaflet';
 import { Slot, Zone } from '../../services/api';
 import { Icon } from './Icon';
 
@@ -12,6 +13,8 @@ interface CarParkMapProps {
   searchQuery?: string;
 }
 
+type BaseMapType = 'satellite' | 'streets' | 'carto';
+
 export const CarParkMap: React.FC<CarParkMapProps> = ({
   slots,
   zones,
@@ -21,21 +24,31 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
   filterStatus = 'all',
   searchQuery = '',
 }) => {
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const slotsLayerGroupRef = useRef<L.LayerGroup | null>(null);
+  const facilityLayerGroupRef = useRef<L.LayerGroup | null>(null);
+
+  const [activeCampusId, setActiveCampusId] = useState<number>(() => {
+    return zones.length > 0 ? zones[0].id : 1;
+  });
+
   const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
-  const [activeCampusZoneId, setActiveCampusZoneId] = useState<number | 'all'>('all');
-  const [rotationAngle, setRotationAngle] = useState<number>(-22);
-  const [tiltAngle, setTiltAngle] = useState<number>(54);
-  const [zoomLevel, setZoomLevel] = useState<number>(1);
+  const [baseMap, setBaseMap] = useState<BaseMapType>('satellite');
+  const [tiltAngle, setTiltAngle] = useState<number>(46);
+  const [rotationAngle, setRotationAngle] = useState<number>(-8);
+  const [zoomFactor, setZoomFactor] = useState<number>(1);
   const [hoveredSlot, setHoveredSlot] = useState<Slot | null>(null);
 
-  const activeZone = zones.find((z) => z.id === activeCampusZoneId);
+  const activeZone = useMemo(() => {
+    return zones.find((z) => z.id === activeCampusId) || zones[0] || null;
+  }, [zones, activeCampusId]);
 
-  const displayedSlots = slots.filter((slot) => {
-    if (activeCampusZoneId !== 'all' && slot.zoneId !== activeCampusZoneId) {
-      return false;
-    }
-    return true;
-  });
+  const zoneSlots = useMemo(() => {
+    if (!activeZone) return [];
+    return slots.filter((s) => s.zoneId === activeZone.id);
+  }, [slots, activeZone]);
 
   const isSlotMatchingFilter = (slot: Slot): boolean => {
     if (searchQuery.trim() && !slot.slotNumber.toLowerCase().includes(searchQuery.toLowerCase().trim())) {
@@ -50,175 +63,307 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
     return true;
   };
 
-  const availableCount = displayedSlots.filter((s) => s.status === 'available').length;
-  const reservedCount = displayedSlots.filter((s) => s.status === 'reserved').length;
-  const occupiedCount = displayedSlots.filter((s) => s.status === 'occupied').length;
-  const maintenanceCount = displayedSlots.filter((s) => s.status === 'maintenance').length;
-  const totalCount = displayedSlots.length;
+  const availableCount = zoneSlots.filter((s) => s.status === 'available').length;
+  const reservedCount = zoneSlots.filter((s) => s.status === 'reserved').length;
+  const occupiedCount = zoneSlots.filter((s) => s.status === 'occupied').length;
+  const maintenanceCount = zoneSlots.filter((s) => s.status === 'maintenance').length;
+  const totalCount = zoneSlots.length;
   const occupancyPct = totalCount > 0 ? Math.round(((totalCount - availableCount) / totalCount) * 100) : 0;
 
-  const groupedByPrefix: { [key: string]: Slot[] } = {};
-  displayedSlots.forEach((slot) => {
-    const prefix = slot.slotNumber.split('-')[0] || 'Standard';
-    if (!groupedByPrefix[prefix]) {
-      groupedByPrefix[prefix] = [];
-    }
-    groupedByPrefix[prefix].push(slot);
-  });
+  const baseLat = activeZone?.latitude || (activeCampusId === 2 ? 6.921 : 6.9125);
+  const baseLng = activeZone?.longitude || (activeCampusId === 2 ? 122.054 : 122.0595);
 
-  const getSectionMeta = (prefix: string) => {
-    switch (prefix) {
-      case 'A1':
-        return {
-          title: 'Campus A · West Wing Bay (A1)',
-          subtitle: 'PWD Accessible (♿ A1-01 to A1-10) & Standard 4-Wheel Vehicles · Near Main Gate',
-          icon: 'car' as const,
-          curbColor: '#3B82F6',
-        };
-      case 'A2':
-        return {
-          title: 'Campus A · Central Wing Bay (A2)',
-          subtitle: 'Standard 4-Wheel Vehicles · Central Circulation Driveway',
-          icon: 'car' as const,
-          curbColor: '#F59E0B',
-        };
-      case 'A3':
-        return {
-          title: 'Campus A · South Motorcycle Shelter (A3)',
-          subtitle: 'Designated 2-Wheel Motorcycles & Scooters · Covered Enclosure',
-          icon: 'motorcycle' as const,
-          curbColor: '#10B981',
-        };
-      case 'B1':
-        return {
-          title: 'Campus B · North Concourse (B1)',
-          subtitle: 'PWD Accessible (♿ B1-01 to B1-06) & Standard Vehicles · San Jose Road Access',
-          icon: 'car' as const,
-          curbColor: '#3B82F6',
-        };
-      case 'B2':
-        return {
-          title: 'Campus B · East Bay (B2)',
-          subtitle: 'Standard 4-Wheel Vehicles',
-          icon: 'car' as const,
-          curbColor: '#F59E0B',
-        };
-      case 'B3':
-        return {
-          title: 'Campus B · Motorcycle Bay (B3)',
-          subtitle: 'Designated 2-Wheel Parking',
-          icon: 'motorcycle' as const,
-          curbColor: '#10B981',
-        };
-      default:
-        return {
-          title: `Parking Section ${prefix}`,
-          subtitle: 'Campus Parking Section',
-          icon: 'car' as const,
-          curbColor: '#71717A',
-        };
-    }
-  };
+  useEffect(() => {
+    if (!mapContainerRef.current) return;
 
-  const getCarColor = (id: number): { body: string; roof: string; glass: string } => {
-    const palette = [
-      { body: '#DC2626', roof: '#B91C1C', glass: '#93C5FD' },
-      { body: '#2563EB', roof: '#1D4ED8', glass: '#BFDBFE' },
-      { body: '#475569', roof: '#334155', glass: '#94A3B8' },
-      { body: '#E2E8F0', roof: '#CBD5E1', glass: '#64748B' },
-      { body: '#15803D', roof: '#166534', glass: '#BBF7D0' },
-      { body: '#B45309', roof: '#92400E', glass: '#FDE68A' },
-      { body: '#0F172A', roof: '#020617', glass: '#475569' },
-    ];
-    return palette[id % palette.length];
-  };
+    if (!mapInstanceRef.current) {
+      const map = L.map(mapContainerRef.current, {
+        center: [baseLat, baseLng],
+        zoom: 19,
+        maxZoom: 21,
+        minZoom: 16,
+        zoomControl: true,
+        attributionControl: true,
+      });
 
-  const renderParkedVehicle = (slot: Slot, is3D: boolean) => {
-    const isMoto = slot.vehicleType === 'motorcycle';
-    const carColor = getCarColor(slot.id);
+      const slotsGroup = L.layerGroup().addTo(map);
+      const facilityGroup = L.layerGroup().addTo(map);
 
-    if (isMoto) {
-      return (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            pointerEvents: 'none',
-            transform: is3D ? 'translateZ(10px)' : 'none',
-            transition: 'transform 0.4s ease',
-          }}
-        >
-          <div
-            style={{
-              width: '16px',
-              height: '34px',
-              borderRadius: '6px',
-              background: carColor.body,
-              border: '1.5px solid rgba(0,0,0,0.5)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '2px 0',
-              boxShadow: is3D ? '0 6px 10px rgba(0,0,0,0.6)' : '0 2px 4px rgba(0,0,0,0.4)',
-            }}
-          >
-            <div style={{ width: '8px', height: '6px', background: '#FEF08A', borderRadius: '2px' }} />
-            <div style={{ width: '10px', height: '14px', background: carColor.roof, borderRadius: '3px' }} />
-            <div style={{ width: '8px', height: '3px', background: '#EF4444', borderRadius: '1px' }} />
-          </div>
-        </div>
-      );
+      slotsLayerGroupRef.current = slotsGroup;
+      facilityLayerGroupRef.current = facilityGroup;
+      mapInstanceRef.current = map;
     }
 
-    return (
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          pointerEvents: 'none',
-          transform: is3D ? 'translateZ(14px)' : 'none',
-          transition: 'transform 0.4s ease',
-        }}
-      >
-        <div
-          style={{
-            width: '34px',
-            height: '52px',
-            borderRadius: '7px',
-            background: carColor.body,
-            border: '1.5px solid rgba(0,0,0,0.4)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            position: 'relative',
-            boxShadow: is3D ? '0 10px 18px rgba(0,0,0,0.7)' : '0 3px 6px rgba(0,0,0,0.5)',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', width: '26px', marginTop: '2px' }}>
-            <div style={{ width: '5px', height: '3px', background: '#FEF08A', borderRadius: '1px', boxShadow: '0 0 4px #FEF08A' }} />
-            <div style={{ width: '5px', height: '3px', background: '#FEF08A', borderRadius: '1px', boxShadow: '0 0 4px #FEF08A' }} />
-          </div>
-          <div style={{ width: '24px', height: '7px', background: carColor.glass, borderRadius: '2px', marginTop: '2px' }} />
-          <div style={{ width: '22px', height: '18px', background: carColor.roof, borderRadius: '3px', marginTop: '1px' }} />
-          <div style={{ width: '24px', height: '6px', background: carColor.glass, borderRadius: '2px', marginTop: '1px' }} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', width: '26px', marginTop: '3px' }}>
-            <div style={{ width: '5px', height: '2px', background: '#EF4444', borderRadius: '1px' }} />
-            <div style={{ width: '5px', height: '2px', background: '#EF4444', borderRadius: '1px' }} />
-          </div>
-        </div>
-      </div>
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+        slotsLayerGroupRef.current = null;
+        facilityLayerGroupRef.current = null;
+        tileLayerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+
+    let url = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+    let attribution = '&copy; Esri &mdash; High-Resolution Satellite';
+
+    if (baseMap === 'streets') {
+      url = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+      attribution = '&copy; OpenStreetMap contributors';
+    } else if (baseMap === 'carto') {
+      url = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+      attribution = '&copy; OpenStreetMap &copy; CARTO';
+    }
+
+    const newLayer = L.tileLayer(url, {
+      maxZoom: 21,
+      maxNativeZoom: baseMap === 'satellite' ? 19 : 19,
+      attribution,
+    }).addTo(map);
+
+    tileLayerRef.current = newLayer;
+  }, [baseMap]);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    map.flyTo([baseLat, baseLng], 19, {
+      duration: 1.2,
+      easeLinearity: 0.25,
+    });
+  }, [baseLat, baseLng]);
+
+  useEffect(() => {
+    const slotsGroup = slotsLayerGroupRef.current;
+    const facilityGroup = facilityLayerGroupRef.current;
+    if (!slotsGroup || !facilityGroup) return;
+
+    slotsGroup.clearLayers();
+    facilityGroup.clearLayers();
+
+    const isZoneA = activeCampusId === 1 || (activeZone && activeZone.name.includes('A'));
+
+    const stallWidth = 0.000032;
+    const stallHeight = 0.000055;
+    const aisleWidth = 0.000065;
+    const colSpacing = 0.000045;
+
+    const totalGridRows = isZoneA ? 10 : 10;
+    const totalGridCols = isZoneA ? 18 : 10;
+
+    const totalLotHeight = (totalGridRows - 1) * stallHeight + Math.floor((totalGridRows - 1) / 2) * aisleWidth;
+    const totalLotWidth = (totalGridCols - 1) * stallWidth + Math.floor((totalGridCols - 1) / 6) * colSpacing;
+
+    const startLat = baseLat + totalLotHeight * 0.45;
+    const startLng = baseLng - totalLotWidth * 0.50;
+
+    const pNorthWest: [number, number] = [startLat + 0.00008, startLng - 0.00006];
+    const pNorthEast: [number, number] = [startLat + 0.00008, startLng + totalLotWidth + 0.00006];
+    const pSouthEast: [number, number] = [startLat - totalLotHeight - 0.00008, startLng + totalLotWidth + 0.00006];
+    const pSouthWest: [number, number] = [startLat - totalLotHeight - 0.00008, startLng - 0.00006];
+
+    const perimeterPolygon = L.polygon([pNorthWest, pNorthEast, pSouthEast, pSouthWest], {
+      color: '#A6192E',
+      weight: 2,
+      dashArray: '6, 6',
+      fillColor: '#18181B',
+      fillOpacity: 0.25,
+    });
+    perimeterPolygon.bindTooltip(
+      `<b>${activeZone?.name || 'Campus Parking Ground'}</b><br/>Official WMSU Designated Parking Ground`,
+      { sticky: true }
     );
+    facilityGroup.addLayer(perimeterPolygon);
+
+    const gateEntryIcon = L.divIcon({
+      html: `
+        <div style="background: #15803D; color: #fff; padding: 4px 8px; border-radius: 6px; font-weight: 800; font-size: 10px; display: flex; align-items: center; gap: 4px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); border: 1.5px solid #fff; white-space: nowrap;">
+          <span>🚪</span> Gate 1 Entry
+        </div>
+      `,
+      className: 'res-gate-marker',
+      iconSize: [110, 26],
+      iconAnchor: [55, 13],
+    });
+    const gateEntryMarker = L.marker([startLat + 0.00010, startLng + 0.00004], { icon: gateEntryIcon });
+    gateEntryMarker.bindPopup('<b>Gate 1 — Entry Point</b><br/>Campus Security Barrier & ID Scanner');
+    facilityGroup.addLayer(gateEntryMarker);
+
+    const gateExitIcon = L.divIcon({
+      html: `
+        <div style="background: #A6192E; color: #fff; padding: 4px 8px; border-radius: 6px; font-weight: 800; font-size: 10px; display: flex; align-items: center; gap: 4px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); border: 1.5px solid #fff; white-space: nowrap;">
+          <span>⛔</span> Gate 2 Exit
+        </div>
+      `,
+      className: 'res-gate-marker',
+      iconSize: [100, 26],
+      iconAnchor: [50, 13],
+    });
+    const gateExitMarker = L.marker([startLat + 0.00010, startLng + totalLotWidth - 0.00004], { icon: gateExitIcon });
+    gateExitMarker.bindPopup('<b>Gate 2 — Campus Exit</b><br/>One-way outbound lane to public road');
+    facilityGroup.addLayer(gateExitMarker);
+
+    for (let r = 2; r <= totalGridRows; r += 2) {
+      const aisleLat = startLat - ((r - 1) * stallHeight + Math.floor((r - 1) / 2) * aisleWidth - aisleWidth * 0.5);
+      const aisleLine = L.polyline(
+        [
+          [aisleLat, startLng],
+          [aisleLat, startLng + totalLotWidth],
+        ],
+        {
+          color: '#E4E4E7',
+          weight: 1.5,
+          dashArray: '4, 8',
+          opacity: 0.6,
+        }
+      );
+      facilityGroup.addLayer(aisleLine);
+    }
+
+    zoneSlots.forEach((slot) => {
+      const row = slot.layoutRow || 1;
+      const col = slot.layoutCol || 1;
+
+      const rowOffset = (row - 1) * stallHeight + Math.floor((row - 1) / 2) * aisleWidth;
+      const colOffset = (col - 1) * stallWidth + Math.floor((col - 1) / 6) * colSpacing;
+
+      const centerLat = startLat - rowOffset;
+      const centerLng = startLng + colOffset;
+
+      const halfH = stallHeight * 0.44;
+      const halfW = stallWidth * 0.44;
+
+      const nw: [number, number] = [centerLat + halfH, centerLng - halfW];
+      const ne: [number, number] = [centerLat + halfH, centerLng + halfW];
+      const se: [number, number] = [centerLat - halfH, centerLng + halfW];
+      const sw: [number, number] = [centerLat - halfH, centerLng - halfW];
+
+      const matchesFilter = isSlotMatchingFilter(slot);
+      const isSelected = selectedSlot?.id === slot.id;
+
+      let strokeColor = '#2E7D32';
+      let fillColor = '#2E7D32';
+      let statusLabel = 'Available';
+
+      if (slot.status === 'reserved') {
+        strokeColor = '#A6192E';
+        fillColor = '#A6192E';
+        statusLabel = 'Reserved';
+      } else if (slot.status === 'occupied') {
+        strokeColor = '#52525B';
+        fillColor = '#52525B';
+        statusLabel = 'Occupied';
+      } else if (slot.status === 'maintenance') {
+        strokeColor = '#F2A900';
+        fillColor = '#F2A900';
+        statusLabel = 'Maintenance';
+      }
+
+      if (isSelected) {
+        strokeColor = '#EAB308';
+      }
+
+      const stallPolygon = L.polygon([nw, ne, se, sw], {
+        color: isSelected ? '#EAB308' : strokeColor,
+        weight: isSelected ? 3 : 1.5,
+        fillColor,
+        fillOpacity: matchesFilter ? (isSelected ? 0.75 : 0.45) : 0.1,
+        opacity: matchesFilter ? 1 : 0.2,
+      });
+
+      stallPolygon.on('click', () => {
+        onSelectSlot(slot);
+      });
+
+      stallPolygon.on('mouseover', () => {
+        setHoveredSlot(slot);
+      });
+
+      stallPolygon.on('mouseout', () => {
+        setHoveredSlot(null);
+      });
+
+      stallPolygon.bindTooltip(
+        `
+        <div style="font-family: inherit; font-size: 11px; padding: 2px;">
+          <strong style="color: ${strokeColor}; font-size: 13px;">Slot ${slot.slotNumber}</strong><br/>
+          <span>Type: <b>${slot.vehicleType.toUpperCase()}</b></span><br/>
+          <span>Status: <b>${statusLabel}</b></span><br/>
+          <span style="color: #6B7280; font-size: 10px;">Click to view / reserve</span>
+        </div>
+        `,
+        { direction: 'top', offset: [0, -6], sticky: true }
+      );
+
+      slotsGroup.addLayer(stallPolygon);
+
+      const typeSymbol = slot.vehicleType === 'pwd' ? '♿' : slot.vehicleType === 'motorcycle' ? '🏍️' : '🚗';
+
+      const labelHtml = `
+        <div class="res-map-slot-label ${isSelected ? 'res-map-slot-label--selected' : ''}" style="
+          background: ${matchesFilter ? (isSelected ? '#EAB308' : strokeColor) : '#71717A'};
+          color: #ffffff;
+          font-weight: 800;
+          font-size: 9px;
+          border-radius: 4px;
+          padding: 1px 3px;
+          text-align: center;
+          white-space: nowrap;
+          box-shadow: ${isSelected ? '0 0 10px #EAB308' : '0 1px 4px rgba(0,0,0,0.6)'};
+          border: 1px solid rgba(255,255,255,0.8);
+          opacity: ${matchesFilter ? 1 : 0.25};
+          cursor: pointer;
+          pointer-events: auto;
+          transform: translate(-50%, -50%);
+          line-height: 1.1;
+        ">
+          <div>${slot.slotNumber.split('-')[1] || slot.slotNumber}</div>
+          <div style="font-size: 7px; opacity: 0.9;">${typeSymbol}</div>
+        </div>
+      `;
+
+      const labelIcon = L.divIcon({
+        html: labelHtml,
+        className: 'res-slot-div-icon',
+        iconSize: [26, 18],
+        iconAnchor: [13, 9],
+      });
+
+      const labelMarker = L.marker([centerLat, centerLng], { icon: labelIcon });
+      labelMarker.on('click', () => {
+        onSelectSlot(slot);
+      });
+      labelMarker.on('mouseover', () => {
+        setHoveredSlot(slot);
+      });
+      labelMarker.on('mouseout', () => {
+        setHoveredSlot(null);
+      });
+
+      slotsGroup.addLayer(labelMarker);
+    });
+  }, [activeZone, zoneSlots, selectedSlot, filterVehicleType, filterStatus, searchQuery, activeCampusId]);
+
+  const handleResetCamera = () => {
+    setTiltAngle(46);
+    setRotationAngle(-8);
+    setZoomFactor(1);
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.setView([baseLat, baseLng], 19);
+    }
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
       <div
         style={{
           display: 'flex',
@@ -227,597 +372,480 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
           justifyContent: 'space-between',
           gap: '12px',
           background: '#fff',
-          padding: '16px',
+          padding: '12px 16px',
           borderRadius: 'var(--radius-card)',
           border: '1px solid var(--color-border)',
           boxShadow: 'var(--shadow-card)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              padding: '3px',
-              background: '#F4F4F5',
-              borderRadius: '999px',
-              border: '1px solid var(--color-border)',
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode('2d')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '6px 14px',
-                borderRadius: '999px',
-                fontSize: '12px',
-                fontWeight: 700,
-                border: 'none',
-                cursor: 'pointer',
-                background: viewMode === '2d' ? 'var(--color-primary)' : 'transparent',
-                color: viewMode === '2d' ? '#fff' : 'var(--color-text)',
-                boxShadow: viewMode === '2d' ? 'var(--shadow-sm)' : 'none',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <Icon name="grid" size={14} />
-              <span>2D Top-Down</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('3d')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '6px 14px',
-                borderRadius: '999px',
-                fontSize: '12px',
-                fontWeight: 700,
-                border: 'none',
-                cursor: 'pointer',
-                background: viewMode === '3d' ? 'var(--color-primary)' : 'transparent',
-                color: viewMode === '3d' ? '#fff' : 'var(--color-text)',
-                boxShadow: viewMode === '3d' ? 'var(--shadow-sm)' : 'none',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <Icon name="map" size={14} />
-              <span>3D Isometric</span>
-            </button>
-          </div>
-
-          <div style={{ height: '24px', width: '1px', background: 'var(--color-border)', margin: '0 4px' }} />
-
-          <button
-            type="button"
-            onClick={() => setActiveCampusZoneId('all')}
-            style={{
-              padding: '6px 12px',
-              borderRadius: '999px',
-              fontSize: '12px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              border: '1px solid',
-              borderColor: activeCampusZoneId === 'all' ? 'var(--color-primary)' : 'var(--color-border)',
-              background: activeCampusZoneId === 'all' ? 'var(--color-primary-tint)' : '#fff',
-              color: activeCampusZoneId === 'all' ? 'var(--color-primary)' : 'var(--color-text)',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            All Grounds ({slots.length})
-          </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-text-muted)', letterSpacing: '0.05em' }}>
+            Campus Grounds:
+          </span>
           {zones.map((zone) => {
-            const isSelected = activeCampusZoneId === zone.id;
+            const isActive = zone.id === activeCampusId;
             return (
               <button
                 key={zone.id}
-                type="button"
-                onClick={() => setActiveCampusZoneId(zone.id)}
+                onClick={() => setActiveCampusId(zone.id)}
                 style={{
-                  padding: '6px 12px',
-                  borderRadius: '999px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 14px',
+                  borderRadius: '9999px',
                   fontSize: '12px',
-                  fontWeight: 700,
+                  fontWeight: 600,
                   cursor: 'pointer',
-                  border: '1px solid',
-                  borderColor: isSelected ? 'var(--color-primary)' : 'var(--color-border)',
-                  background: isSelected ? 'var(--color-primary-tint)' : '#fff',
-                  color: isSelected ? 'var(--color-primary)' : 'var(--color-text)',
+                  border: isActive ? '1px solid var(--color-primary)' : '1px solid var(--color-border)',
+                  background: isActive ? 'var(--color-primary)' : '#fff',
+                  color: isActive ? '#fff' : 'var(--color-text)',
+                  boxShadow: isActive ? '0 2px 6px rgba(166, 25, 46, 0.25)' : 'none',
                   transition: 'all 0.15s ease',
                 }}
               >
-                {zone.name} ({zone.availableSlots ?? 0} free)
+                <Icon name="map" size={13} />
+                <span>{zone.name}</span>
+                <span
+                  style={{
+                    background: isActive ? 'rgba(255,255,255,0.25)' : 'var(--color-background)',
+                    padding: '1px 6px',
+                    borderRadius: '9999px',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {zone.capacity} slots
+                </span>
               </button>
             );
           })}
         </div>
 
-        {viewMode === '3d' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: 600 }}>3D Pitch:</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              background: 'var(--color-background)',
+              padding: '2px',
+              borderRadius: '8px',
+              border: '1px solid var(--color-border)',
+            }}
+          >
             <button
-              type="button"
-              onClick={() => setTiltAngle((prev) => Math.max(30, prev - 10))}
-              title="Steeper top-down angle"
-              style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--color-border)', background: '#fff', cursor: 'pointer', fontSize: '11px', fontWeight: 700 }}
-            >
-              Tilt Down
-            </button>
-            <button
-              type="button"
-              onClick={() => setTiltAngle((prev) => Math.min(75, prev + 10))}
-              title="Higher perspective angle"
-              style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--color-border)', background: '#fff', cursor: 'pointer', fontSize: '11px', fontWeight: 700 }}
-            >
-              Tilt Up
-            </button>
-            <button
-              type="button"
-              onClick={() => setRotationAngle((prev) => prev - 15)}
-              title="Rotate Left"
-              style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--color-border)', background: '#fff', cursor: 'pointer', fontSize: '11px', fontWeight: 700 }}
-            >
-              ↺ 15°
-            </button>
-            <button
-              type="button"
-              onClick={() => setRotationAngle((prev) => prev + 15)}
-              title="Rotate Right"
-              style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--color-border)', background: '#fff', cursor: 'pointer', fontSize: '11px', fontWeight: 700 }}
-            >
-              ↻ 15°
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTiltAngle(54);
-                setRotationAngle(-22);
-                setZoomLevel(1);
+              onClick={() => setViewMode('2d')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '4px 10px',
+                borderRadius: '6px',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                border: 'none',
+                background: viewMode === '2d' ? '#fff' : 'transparent',
+                color: viewMode === '2d' ? 'var(--color-primary)' : 'var(--color-text-muted)',
+                boxShadow: viewMode === '2d' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
               }}
-              title="Reset 3D View"
-              style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--color-border)', background: '#fff', cursor: 'pointer', fontSize: '11px', color: 'var(--color-primary)', fontWeight: 700 }}
             >
-              Reset
+              <Icon name="grid" size={13} />
+              <span>2D Top-Down</span>
+            </button>
+            <button
+              onClick={() => setViewMode('3d')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '4px 10px',
+                borderRadius: '6px',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                border: 'none',
+                background: viewMode === '3d' ? '#fff' : 'transparent',
+                color: viewMode === '3d' ? 'var(--color-primary)' : 'var(--color-text-muted)',
+                boxShadow: viewMode === '3d' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              }}
+            >
+              <Icon name="car" size={13} />
+              <span>3D Isometric</span>
             </button>
           </div>
-        )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <button
-            type="button"
-            onClick={() => setZoomLevel((z) => Math.max(0.7, z - 0.1))}
-            style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid var(--color-border)', background: '#fff', cursor: 'pointer', fontWeight: 700 }}
-            title="Zoom Out"
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              background: 'var(--color-background)',
+              padding: '2px',
+              borderRadius: '8px',
+              border: '1px solid var(--color-border)',
+            }}
           >
-            -
-          </button>
-          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-text-muted)', minWidth: '36px', textAlign: 'center' }}>
-            {Math.round(zoomLevel * 100)}%
-          </span>
-          <button
-            type="button"
-            onClick={() => setZoomLevel((z) => Math.min(1.5, z + 0.1))}
-            style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid var(--color-border)', background: '#fff', cursor: 'pointer', fontWeight: 700 }}
-            title="Zoom In"
-          >
-            +
-          </button>
+            <button
+              onClick={() => setBaseMap('satellite')}
+              style={{
+                padding: '4px 8px',
+                borderRadius: '6px',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                border: 'none',
+                background: baseMap === 'satellite' ? '#fff' : 'transparent',
+                color: baseMap === 'satellite' ? 'var(--color-text)' : 'var(--color-text-muted)',
+                boxShadow: baseMap === 'satellite' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              }}
+            >
+              Satellite
+            </button>
+            <button
+              onClick={() => setBaseMap('streets')}
+              style={{
+                padding: '4px 8px',
+                borderRadius: '6px',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                border: 'none',
+                background: baseMap === 'streets' ? '#fff' : 'transparent',
+                color: baseMap === 'streets' ? 'var(--color-text)' : 'var(--color-text-muted)',
+                boxShadow: baseMap === 'streets' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              }}
+            >
+              Street Map
+            </button>
+            <button
+              onClick={() => setBaseMap('carto')}
+              style={{
+                padding: '4px 8px',
+                borderRadius: '6px',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                border: 'none',
+                background: baseMap === 'carto' ? '#fff' : 'transparent',
+                color: baseMap === 'carto' ? 'var(--color-text)' : 'var(--color-text-muted)',
+                boxShadow: baseMap === 'carto' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              }}
+            >
+              Clean
+            </button>
+          </div>
+
+          {viewMode === '3d' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <button
+                onClick={() => setTiltAngle((prev) => Math.min(65, prev + 6))}
+                title="Tilt Camera Down"
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--color-border)',
+                  background: '#fff',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Tilt +
+              </button>
+              <button
+                onClick={() => setTiltAngle((prev) => Math.max(20, prev - 6))}
+                title="Tilt Camera Up"
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--color-border)',
+                  background: '#fff',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Tilt -
+              </button>
+              <button
+                onClick={() => setRotationAngle((prev) => prev - 15)}
+                title="Rotate Left"
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--color-border)',
+                  background: '#fff',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                ↺ 15°
+              </button>
+              <button
+                onClick={() => setRotationAngle((prev) => prev + 15)}
+                title="Rotate Right"
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--color-border)',
+                  background: '#fff',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                ↻ 15°
+              </button>
+              <button
+                onClick={handleResetCamera}
+                title="Reset Camera"
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--color-border)',
+                  background: '#fff',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Reset
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
       <div
         style={{
-          borderRadius: '16px',
-          border: '2px solid #27272A',
-          background: '#09090B',
-          padding: '32px 20px',
-          minHeight: '620px',
-          boxShadow: 'var(--shadow-lg)',
-          overflow: 'hidden',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+          gap: '8px',
+          background: '#fff',
+          padding: '10px 16px',
+          borderRadius: 'var(--radius-card)',
+          border: '1px solid var(--color-border)',
+          boxShadow: 'var(--shadow-card)',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: 'var(--color-text-muted)' }}>
+            Total Facility Slots
+          </span>
+          <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-text)' }}>{totalCount}</span>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: '#2E7D32' }}>
+            ● Available Now
+          </span>
+          <span style={{ fontSize: '16px', fontWeight: 800, color: '#2E7D32' }}>{availableCount}</span>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: 'var(--color-primary)' }}>
+            ● Reserved
+          </span>
+          <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary)' }}>{reservedCount}</span>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: '#52525B' }}>
+            ● Occupied
+          </span>
+          <span style={{ fontSize: '16px', fontWeight: 800, color: '#52525B' }}>{occupiedCount}</span>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: '#D97706' }}>
+            ● Maintenance
+          </span>
+          <span style={{ fontSize: '16px', fontWeight: 800, color: '#D97706' }}>{maintenanceCount}</span>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: 'var(--color-text-muted)' }}>
+            Occupancy Rate
+          </span>
+          <span style={{ fontSize: '16px', fontWeight: 800, color: occupancyPct > 80 ? 'var(--color-primary)' : 'var(--color-text)' }}>
+            {occupancyPct}%
+          </span>
+        </div>
+      </div>
+
+      <div
+        style={{
           position: 'relative',
+          width: '100%',
+          height: '620px',
+          borderRadius: 'var(--radius-card)',
+          overflow: 'hidden',
+          border: '1px solid var(--color-border)',
+          background: '#18181B',
+          boxShadow: 'var(--shadow-card)',
           perspective: viewMode === '3d' ? '1200px' : 'none',
+          perspectiveOrigin: '50% 65%',
         }}
       >
         <div
+          ref={mapContainerRef}
           style={{
-            transformStyle: 'preserve-3d',
+            width: '100%',
+            height: '100%',
             transform:
               viewMode === '3d'
-                ? `rotateX(${tiltAngle}deg) rotateZ(${rotationAngle}deg) scale(${zoomLevel * 0.92})`
-                : `scale(${zoomLevel})`,
-            transition: 'transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)',
-            transformOrigin: 'center 40%',
+                ? `rotateX(${tiltAngle}deg) rotateZ(${rotationAngle}deg) scale(${zoomFactor})`
+                : 'none',
+            transformStyle: 'preserve-3d',
+            transition: 'transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1)',
+            zIndex: 1,
+          }}
+        />
+
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '16px',
+            left: '16px',
+            zIndex: 1000,
+            background: 'rgba(255, 255, 255, 0.95)',
+            backdropFilter: 'blur(8px)',
+            borderRadius: '10px',
+            padding: '8px 12px',
+            border: '1px solid var(--color-border)',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+            fontSize: '11px',
+            color: 'var(--color-text)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '32px',
-            maxWidth: '1100px',
-            margin: '0 auto',
-            position: 'relative',
+            gap: '4px',
+            maxWidth: '300px',
+            pointerEvents: 'none',
           }}
         >
-          <div
-            style={{
-              background: '#18181B',
-              borderRadius: '12px',
-              border: '2px solid #3F3F46',
-              padding: '16px 20px',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              boxShadow: viewMode === '3d' ? '0 12px 24px rgba(0,0,0,0.6)' : 'none',
-              transform: viewMode === '3d' ? 'translateZ(10px)' : 'none',
-              transition: 'transform 0.4s ease',
-            }}
-          >
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#10B981', boxShadow: '0 0 10px #10B981' }} />
-                <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#FFFFFF', margin: 0, letterSpacing: '0.5px' }}>
-                  {activeZone ? activeZone.name.toUpperCase() : 'WMSU CAMPUS PARKING COMPLEX'} — {viewMode === '3d' ? '3D TOP-DOWN ISOMETRIC MODEL' : '2D TOP-DOWN ARCHITECTURAL PLAN'}
-                </h2>
-              </div>
-              <p style={{ fontSize: '11px', color: '#A1A1AA', margin: '4px 0 0' }}>
-                {activeZone ? activeZone.location : 'Western Mindanao State University · Real-time Bay Allocation & Sensor Tracking'}
-              </p>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#27272A', padding: '6px 12px', borderRadius: '6px', border: '1px solid #3F3F46' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10B981' }} />
-                <span style={{ fontSize: '11px', fontWeight: 700, color: '#F4F4F5' }}>{availableCount} Free Bays</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#27272A', padding: '6px 12px', borderRadius: '6px', border: '1px solid #3F3F46' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--color-primary)' }} />
-                <span style={{ fontSize: '11px', fontWeight: 700, color: '#F4F4F5' }}>{occupancyPct}% Occupied</span>
-              </div>
-            </div>
+          <div style={{ fontWeight: 800, fontSize: '12px', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Icon name="map" size={13} />
+            <span>{activeZone?.name || 'WMSU Parking Facility'}</span>
           </div>
+          <div style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>
+            {activeZone?.location || 'Zamboanga City, Philippines'}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '2px', fontSize: '10px' }}>
+            <span>🕒 {activeZone?.operatingHours || 'Mon-Sat 05:30 - 21:00'}</span>
+            <span>🚗 {activeZone?.allowedVehicleType || 'mixed'}</span>
+          </div>
+        </div>
 
+        {hoveredSlot && (
           <div
             style={{
-              background: '#27272A',
+              position: 'absolute',
+              top: '16px',
+              right: '16px',
+              zIndex: 1000,
+              background: 'rgba(255, 255, 255, 0.96)',
+              backdropFilter: 'blur(8px)',
               borderRadius: '10px',
-              border: '2px solid #52525B',
-              padding: '12px 20px',
+              padding: '10px 14px',
+              border: '1.5px solid var(--color-primary)',
+              boxShadow: '0 6px 16px rgba(0,0,0,0.2)',
+              fontSize: '12px',
+              color: 'var(--color-text)',
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              position: 'relative',
-              boxShadow: viewMode === '3d' ? '0 16px 24px rgba(0,0,0,0.5)' : 'none',
-              transform: viewMode === '3d' ? 'translateZ(15px)' : 'none',
-              transition: 'transform 0.4s ease',
+              flexDirection: 'column',
+              gap: '4px',
+              minWidth: '180px',
+              pointerEvents: 'none',
+              animation: 'res-fade-in 0.15s ease',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--color-border)', paddingBottom: '4px' }}>
+              <span style={{ fontWeight: 800, fontSize: '14px', color: 'var(--color-primary)' }}>
+                Slot {hoveredSlot.slotNumber}
+              </span>
+              <span
                 style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '6px',
-                  background: '#10B981',
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 900,
-                  fontSize: '11px',
-                  boxShadow: '0 0 10px rgba(16, 185, 129, 0.4)',
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  padding: '2px 6px',
+                  borderRadius: '9999px',
+                  background:
+                    hoveredSlot.status === 'available'
+                      ? '#DCFCE7'
+                      : hoveredSlot.status === 'reserved'
+                      ? 'var(--color-primary-tint)'
+                      : hoveredSlot.status === 'occupied'
+                      ? '#F4F4F5'
+                      : '#FEF3C7',
+                  color:
+                    hoveredSlot.status === 'available'
+                      ? '#166534'
+                      : hoveredSlot.status === 'reserved'
+                      ? 'var(--color-primary)'
+                      : hoveredSlot.status === 'occupied'
+                      ? '#27272A'
+                      : '#B45309',
                 }}
               >
-                IN
-              </div>
-              <div>
-                <span style={{ fontSize: '11px', fontWeight: 900, color: '#10B981', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block' }}>
-                  GATE 1 · ENTRY CONTROL POINT
-                </span>
-                <span style={{ fontSize: '10px', color: '#D4D4D8' }}>
-                  RFID Scanner • Automated Barrier ➔
-                </span>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ height: '4px', width: '28px', background: '#FACC15', borderRadius: '2px' }} />
-              <span style={{ fontSize: '10px', fontWeight: 800, color: '#FACC15', letterSpacing: '1px', textTransform: 'uppercase' }}>
-                MAIN TWO-WAY DRIVE AISLE (10 KM/H) ⇄
-              </span>
-              <span style={{ height: '4px', width: '28px', background: '#FACC15', borderRadius: '2px' }} />
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div style={{ textAlign: 'right' }}>
-                <span style={{ fontSize: '11px', fontWeight: 900, color: '#EF4444', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block' }}>
-                  GATE 2 · CAMPUS EXIT
-                </span>
-                <span style={{ fontSize: '10px', color: '#D4D4D8' }}>
-                  ➔ To Main Campus Perimeter Road
-                </span>
-              </div>
-              <div
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '6px',
-                  background: '#EF4444',
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 900,
-                  fontSize: '11px',
-                  boxShadow: '0 0 10px rgba(239, 68, 68, 0.4)',
-                }}
-              >
-                OUT
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-            {Object.keys(groupedByPrefix).map((prefix) => {
-              const sectionSlots = groupedByPrefix[prefix];
-              const meta = getSectionMeta(prefix);
-
-              return (
-                <div
-                  key={prefix}
-                  style={{
-                    background: '#1A1A1E',
-                    borderRadius: '14px',
-                    border: '2px solid #3F3F46',
-                    padding: '20px',
-                    position: 'relative',
-                    boxShadow: viewMode === '3d' ? '0 20px 32px rgba(0,0,0,0.7)' : 'none',
-                    transform: viewMode === '3d' ? 'translateZ(20px)' : 'none',
-                    transition: 'transform 0.4s ease',
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '12px',
-                      marginBottom: '16px',
-                      paddingBottom: '12px',
-                      borderBottom: '1px solid #27272A',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div
-                        style={{
-                          width: '30px',
-                          height: '30px',
-                          borderRadius: '8px',
-                          background: meta.curbColor,
-                          color: '#FFFFFF',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          boxShadow: `0 0 10px ${meta.curbColor}44`,
-                        }}
-                      >
-                        <Icon name={meta.icon} size={16} />
-                      </div>
-                      <div>
-                        <h3 style={{ fontSize: '14px', fontWeight: 900, color: '#FFFFFF', margin: 0, letterSpacing: '0.5px' }}>
-                          {meta.title}
-                        </h3>
-                        <p style={{ fontSize: '11px', color: '#A1A1AA', margin: '2px 0 0' }}>
-                          {meta.subtitle}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '11px' }}>
-                      <span style={{ color: '#10B981', fontWeight: 800 }}>
-                        {sectionSlots.filter((s) => s.status === 'available').length} Free
-                      </span>
-                      <span style={{ color: '#52525B' }}>•</span>
-                      <span style={{ color: '#E4E4E7', fontWeight: 600 }}>
-                        {sectionSlots.length} Stalls
-                      </span>
-                    </div>
-                  </div>
-
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fill, minmax(78px, 1fr))',
-                      gap: '12px 10px',
-                      padding: '12px 8px',
-                    }}
-                  >
-                    {sectionSlots.map((slot) => {
-                      const matchesFilter = isSlotMatchingFilter(slot);
-                      const isSelected = selectedSlot?.id === slot.id;
-                      const isOccupied = slot.status === 'occupied';
-                      const isAvailable = slot.status === 'available';
-                      const isReserved = slot.status === 'reserved';
-                      const isMaintenance = slot.status === 'maintenance';
-
-                      let stallBorder = '#22C55E';
-                      let stallFill = 'rgba(34, 197, 94, 0.15)';
-                      let stallText = '#4ADE80';
-                      let statusText = 'FREE';
-
-                      if (isReserved) {
-                        stallBorder = 'var(--color-primary)';
-                        stallFill = 'rgba(166, 25, 46, 0.25)';
-                        stallText = '#FCA5A5';
-                        statusText = 'RSVD';
-                      } else if (isOccupied) {
-                        stallBorder = '#52525B';
-                        stallFill = 'rgba(63, 63, 70, 0.35)';
-                        stallText = '#D4D4D8';
-                        statusText = 'PARKED';
-                      } else if (isMaintenance) {
-                        stallBorder = '#F59E0B';
-                        stallFill = 'rgba(245, 158, 11, 0.25)';
-                        stallText = '#FCD34D';
-                        statusText = 'MAINT';
-                      }
-
-                      return (
-                        <div
-                          key={slot.id}
-                          style={{
-                            position: 'relative',
-                            perspective: viewMode === '3d' ? '600px' : 'none',
-                          }}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onSelectSlot(slot)}
-                            onMouseEnter={() => setHoveredSlot(slot)}
-                            onMouseLeave={() => setHoveredSlot(null)}
-                            title={`Slot ${slot.slotNumber} • ${slot.vehicleType.toUpperCase()} • ${slot.status.toUpperCase()}`}
-                            style={{
-                              position: 'relative',
-                              width: '100%',
-                              minHeight: '84px',
-                              borderRadius: '8px',
-                              background: stallFill,
-                              border: `2px solid ${isSelected ? '#FFFFFF' : stallBorder}`,
-                              borderBottom: `4px solid ${isSelected ? '#FFFFFF' : stallBorder}`,
-                              boxShadow: isSelected
-                                ? '0 0 16px rgba(255, 255, 255, 0.9)'
-                                : isAvailable
-                                ? '0 2px 8px rgba(34, 197, 94, 0.25)'
-                                : '0 2px 6px rgba(0,0,0,0.4)',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              padding: '6px 4px',
-                              opacity: matchesFilter ? 1 : 0.2,
-                              transform:
-                                viewMode === '3d'
-                                  ? isSelected
-                                    ? 'translateZ(26px) scale(1.08)'
-                                    : 'translateZ(10px)'
-                                  : isSelected
-                                  ? 'scale(1.05)'
-                                  : 'none',
-                              transition: 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.15s ease',
-                              color: stallText,
-                              userSelect: 'none',
-                              overflow: 'visible',
-                            }}
-                          >
-                            <div
-                              style={{
-                                width: '44px',
-                                height: '4px',
-                                background: meta.curbColor,
-                                borderRadius: '2px',
-                                boxShadow: viewMode === '3d' ? '0 2px 4px rgba(0,0,0,0.6)' : 'none',
-                              }}
-                            />
-
-                            {isOccupied && renderParkedVehicle(slot, viewMode === '3d')}
-
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                width: '100%',
-                                padding: '0 4px',
-                                fontSize: '10px',
-                                fontWeight: 800,
-                                zIndex: 2,
-                              }}
-                            >
-                              <span>{slot.vehicleType === 'pwd' ? '♿' : slot.vehicleType === 'motorcycle' ? '🏍️' : '🚗'}</span>
-                              <span style={{ fontSize: '9px', opacity: 0.85 }}>{statusText}</span>
-                            </div>
-
-                            <div
-                              style={{
-                                fontSize: '13px',
-                                fontWeight: 900,
-                                letterSpacing: '0.5px',
-                                color: '#FFFFFF',
-                                textShadow: '0 1px 3px rgba(0,0,0,0.8)',
-                                zIndex: 2,
-                              }}
-                            >
-                              {slot.slotNumber}
-                            </div>
-
-                            <div
-                              style={{
-                                width: '100%',
-                                height: '2px',
-                                background: 'dashed #52525B',
-                                opacity: 0.6,
-                              }}
-                            />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div
-            style={{
-              background: '#18181B',
-              borderRadius: '12px',
-              border: '2px solid #3F3F46',
-              padding: '14px 20px',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              fontSize: '11px',
-              color: '#D4D4D8',
-              boxShadow: viewMode === '3d' ? '0 12px 20px rgba(0,0,0,0.5)' : 'none',
-              transform: viewMode === '3d' ? 'translateZ(12px)' : 'none',
-              transition: 'transform 0.4s ease',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 800, color: '#A1A1AA', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                LIVE MAP LEGEND:
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ width: '14px', height: '14px', borderRadius: '3px', background: 'rgba(34, 197, 94, 0.3)', border: '2px solid #22C55E' }} />
-                <span>Available ({availableCount})</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ width: '14px', height: '14px', borderRadius: '3px', background: 'rgba(166, 25, 46, 0.4)', border: '2px solid var(--color-primary)' }} />
-                <span>Reserved ({reservedCount})</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ width: '14px', height: '14px', borderRadius: '3px', background: 'rgba(63, 63, 70, 0.4)', border: '2px solid #71717A' }} />
-                <span>Occupied ({occupiedCount})</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ width: '14px', height: '14px', borderRadius: '3px', background: 'rgba(245, 158, 11, 0.3)', border: '2px solid #F59E0B' }} />
-                <span>Maintenance ({maintenanceCount})</span>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ color: '#71717A' }}>Mode:</span>
-              <span style={{ color: '#10B981', fontWeight: 800 }}>
-                {viewMode === '3d' ? '3D ISOMETRIC TOP-DOWN' : '2D TOP-DOWN ORTHOGONAL'}
+                {hoveredSlot.status}
               </span>
             </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginTop: '2px' }}>
+              <span style={{ color: 'var(--color-text-muted)' }}>Vehicle Type:</span>
+              <span style={{ fontWeight: 600, textTransform: 'capitalize' }}>
+                {hoveredSlot.vehicleType === 'pwd' ? 'Car (PWD ♿)' : hoveredSlot.vehicleType}
+              </span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+              <span style={{ color: 'var(--color-text-muted)' }}>Location:</span>
+              <span style={{ fontWeight: 600 }}>Row {hoveredSlot.layoutRow}, Col {hoveredSlot.layoutCol}</span>
+            </div>
+            <div style={{ fontSize: '10px', color: 'var(--color-primary)', fontWeight: 700, marginTop: '2px', textAlign: 'center' }}>
+              👉 Click slot to reserve
+            </div>
           </div>
+        )}
+      </div>
+
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          background: '#fff',
+          padding: '10px 16px',
+          borderRadius: 'var(--radius-card)',
+          border: '1px solid var(--color-border)',
+          fontSize: '11px',
+          color: 'var(--color-text-muted)',
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px' }}>
+          <span style={{ fontWeight: 800, textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.05em' }}>
+            Map Legend:
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ width: 12, height: 12, borderRadius: 3, background: '#2E7D32', display: 'inline-block' }} />
+            <span style={{ color: 'var(--color-text)', fontWeight: 600 }}>Available (Green)</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ width: 12, height: 12, borderRadius: 3, background: '#A6192E', display: 'inline-block' }} />
+            <span style={{ color: 'var(--color-text)', fontWeight: 600 }}>Reserved (WMSU Crimson)</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ width: 12, height: 12, borderRadius: 3, background: '#52525B', display: 'inline-block' }} />
+            <span style={{ color: 'var(--color-text)', fontWeight: 600 }}>Occupied (Charcoal)</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ width: 12, height: 12, borderRadius: 3, background: '#F2A900', display: 'inline-block' }} />
+            <span style={{ color: 'var(--color-text)', fontWeight: 600 }}>Maintenance (Amber)</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ width: 12, height: 12, borderRadius: 3, border: '2px solid #EAB308', background: 'transparent', display: 'inline-block' }} />
+            <span style={{ color: 'var(--color-text)', fontWeight: 600 }}>Selected Stall</span>
+          </div>
+        </div>
+        <div style={{ fontSize: '10px' }}>
+          Tip: Click any stall or label on the map to inspect availability and begin reservation.
         </div>
       </div>
     </div>
