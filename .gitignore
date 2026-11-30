@@ -37,3 +37,4 @@ backend/storage/uploads/*
 *.sln
 *.sw?
 .vercel
+*.tsbuildinfo
