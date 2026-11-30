@@ -16,11 +16,11 @@ import { validateBody, validateQuery } from '../middleware/validate.js';
 
 const router = Router();
 
-// Public / Authenticated read routes
+
 router.get('/', validateQuery(querySlotsSchema), getSlots);
 router.get('/availability', getSlotsAvailability);
 
-// Admin-only management routes
+
 router.post('/', requireAuth, requireAdmin, validateBody(createSlotSchema), createSlot);
 router.post('/bulk', requireAuth, requireAdmin, validateBody(bulkCreateSlotsSchema), bulkCreateSlots);
 router.put('/:id', requireAuth, requireAdmin, validateBody(updateSlotSchema), updateSlot);

@@ -26,7 +26,7 @@ export const AdminDashboardPage: React.FC = () => {
     fetchDashboard();
   }, []);
 
-  // Real-time updates via Socket.IO
+  
   useEffect(() => {
     if (!socket) return;
     const handleUpdate = () => {
@@ -58,7 +58,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
+      
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
@@ -76,7 +76,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* KPI Cards Row */}
+      
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Total Slots</span>
@@ -115,7 +115,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Analytics & Reports Section (Professor's Critique: Monthly, Weekly, Daily parkings) */}
+      
       <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
         <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E] mb-3">
           University Parking Utilization Reports
@@ -153,7 +153,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Middle Row: Zones Capacity Breakdown & Occupancy Chart */}
+      
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <OccupancyChart />
 
@@ -186,7 +186,7 @@ export const AdminDashboardPage: React.FC = () => {
         </Card>
       </div>
 
-      {/* Bottom Row: Recent Activity & Audit Feed */}
+      
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card title="Recent Reservations" subtitle="Latest bookings across campus">
           <div className="space-y-2.5 pt-1">

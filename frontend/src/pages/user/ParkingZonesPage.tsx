@@ -29,7 +29,7 @@ export const ParkingZonesPage: React.FC = () => {
     fetchZones();
   }, []);
 
-  // Listen for live updates
+  
   useEffect(() => {
     if (!socket) return;
     const handleSlotUpdate = () => {
@@ -46,7 +46,7 @@ export const ParkingZonesPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+      
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Campus Parking Zones</h1>
@@ -63,7 +63,7 @@ export const ParkingZonesPage: React.FC = () => {
         </Button>
       </div>
 
-      {/* Zone Cards */}
+      
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {[1, 2].map((n) => (
@@ -105,7 +105,7 @@ export const ParkingZonesPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Availability Gauge */}
+                  
                   <div className="mt-5 rounded-xl bg-zinc-50 p-4 border border-zinc-100">
                     <div className="flex justify-between items-end mb-2">
                       <div>
@@ -117,7 +117,7 @@ export const ParkingZonesPage: React.FC = () => {
                       <span className="text-xs font-bold text-zinc-600">{occupancyPct}% full</span>
                     </div>
 
-                    {/* Progress bar */}
+                    
                     <div className="h-2 w-full rounded-full bg-zinc-200 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${

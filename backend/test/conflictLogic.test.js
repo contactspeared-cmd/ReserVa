@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-/**
- * The standard mathematical SQL interval overlap predicate:
- * existing.start_time < new.end_time AND existing.end_time > new.start_time
- */
+
 function isOverlapping(existingStart, existingEnd, newStart, newEnd) {
   return existingStart < newEnd && existingEnd > newStart;
 }
@@ -39,12 +36,12 @@ test('Conflict Prevention Logic - Interval Overlap Predicate', async (t) => {
 
   await t.test('allows back-to-back reservation (existing ends exactly when new starts)', () => {
     const existingStart = new Date('2026-11-20T08:00:00Z');
-    const existingEnd = new Date('2026-11-20T10:00:00Z'); // ends exactly at 10:00
+    const existingEnd = new Date('2026-11-20T10:00:00Z'); 
     assert.equal(isOverlapping(existingStart, existingEnd, reqStart, reqEnd), false);
   });
 
   await t.test('allows back-to-back reservation (new ends exactly when existing starts)', () => {
-    const existingStart = new Date('2026-11-20T14:00:00Z'); // starts exactly at 14:00
+    const existingStart = new Date('2026-11-20T14:00:00Z'); 
     const existingEnd = new Date('2026-11-20T16:00:00Z');
     assert.equal(isOverlapping(existingStart, existingEnd, reqStart, reqEnd), false);
   });

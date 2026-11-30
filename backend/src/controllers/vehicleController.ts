@@ -41,7 +41,7 @@ export async function addVehicle(req: Request, res: Response, next: NextFunction
     const userId = req.user!.id;
     const { plateNumber, type, make, model, color } = req.body;
 
-    // Check user vehicle limit (max 3)
+    
     const existingCount = await prisma.vehicle.count({ where: { userId } });
     if (existingCount >= BUSINESS_RULES.MAX_VEHICLES_PER_USER) {
       res.status(400).json({
@@ -51,7 +51,7 @@ export async function addVehicle(req: Request, res: Response, next: NextFunction
       return;
     }
 
-    // Check plate uniqueness
+    
     const existingPlate = await prisma.vehicle.findUnique({
       where: { plateNumber },
     });
@@ -136,7 +136,7 @@ export async function deleteVehicle(req: Request, res: Response, next: NextFunct
       return;
     }
 
-    // Check for active reservations
+    
     const activeRes = await prisma.reservation.findFirst({
       where: {
         vehicleId,
@@ -160,7 +160,7 @@ export async function deleteVehicle(req: Request, res: Response, next: NextFunct
   }
 }
 
-// ADMIN CONTROLLERS
+
 export async function getVehiclesAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const status = req.query.status as string | undefined;
@@ -222,7 +222,7 @@ export async function verifyVehicle(req: Request, res: Response, next: NextFunct
       },
     });
 
-    // Record audit log
+    
     await prisma.auditLog.create({
       data: {
         action: `VEHICLE_${action.toUpperCase()}`,

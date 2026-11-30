@@ -25,7 +25,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [socket, setSocket] = useState<Socket | null>(null);
 
-  // Initialize Socket.IO connection
+  
   useEffect(() => {
     const s = io(SOCKET_SERVER_URL, {
       transports: ['websocket', 'polling'],
@@ -39,7 +39,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  // Fetch current user on mount or token change
+  
   useEffect(() => {
     async function loadUser() {
       if (!token) {

@@ -37,7 +37,7 @@ export const MyReservationsPage: React.FC = () => {
     fetchReservations();
   }, []);
 
-  // Socket updates
+  
   useEffect(() => {
     if (!socket) return;
     const handleUpdate = () => {
@@ -81,7 +81,7 @@ export const MyReservationsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+      
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900">My Reservations</h1>
@@ -98,7 +98,7 @@ export const MyReservationsPage: React.FC = () => {
         </Button>
       </div>
 
-      {/* Tabs */}
+      
       <Tabs
         tabs={[
           { id: 'all', label: 'All Bookings', count: reservations.length },
@@ -122,7 +122,7 @@ export const MyReservationsPage: React.FC = () => {
         onChange={setActiveTab}
       />
 
-      {/* Reservations Cards List */}
+      
       {isLoading ? (
         <div className="space-y-4">
           {[1, 2].map((n) => (
@@ -209,7 +209,7 @@ export const MyReservationsPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Leeway status banner for active / reserved bookings */}
+                
                 {res.status === 'reserved' && (
                   <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 flex items-center justify-between">
                     <span className="flex items-center gap-2">
@@ -229,7 +229,7 @@ export const MyReservationsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Cancel Confirmation Modal */}
+      
       <Modal
         isOpen={!!cancelModalId}
         onClose={() => setCancelModalId(null)}
@@ -255,7 +255,7 @@ export const MyReservationsPage: React.FC = () => {
         </p>
       </Modal>
 
-      {/* Toast Notification */}
+      
       {toastMessage && (
         <Toast
           message={toastMessage}

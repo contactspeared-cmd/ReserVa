@@ -3,13 +3,13 @@ import { Icon } from './Icon';
 
 export interface DateTimePickerProps {
   label?: string;
-  selectedDate: string; // YYYY-MM-DD
-  startTime: string; // HH:mm
-  durationHours: number; // 1 to 8
+  selectedDate: string; 
+  startTime: string; 
+  durationHours: number; 
   onDateChange: (date: string) => void;
   onStartTimeChange: (time: string) => void;
   onDurationChange: (hours: number) => void;
-  maxDaysAhead?: number; // default 3
+  maxDaysAhead?: number; 
   operatingHours?: { open: string; close: string };
   error?: string;
 }
@@ -26,7 +26,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   operatingHours = { open: '05:30', close: '21:00' },
   error,
 }) => {
-  // Generate selectable dates (Today up to maxDaysAhead)
+  
   const dateOptions = Array.from({ length: maxDaysAhead + 1 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
@@ -40,12 +40,12 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     return { value: isoDate, label: `${labelText} (${isoDate})` };
   });
 
-  // Generate 15-minute intervals within operating hours
+  
   const timeSlots: string[] = [];
   const [openH, openM] = operatingHours.open.split(':').map(Number);
   const [closeH, closeM] = operatingHours.close.split(':').map(Number);
   const startMin = openH * 60 + openM;
-  const endMin = closeH * 60 + closeM - durationHours * 60; // Must be able to complete duration before closing
+  const endMin = closeH * 60 + closeM - durationHours * 60; 
 
   for (let m = startMin; m <= endMin; m += 15) {
     const hh = String(Math.floor(m / 60)).padStart(2, '0');
@@ -53,7 +53,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     timeSlots.push(`${hh}:${mm}`);
   }
 
-  // Format time display (12-hour AM/PM)
+  
   const formatTimeLabel = (timeStr: string) => {
     const [h, m] = timeStr.split(':').map(Number);
     const period = h >= 12 ? 'PM' : 'AM';
@@ -69,7 +69,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         </span>
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {/* Date Selector */}
+        
         <div>
           <label className="mb-1 block text-xs text-zinc-500 font-medium">Date</label>
           <div className="relative">
@@ -90,7 +90,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           </div>
         </div>
 
-        {/* Start Time Selector */}
+        
         <div>
           <label className="mb-1 block text-xs text-zinc-500 font-medium">Start Time</label>
           <div className="relative">
@@ -111,7 +111,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           </div>
         </div>
 
-        {/* Duration Selector (1 - 8 hrs) */}
+        
         <div>
           <label className="mb-1 block text-xs text-zinc-500 font-medium">Duration</label>
           <div className="relative">

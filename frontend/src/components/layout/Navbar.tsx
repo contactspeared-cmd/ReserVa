@@ -22,13 +22,13 @@ export const Navbar: React.FC = () => {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-zinc-200 bg-white/95 backdrop-blur-xs">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Brand */}
+        
         <div className="flex items-center gap-8">
           <Link to="/zones" className="flex items-center">
             <Logo />
           </Link>
 
-          {/* Desktop Nav Items */}
+          
           <nav className="hidden md:flex items-center gap-1">
             {navLinks.map((link) => {
               const isActive = location.pathname === link.to;
@@ -50,7 +50,7 @@ export const Navbar: React.FC = () => {
           </nav>
         </div>
 
-        {/* Right Section */}
+        
         <div className="flex items-center gap-3">
           {isAdmin && (
             <Link to="/admin">
@@ -98,7 +98,7 @@ export const Navbar: React.FC = () => {
             </Link>
           )}
 
-          {/* Mobile menu button */}
+          
           <button
             type="button"
             className="md:hidden flex h-10 w-10 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100"
@@ -110,7 +110,7 @@ export const Navbar: React.FC = () => {
         </div>
       </div>
 
-      {/* Mobile Drawer Menu */}
+      
       {mobileMenuOpen && (
         <div className="md:hidden border-b border-zinc-200 bg-white px-4 py-3 space-y-1 shadow-lg animate-in slide-in-from-top-2 duration-200">
           {navLinks.map((link) => {

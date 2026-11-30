@@ -12,12 +12,12 @@ export const AdminLayout: React.FC = () => {
 
   return (
     <div className="flex min-h-screen bg-[#F7F7F8]">
-      {/* Sidebar for Desktop / Mobile Drawer */}
+      
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      {/* Main Content Area */}
+      
       <div className="flex flex-1 flex-col overflow-hidden min-w-0">
-        {/* Admin Header */}
+        
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-zinc-200 bg-white/95 px-4 sm:px-6 backdrop-blur-xs">
           <div className="flex items-center gap-3">
             <button
@@ -64,7 +64,7 @@ export const AdminLayout: React.FC = () => {
           </div>
         </header>
 
-        {/* Page Container */}
+        
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>

@@ -46,7 +46,7 @@ test('WMSU ReserVa Express REST API Endpoints', async (t) => {
     const body = await res.json();
     assert.equal(body.success, true);
     assert.equal(typeof body.counts.total, 'number');
-    assert.equal(body.counts.total, 280); // 180 + 100
+    assert.equal(body.counts.total, 280); 
     assert.ok(body.counts.available > 0);
   });
 

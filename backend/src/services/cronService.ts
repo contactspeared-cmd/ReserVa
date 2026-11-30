@@ -4,14 +4,14 @@ import { BUSINESS_RULES } from '../config/constants.js';
 import { emitSlotUpdate, emitReservationChange } from './socketService.js';
 
 export function startAutoExpiryCron() {
-  // Runs every minute
+  
   cron.schedule('* * * * *', async () => {
     try {
       const now = new Date();
       const gracePeriodMs = BUSINESS_RULES.GRACE_PERIOD_MINUTES * 60 * 1000;
 
-      // 1. Check reservations that missed their 15-minute arrival leeway
-      // status = 'reserved' AND now > startTime + leeway
+      
+      
       const leewayThreshold = new Date(now.getTime() - gracePeriodMs);
 
       const noShowReservations = await prisma.reservation.findMany({
@@ -31,7 +31,7 @@ export function startAutoExpiryCron() {
             data: { status: 'expired' },
           });
 
-          // Only release slot if there are no other active bookings right now
+          
           await tx.slot.update({
             where: { id: res.slotId },
             data: { status: 'available' },
@@ -42,8 +42,8 @@ export function startAutoExpiryCron() {
         emitReservationChange('expired', { id: res.id, reason: '15_min_leeway_exceeded' });
       }
 
-      // 2. Check reservations that have completed their booked end time
-      // (status = 'reserved' OR status = 'occupied') AND now >= endTime
+      
+      
       const endedReservations = await prisma.reservation.findMany({
         where: {
           status: { in: ['reserved', 'occupied'] },

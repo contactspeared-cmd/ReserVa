@@ -15,7 +15,7 @@ export const AdminVehiclesPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState('pending');
   const [search, setSearch] = useState('');
 
-  // Modals
+  
   const [viewDocVehicle, setViewDocVehicle] = useState<Vehicle | null>(null);
   const [rejectVehicle, setRejectVehicle] = useState<Vehicle | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
@@ -92,7 +92,7 @@ export const AdminVehiclesPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Tabs */}
+      
       <Tabs
         tabs={[
           { id: 'pending', label: 'Pending Review' },
@@ -104,7 +104,7 @@ export const AdminVehiclesPage: React.FC = () => {
         onChange={setActiveTab}
       />
 
-      {/* Search Bar */}
+      
       <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
         <form
           onSubmit={(e) => {
@@ -125,7 +125,7 @@ export const AdminVehiclesPage: React.FC = () => {
         </form>
       </div>
 
-      {/* Table */}
+      
       <Table
         isLoading={isLoading}
         columns={[
@@ -233,7 +233,7 @@ export const AdminVehiclesPage: React.FC = () => {
         keyExtractor={(v) => String(v.id)}
       />
 
-      {/* Document Viewer Modal */}
+      
       {viewDocVehicle && (
         <Modal
           isOpen={!!viewDocVehicle}
@@ -267,7 +267,7 @@ export const AdminVehiclesPage: React.FC = () => {
         </Modal>
       )}
 
-      {/* Rejection Modal */}
+      
       {rejectVehicle && (
         <Modal
           isOpen={!!rejectVehicle}
@@ -300,7 +300,7 @@ export const AdminVehiclesPage: React.FC = () => {
         </Modal>
       )}
 
-      {/* Toast */}
+      
       {toastMessage && (
         <Toast
           message={toastMessage}

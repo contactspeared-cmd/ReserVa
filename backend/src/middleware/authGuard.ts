@@ -47,7 +47,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as AuthUser;
 
-    // Verify user still exists and is not suspended
+    
     const dbUser = await prisma.user.findUnique({
       where: { id: decoded.id },
       select: { id: true, email: true, role: true, status: true, fullName: true, memberType: true },
@@ -97,6 +97,6 @@ export function requireUser(req: Request, res: Response, next: NextFunction): vo
     return;
   }
 
-  // Regular user operations (accessible by students/staff)
+  
   next();
 }

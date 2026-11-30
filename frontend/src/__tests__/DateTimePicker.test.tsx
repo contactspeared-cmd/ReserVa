@@ -35,7 +35,7 @@ describe('DateTimePicker Component - Booking Granularity & Rules', () => {
     );
 
     const selects = screen.getAllByRole('combobox');
-    const durationSelect = selects[2]; // 3rd select is duration
+    const durationSelect = selects[2]; 
     fireEvent.change(durationSelect, { target: { value: '4' } });
 
     expect(handleDurationChange).toHaveBeenCalledWith(4);

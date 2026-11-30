@@ -89,7 +89,7 @@ export const LoginPage: React.FC = () => {
           </Button>
         </form>
 
-        {/* Demo Fast Login Pills */}
+        
         <div className="mt-6 border-t border-zinc-100 pt-5">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 text-center mb-2.5">
             Quick Demo Sign-In

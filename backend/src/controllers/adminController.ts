@@ -13,7 +13,7 @@ export async function getDashboard(_req: Request, res: Response, next: NextFunct
     const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
-    // 1. Slot counts
+    
     const [totalSlots, availableSlots, occupiedSlots, reservedSlots, maintenanceSlots] = await Promise.all([
       prisma.slot.count(),
       prisma.slot.count({ where: { status: 'available' } }),
@@ -22,12 +22,12 @@ export async function getDashboard(_req: Request, res: Response, next: NextFunct
       prisma.slot.count({ where: { status: 'maintenance' } }),
     ]);
 
-    // 2. Pending vehicle verification count
+    
     const pendingVehiclesCount = await prisma.vehicle.count({
       where: { verificationStatus: 'pending' },
     });
 
-    // 3. Expired reservations today
+    
     const expiredTodayCount = await prisma.reservation.count({
       where: {
         status: 'expired',
@@ -35,14 +35,14 @@ export async function getDashboard(_req: Request, res: Response, next: NextFunct
       },
     });
 
-    // 4. Total reservations today, this week, this month
+    
     const [dailyParkings, weeklyParkings, monthlyParkings] = await Promise.all([
       prisma.reservation.count({ where: { startTime: { gte: todayStart } } }),
       prisma.reservation.count({ where: { startTime: { gte: weekStart } } }),
       prisma.reservation.count({ where: { startTime: { gte: monthStart } } }),
     ]);
 
-    // 5. Zone breakdown with capacity & occupied counts
+    
     const zones = await prisma.zone.findMany({
       include: {
         slots: {
@@ -62,7 +62,7 @@ export async function getDashboard(_req: Request, res: Response, next: NextFunct
       availableSlots: z.slots.filter((s) => s.status === 'available').length,
     }));
 
-    // 6. Recent activity (last 10 reservations and audit logs)
+    
     const recentReservations = await prisma.reservation.findMany({
       take: 6,
       orderBy: { createdAt: 'desc' },

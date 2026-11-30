@@ -69,7 +69,7 @@ export const AdminUsersPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Filters */}
+      
       <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
         <form
           onSubmit={(e) => {
@@ -105,7 +105,7 @@ export const AdminUsersPage: React.FC = () => {
         </form>
       </div>
 
-      {/* Users Table */}
+      
       <Table
         isLoading={isLoading}
         columns={[
@@ -176,7 +176,7 @@ export const AdminUsersPage: React.FC = () => {
         keyExtractor={(u) => String(u.id)}
       />
 
-      {/* Toast */}
+      
       {toastMessage && (
         <Toast
           message={toastMessage}

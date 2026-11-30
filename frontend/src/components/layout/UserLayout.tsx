@@ -22,7 +22,7 @@ export const UserLayout: React.FC = () => {
         <Outlet />
       </main>
 
-      {/* Footer */}
+      
       <footer className="border-t border-zinc-200 bg-white py-6 text-center text-xs text-zinc-500">
         <div className="mx-auto max-w-7xl px-4">
           <p>© 2026 Western Mindanao State University · WMSU ReserVa Campus Parking</p>
@@ -32,7 +32,7 @@ export const UserLayout: React.FC = () => {
         </div>
       </footer>
 
-      {/* Mobile Bottom Navigation Bar (PWA / Mobile-First 390px Viewport) */}
+      
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 flex h-16 items-center justify-around border-t border-zinc-200 bg-white/95 backdrop-blur-xs px-2 shadow-lg">
         {mobileTabs.map((tab) => {
           const isActive = location.pathname === tab.to;

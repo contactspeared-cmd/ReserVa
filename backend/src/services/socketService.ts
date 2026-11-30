@@ -12,16 +12,16 @@ export function initSocket(server: HTTPServer, allowedOrigin: string) {
         if (origin === allowedOrigin || isLocalhost) {
           return callback(null, true);
         }
-        return callback(null, true); // Permissive in local development
+        return callback(null, true); 
       },
       credentials: true,
     },
   });
 
   io.on('connection', (socket) => {
-    // Client connected
+    
     socket.on('disconnect', () => {
-      // Client disconnected
+      
     });
   });
 

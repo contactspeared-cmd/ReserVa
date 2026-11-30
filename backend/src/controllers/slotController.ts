@@ -8,9 +8,9 @@ export const querySlotsSchema = z.object({
   zoneId: z.coerce.number().optional(),
   vehicleType: z.enum(['car', 'motorcycle', 'pwd', 'all']).optional(),
   status: z.enum(['available', 'reserved', 'occupied', 'maintenance', 'all']).optional(),
-  date: z.string().optional(), // YYYY-MM-DD
-  startTime: z.string().optional(), // HH:mm
-  endTime: z.string().optional(), // HH:mm
+  date: z.string().optional(), 
+  startTime: z.string().optional(), 
+  endTime: z.string().optional(), 
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().default(30),
 });
@@ -48,7 +48,7 @@ export async function getSlots(req: Request, res: Response, next: NextFunction):
       where.slotNumber = { contains: q, mode: 'insensitive' };
     }
 
-    // If date, startTime, and endTime are provided, check for overlapping reservations
+    
     let unavailableSlotIds: number[] = [];
     if (date && startTime && endTime) {
       const windowStart = new Date(`${date}T${startTime}:00`);
@@ -67,7 +67,7 @@ export async function getSlots(req: Request, res: Response, next: NextFunction):
 
       unavailableSlotIds = conflictingReservations.map((r) => r.slotId);
 
-      // If user specifically requested available slots, exclude conflicting slot IDs
+      
       if (status === 'available') {
         where.id = { notIn: unavailableSlotIds };
       }
@@ -88,7 +88,7 @@ export async function getSlots(req: Request, res: Response, next: NextFunction):
       prisma.slot.count({ where }),
     ]);
 
-    // Annotate slots with time-window availability if window was supplied
+    
     const annotatedSlots = slots.map((s) => ({
       ...s,
       isAvailableInWindow: !unavailableSlotIds.includes(s.id) && s.status !== 'maintenance',
@@ -252,7 +252,7 @@ export async function deleteSlot(req: Request, res: Response, next: NextFunction
   try {
     const slotId = parseInt(String(req.params.id), 10);
 
-    // Block deletion if slot has active reservations
+    
     const activeRes = await prisma.reservation.findFirst({
       where: {
         slotId,

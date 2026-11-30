@@ -18,7 +18,7 @@ export const ReserveFlowPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Form selections
+  
   const now = new Date();
   const todayStr = now.toISOString().split('T')[0];
   const [selectedDate, setSelectedDate] = useState(todayStr);
@@ -40,7 +40,7 @@ export const ReserveFlowPage: React.FC = () => {
 
   const [confirmedReservation, setConfirmedReservation] = useState<Reservation | null>(null);
 
-  // Load vehicles and zones
+  
   useEffect(() => {
     async function loadData() {
       try {
@@ -48,13 +48,13 @@ export const ReserveFlowPage: React.FC = () => {
         setVehicles(vRes.vehicles);
         setZones(zRes.zones);
 
-        // Pre-select first verified vehicle if available
+        
         const verifiedVehicles = vRes.vehicles.filter((v) => v.verificationStatus === 'verified');
         if (verifiedVehicles.length > 0 && !selectedVehicleId) {
           setSelectedVehicleId(verifiedVehicles[0].id);
         }
 
-        // Pre-select first zone if none selected
+        
         if (zRes.zones.length > 0 && !selectedZoneId) {
           setSelectedZoneId(zRes.zones[0].id);
         }
@@ -65,7 +65,7 @@ export const ReserveFlowPage: React.FC = () => {
     loadData();
   }, []);
 
-  // Fetch slots whenever zone, vehicle, date, time, or duration changes
+  
   useEffect(() => {
     async function loadSlots() {
       if (!selectedZoneId) return;
@@ -86,7 +86,7 @@ export const ReserveFlowPage: React.FC = () => {
           limit: 150,
         });
 
-        // Filter compatible with selected vehicle type
+        
         const selectedVeh = vehicles.find((v) => v.id === selectedVehicleId);
         const filtered = res.data.filter((s) => {
           if (!selectedVeh) return true;
@@ -96,7 +96,7 @@ export const ReserveFlowPage: React.FC = () => {
 
         setAvailableSlots(filtered);
 
-        // If previously selected slot is not in available list, reset it
+        
         if (selectedSlotId && !filtered.some((s) => s.id === selectedSlotId)) {
           setSelectedSlotId(null);
         }
@@ -116,7 +116,7 @@ export const ReserveFlowPage: React.FC = () => {
   const selectedZone = zones.find((z) => z.id === selectedZoneId);
   const selectedSlot = availableSlots.find((s) => s.id === selectedSlotId);
 
-  // Compute calculated window
+  
   const [h, m] = selectedTime.split(':').map(Number);
   const endMinTotal = h * 60 + m + durationHours * 60;
   const endHour = String(Math.floor(endMinTotal / 60)).padStart(2, '0');
@@ -141,7 +141,7 @@ export const ReserveFlowPage: React.FC = () => {
       });
 
       setConfirmedReservation(res.reservation);
-      setStep(5); // Confirmation screen
+      setStep(5); 
     } catch (err: any) {
       setError(err.message || 'Failed to complete reservation.');
     } finally {
@@ -157,7 +157,7 @@ export const ReserveFlowPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Step Header */}
+      
       {step < 5 && (
         <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
           <div className="flex items-center justify-between">
@@ -169,7 +169,7 @@ export const ReserveFlowPage: React.FC = () => {
             </span>
           </div>
 
-          {/* Progress Indicators */}
+          
           <div className="mt-4 grid grid-cols-4 gap-2">
             {[
               '1. Date & Time',
@@ -206,7 +206,7 @@ export const ReserveFlowPage: React.FC = () => {
         </div>
       )}
 
-      {/* STEP 1: Date & Time */}
+      
       {step === 1 && (
         <Card title="Step 1: Choose Parking Window" subtitle="Select your reservation date, start time, and parking duration">
           <div className="space-y-5 pt-2">
@@ -243,7 +243,7 @@ export const ReserveFlowPage: React.FC = () => {
         </Card>
       )}
 
-      {/* STEP 2: Vehicle Selection */}
+      
       {step === 2 && (
         <Card title="Step 2: Choose Registered Vehicle" subtitle="Select which of your verified campus vehicles you will be parking">
           <div className="space-y-4 pt-2">
@@ -338,11 +338,11 @@ export const ReserveFlowPage: React.FC = () => {
         </Card>
       )}
 
-      {/* STEP 3: Zone & Slot Selection */}
+      
       {step === 3 && (
         <Card title="Step 3: Select Zone & Parking Slot" subtitle="Choose your campus zone and tap on an available slot cell">
           <div className="space-y-4 pt-2">
-            {/* Zone Selector */}
+            
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {zones.map((z) => (
                 <button
@@ -364,7 +364,7 @@ export const ReserveFlowPage: React.FC = () => {
               ))}
             </div>
 
-            {/* Auto Assign or Manual Picker */}
+            
             <div className="flex items-center justify-between border-t border-zinc-100 pt-3">
               <span className="text-xs font-semibold text-zinc-500">
                 {availableSlots.length} Compatible Slots Available
@@ -380,7 +380,7 @@ export const ReserveFlowPage: React.FC = () => {
               </Button>
             </div>
 
-            {/* Slots Grid */}
+            
             {isLoading ? (
               <div className="p-8 text-center">
                 <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-zinc-300 border-t-[#A6192E]" />
@@ -433,7 +433,7 @@ export const ReserveFlowPage: React.FC = () => {
         </Card>
       )}
 
-      {/* STEP 4: Review & Confirm */}
+      
       {step === 4 && (
         <Card title="Step 4: Review & Confirm Reservation" subtitle="Please verify your booking details before confirming">
           <div className="space-y-4 pt-2">
@@ -464,7 +464,7 @@ export const ReserveFlowPage: React.FC = () => {
               </div>
             </div>
 
-            {/* University Policy Notice */}
+            
             <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-xs text-amber-900 space-y-1">
               <div className="font-bold flex items-center gap-1.5">
                 <Icon name="clock" className="h-4 w-4 text-amber-700" />
@@ -492,7 +492,7 @@ export const ReserveFlowPage: React.FC = () => {
         </Card>
       )}
 
-      {/* STEP 5: Success & Reference Pass Display */}
+      
       {step === 5 && confirmedReservation && (
         <Card className="text-center p-8 rounded-2xl">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 mb-4">
@@ -514,7 +514,7 @@ export const ReserveFlowPage: React.FC = () => {
               </div>
             </div>
 
-            {/* QR Pass representation */}
+            
             <div className="mx-auto w-36 h-36 bg-white p-2 border border-zinc-200 rounded-xl shadow-xs flex items-center justify-center">
               <svg className="w-full h-full text-zinc-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <rect x="2" y="2" width="8" height="8" rx="1"/>

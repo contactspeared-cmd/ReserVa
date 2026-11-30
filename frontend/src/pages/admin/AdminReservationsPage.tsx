@@ -14,12 +14,12 @@ export const AdminReservationsPage: React.FC = () => {
   const [zones, setZones] = useState<Zone[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Filters
+  
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [zoneId, setZoneId] = useState('all');
 
-  // Modals & Action States
+  
   const [selectedRes, setSelectedRes] = useState<Reservation | null>(null);
   const [newStatus, setNewStatus] = useState<string>('occupied');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -63,7 +63,7 @@ export const AdminReservationsPage: React.FC = () => {
     fetchReservations();
   }, [status, zoneId]);
 
-  // Real-time socket sync
+  
   useEffect(() => {
     if (!socket) return;
     const handleUpdate = () => {
@@ -108,7 +108,7 @@ export const AdminReservationsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Filter Bar */}
+      
       <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
         <form
           onSubmit={(e) => {
@@ -145,7 +145,7 @@ export const AdminReservationsPage: React.FC = () => {
         </form>
       </div>
 
-      {/* Reservations Table */}
+      
       <Table
         isLoading={isLoading}
         columns={[
@@ -230,7 +230,7 @@ export const AdminReservationsPage: React.FC = () => {
         keyExtractor={(r) => String(r.id)}
       />
 
-      {/* Change Status Modal */}
+      
       {selectedRes && (
         <Modal
           isOpen={!!selectedRes}
@@ -267,7 +267,7 @@ export const AdminReservationsPage: React.FC = () => {
         </Modal>
       )}
 
-      {/* Toast */}
+      
       {toastMessage && (
         <Toast
           message={toastMessage}

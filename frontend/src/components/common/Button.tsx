@@ -25,7 +25,7 @@ export const Button: React.FC<ButtonProps> = ({
 
   const sizeStyles = {
     sm: 'min-h-[36px] px-3.5 text-xs gap-1.5',
-    md: 'min-h-11 px-5 text-sm gap-2', // 44px min touch target
+    md: 'min-h-11 px-5 text-sm gap-2', 
     lg: 'min-h-[48px] px-6 text-base gap-2.5',
   }[size];
 

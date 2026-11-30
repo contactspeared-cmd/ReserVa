@@ -23,7 +23,7 @@ export const SlotBrowserPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
 
-  // Filters
+  
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [zoneId, setZoneId] = useState(searchParams.get('zoneId') || 'all');
   const [vehicleType, setVehicleType] = useState(searchParams.get('vehicleType') || 'all');
@@ -69,7 +69,7 @@ export const SlotBrowserPage: React.FC = () => {
     fetchSlots();
   };
 
-  // Socket live update listener
+  
   useEffect(() => {
     if (!socket) return;
     const handleUpdate = () => {
@@ -86,7 +86,7 @@ export const SlotBrowserPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+      
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Slot Browser</h1>
@@ -107,7 +107,7 @@ export const SlotBrowserPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Filter Bar */}
+      
       <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
         <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
           <div className="flex gap-2 sm:col-span-2 md:col-span-1">
@@ -153,7 +153,7 @@ export const SlotBrowserPage: React.FC = () => {
         </form>
       </div>
 
-      {/* Legend */}
+      
       <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-600 bg-white p-3 rounded-xl border border-zinc-100 shadow-xs">
         <span className="font-bold text-zinc-400 uppercase tracking-wider text-[10px]">Legend:</span>
         <div className="flex items-center gap-1.5">
@@ -181,7 +181,7 @@ export const SlotBrowserPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Slots Display */}
+      
       {isLoading ? (
         <div className="rounded-2xl border border-zinc-200 bg-white p-12 text-center">
           <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-zinc-300 border-t-[#A6192E]" />
@@ -261,7 +261,7 @@ export const SlotBrowserPage: React.FC = () => {
         />
       )}
 
-      {/* Slot Details Modal */}
+      
       {selectedSlot && (
         <Modal
           isOpen={!!selectedSlot}

@@ -167,7 +167,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 export const api = {
-  // Auth
+  
   register: (payload: any) => request<{ success: boolean; token: string; user: User }>('/auth/register', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -183,7 +183,7 @@ export const api = {
   }),
   logout: () => request<{ success: boolean }>('/auth/logout', { method: 'POST' }),
 
-  // Vehicles (User)
+  
   getMyVehicles: () => request<{ success: boolean; vehicles: Vehicle[] }>('/vehicles'),
   addVehicle: (formData: FormData) => request<{ success: boolean; message: string; vehicle: Vehicle }>('/vehicles', {
     method: 'POST',
@@ -197,7 +197,7 @@ export const api = {
     method: 'DELETE',
   }),
 
-  // Vehicles (Admin)
+  
   getAdminVehicles: (params?: { status?: string; search?: string }) => {
     const qs = new URLSearchParams(params as any).toString();
     return request<{ success: boolean; count: number; vehicles: Vehicle[] }>(`/admin/vehicles${qs ? `?${qs}` : ''}`);
@@ -207,7 +207,7 @@ export const api = {
     body: JSON.stringify({ action, rejectionReason }),
   }),
 
-  // Zones
+  
   getZones: () => request<{ success: boolean; zones: Zone[] }>('/zones'),
   getZoneById: (id: number) => request<{ success: boolean; zone: Zone }>(`/zones/${id}`),
   createZone: (payload: any) => request<{ success: boolean; zone: Zone }>('/zones', {
@@ -222,7 +222,7 @@ export const api = {
     method: 'DELETE',
   }),
 
-  // Slots
+  
   getSlots: (params?: any) => {
     const qs = new URLSearchParams(params || {}).toString();
     return request<{ success: boolean; data: Slot[]; pagination: { total: number; page: number; limit: number; totalPages: number } }>(`/slots${qs ? `?${qs}` : ''}`);
@@ -248,7 +248,7 @@ export const api = {
     method: 'DELETE',
   }),
 
-  // Reservations (User)
+  
   createReservation: (payload: { vehicleId: number; slotId: number; startTime: string; endTime: string }) => request<{ success: boolean; message: string; reservation: Reservation }>('/reservations', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -258,7 +258,7 @@ export const api = {
     method: 'PATCH',
   }),
 
-  // Reservations (Admin)
+  
   getAdminReservations: (params?: any) => {
     const qs = new URLSearchParams(params || {}).toString();
     return request<{ success: boolean; count: number; reservations: Reservation[] }>(`/admin/reservations${qs ? `?${qs}` : ''}`);
@@ -268,7 +268,7 @@ export const api = {
     body: JSON.stringify({ status }),
   }),
 
-  // Admin Dashboard & Users
+  
   getDashboard: () => request<DashboardData>('/admin/dashboard'),
   getAdminUsers: (params?: any) => {
     const qs = new URLSearchParams(params || {}).toString();

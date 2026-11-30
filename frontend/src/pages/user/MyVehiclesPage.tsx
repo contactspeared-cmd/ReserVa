@@ -17,7 +17,7 @@ export const MyVehiclesPage: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
 
-  // Add vehicle form state
+  
   const [plateNumber, setPlateNumber] = useState('');
   const [type, setType] = useState<'car' | 'motorcycle'>('car');
   const [make, setMake] = useState('');
@@ -66,7 +66,7 @@ export const MyVehiclesPage: React.FC = () => {
       setToastType('success');
       setToastMessage(res.message);
       setIsAddModalOpen(false);
-      // Reset form
+      
       setPlateNumber('');
       setMake('');
       setModel('');
@@ -98,7 +98,7 @@ export const MyVehiclesPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+      
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900">My Vehicles</h1>
@@ -119,7 +119,7 @@ export const MyVehiclesPage: React.FC = () => {
         </Button>
       </div>
 
-      {/* Info notice about verification */}
+      
       <div className="rounded-xl border border-zinc-200 bg-white p-4 text-xs text-zinc-600 flex items-start gap-3 shadow-xs">
         <Icon name="shield" className="h-5 w-5 text-[#A6192E] shrink-0 mt-0.5" />
         <div>
@@ -130,7 +130,7 @@ export const MyVehiclesPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Vehicles List */}
+      
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2].map((n) => (
@@ -201,7 +201,7 @@ export const MyVehiclesPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Display Rejection Reason if rejected */}
+                
                 {v.verificationStatus === 'rejected' && v.rejectionReason && (
                   <div className="mt-3 rounded-lg border border-[#EBC5CB] bg-[#FDECEE] p-2.5 text-xs text-[#7A1020]">
                     <span className="font-bold">Rejection Reason:</span>
@@ -229,7 +229,7 @@ export const MyVehiclesPage: React.FC = () => {
         </div>
       )}
 
-      {/* Add Vehicle Modal */}
+      
       <Modal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
@@ -318,7 +318,7 @@ export const MyVehiclesPage: React.FC = () => {
         </form>
       </Modal>
 
-      {/* Toast */}
+      
       {toastMessage && (
         <Toast
           message={toastMessage}

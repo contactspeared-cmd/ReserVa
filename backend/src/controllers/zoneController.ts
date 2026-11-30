@@ -31,7 +31,7 @@ export async function getZones(_req: Request, res: Response, next: NextFunction)
       orderBy: { id: 'asc' },
     });
 
-    // Compute live slot status breakdown for each zone
+    
     const zonesWithStats = await Promise.all(
       zones.map(async (zone) => {
         const availableSlots = await prisma.slot.count({
@@ -148,7 +148,7 @@ export async function deleteZone(req: Request, res: Response, next: NextFunction
   try {
     const zoneId = parseInt(String(req.params.id), 10);
 
-    // Block deletion if zone has active reservations
+    
     const activeRes = await prisma.reservation.findFirst({
       where: {
         slot: { zoneId },

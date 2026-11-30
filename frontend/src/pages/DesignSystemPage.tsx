@@ -41,7 +41,7 @@ export const DesignSystemPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F7F7F8] p-4 sm:p-8 md:p-12 text-zinc-900">
       <div className="mx-auto max-w-5xl space-y-10">
-        {/* Header */}
+        
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-zinc-200 pb-6">
           <div>
             <Logo />
@@ -60,7 +60,7 @@ export const DesignSystemPage: React.FC = () => {
           </div>
         </div>
 
-        {/* 01. Brand Colors */}
+        
         <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E] mb-4">
             01 · Brand Palette
@@ -87,7 +87,7 @@ export const DesignSystemPage: React.FC = () => {
           </div>
         </section>
 
-        {/* 02. Semantic Status */}
+        
         <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E] mb-2">
             02 · Semantic Status Badges
@@ -104,7 +104,7 @@ export const DesignSystemPage: React.FC = () => {
           </div>
         </section>
 
-        {/* 03. Buttons & Actions */}
+        
         <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E] mb-4">
             03 · Buttons & Triggers (44px Minimum Touch Targets)
@@ -134,7 +134,7 @@ export const DesignSystemPage: React.FC = () => {
           </div>
         </section>
 
-        {/* 04. Form Controls */}
+        
         <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-6">
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E]">
             04 · Form Inputs & Controls
@@ -163,7 +163,7 @@ export const DesignSystemPage: React.FC = () => {
             />
           </div>
 
-          {/* DateTimePicker Component */}
+          
           <div className="border-t border-zinc-100 pt-5">
             <DateTimePicker
               label="Reservation Booking Window (15-min Intervals, 1-8h Duration)"
@@ -177,7 +177,7 @@ export const DesignSystemPage: React.FC = () => {
           </div>
         </section>
 
-        {/* 05. Chips & Filters */}
+        
         <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E] mb-4">
             05 · Filter Chips & Segmented Navigation
@@ -205,7 +205,7 @@ export const DesignSystemPage: React.FC = () => {
           />
         </section>
 
-        {/* 06. Interactive Slot Grid Cells */}
+        
         <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E] mb-2">
             06 · Parking Slot Grid Cells (Interactive)
@@ -252,7 +252,7 @@ export const DesignSystemPage: React.FC = () => {
           </div>
         </section>
 
-        {/* 07. Charts & Visualizations */}
+        
         <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <OccupancyChart />
 
@@ -287,7 +287,7 @@ export const DesignSystemPage: React.FC = () => {
           </Card>
         </section>
 
-        {/* 08. Responsive Data Table */}
+        
         <section className="space-y-3">
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E]">
             08 · Responsive Data Table
@@ -309,7 +309,7 @@ export const DesignSystemPage: React.FC = () => {
         </section>
       </div>
 
-      {/* Modal Dialog */}
+      
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -347,7 +347,7 @@ export const DesignSystemPage: React.FC = () => {
         </div>
       </Modal>
 
-      {/* Toast Notification */}
+      
       {toastMessage && (
         <Toast
           message={toastMessage}

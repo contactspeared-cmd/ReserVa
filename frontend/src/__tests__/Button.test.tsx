@@ -8,7 +8,7 @@ describe('Button Component - WCAG 44px Touch Target & States', () => {
     render(<Button variant="primary">Reserve Now</Button>);
     const btn = screen.getByRole('button', { name: /Reserve Now/i });
     expect(btn).toBeInTheDocument();
-    expect(btn).toHaveClass('min-h-11'); // 44px touch target
+    expect(btn).toHaveClass('min-h-11'); 
     expect(btn).toHaveClass('bg-[#A6192E]');
   });
 

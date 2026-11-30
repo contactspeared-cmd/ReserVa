@@ -1,7 +1,7 @@
 import React from 'react';
 
 export interface OccupancyDataPoint {
-  label: string; // e.g. "6 AM", "8 AM", "12 PM"
+  label: string; 
   occupied: number;
   total: number;
 }

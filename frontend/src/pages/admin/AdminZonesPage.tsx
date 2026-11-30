@@ -18,7 +18,7 @@ export const AdminZonesPage: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
 
-  // Form states
+  
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
   const [capacity, setCapacity] = useState(100);
@@ -207,7 +207,7 @@ export const AdminZonesPage: React.FC = () => {
         </div>
       )}
 
-      {/* Edit Zone Modal */}
+      
       <Modal
         isOpen={!!editZone}
         onClose={() => setEditZone(null)}
@@ -274,7 +274,7 @@ export const AdminZonesPage: React.FC = () => {
         </form>
       </Modal>
 
-      {/* Create Zone Modal */}
+      
       <Modal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
@@ -332,7 +332,7 @@ export const AdminZonesPage: React.FC = () => {
         </form>
       </Modal>
 
-      {/* Toast */}
+      
       {toastMessage && (
         <Toast
           message={toastMessage}

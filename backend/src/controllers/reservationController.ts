@@ -24,13 +24,13 @@ export async function createReservation(req: Request, res: Response, next: NextF
     const endTime = new Date(endStr);
     const now = new Date();
 
-    // 1. Basic time sanity checks
+    
     if (endTime <= startTime) {
       res.status(400).json({ success: false, message: 'Reservation end time must be after start time.' });
       return;
     }
 
-    // 2. Minimum duration (15 mins) and Maximum duration (8 hours)
+    
     const durationMinutes = (endTime.getTime() - startTime.getTime()) / (1000 * 60);
     if (durationMinutes < BUSINESS_RULES.MIN_DURATION_MINUTES) {
       res.status(400).json({
@@ -48,7 +48,7 @@ export async function createReservation(req: Request, res: Response, next: NextF
       return;
     }
 
-    // 3. Advance booking limit (up to 3 days ahead)
+    
     const maxAdvanceDate = new Date(now.getTime() + BUSINESS_RULES.MAX_DAYS_AHEAD * 24 * 60 * 60 * 1000);
     if (startTime > maxAdvanceDate) {
       res.status(400).json({
@@ -58,7 +58,7 @@ export async function createReservation(req: Request, res: Response, next: NextF
       return;
     }
 
-    // 4. Vehicle Verification Gate: Vehicle must belong to user and be VERIFIED
+    
     const vehicle = await prisma.vehicle.findFirst({
       where: { id: vehicleId, userId },
     });
@@ -76,7 +76,7 @@ export async function createReservation(req: Request, res: Response, next: NextF
       return;
     }
 
-    // 5. Anti-spam check: Strictly 1 active reservation (reserved or occupied) per user
+    
     const existingActiveRes = await prisma.reservation.findFirst({
       where: {
         userId,
@@ -93,7 +93,7 @@ export async function createReservation(req: Request, res: Response, next: NextF
       return;
     }
 
-    // 6. Slot check and Zone operating hours verification
+    
     const slot = await prisma.slot.findUnique({
       where: { id: slotId },
       include: { zone: true },
@@ -114,8 +114,8 @@ export async function createReservation(req: Request, res: Response, next: NextF
       return;
     }
 
-    // Vehicle type compatibility:
-    // Slot 'motorcycle' only accepts vehicle 'motorcycle'. Slot 'car' accepts 'car'. Slot 'pwd' accepts 'car'.
+    
+    
     if (slot.vehicleType === 'motorcycle' && vehicle.type !== 'motorcycle') {
       res.status(400).json({ success: false, message: 'Slot is reserved exclusively for motorcycles.' });
       return;
@@ -125,7 +125,7 @@ export async function createReservation(req: Request, res: Response, next: NextF
       return;
     }
 
-    // Verify operating hours (e.g. "05:30 - 21:00")
+    
     if (slot.zone.operatingHours) {
       const [openStr, closeStr] = slot.zone.operatingHours.split('-').map((s) => s.trim());
       const [openH, openM] = openStr.split(':').map(Number);
@@ -145,10 +145,10 @@ export async function createReservation(req: Request, res: Response, next: NextF
       }
     }
 
-    // 7. Atomic Concurrency Check inside DB Transaction
+    
     const reservation = await prisma.$transaction(async (tx) => {
-      // Check for overlapping reservations for this slot
-      // existing.startTime < new.endTime AND existing.endTime > new.startTime
+      
+      
       const conflict = await tx.reservation.findFirst({
         where: {
           slotId,
@@ -179,7 +179,7 @@ export async function createReservation(req: Request, res: Response, next: NextF
         },
       });
 
-      // If reservation starts right now, update slot live status to reserved
+      
       if (startTime <= now && endTime > now) {
         await tx.slot.update({
           where: { id: slotId },
@@ -259,7 +259,7 @@ export async function cancelReservation(req: Request, res: Response, next: NextF
       return;
     }
 
-    // Free cancellation any time before start time
+    
     if (now >= reservation.startTime) {
       res.status(400).json({
         success: false,
@@ -274,7 +274,7 @@ export async function cancelReservation(req: Request, res: Response, next: NextF
         data: { status: 'cancelled' },
       });
 
-      // Release slot back to available
+      
       await tx.slot.update({
         where: { id: reservation.slotId },
         data: { status: 'available' },
@@ -293,7 +293,7 @@ export async function cancelReservation(req: Request, res: Response, next: NextF
   }
 }
 
-// ADMIN RESERVATION CONTROLLERS
+
 export async function getReservationsAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { status, zoneId, search, date } = req.query as any;
@@ -353,7 +353,7 @@ export async function updateReservationStatusAdmin(req: Request, res: Response, 
         data: { status },
       });
 
-      // Synchronize slot status
+      
       if (status === 'occupied') {
         await tx.slot.update({
           where: { id: resRecord.slotId },

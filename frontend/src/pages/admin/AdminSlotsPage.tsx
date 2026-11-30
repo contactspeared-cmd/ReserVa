@@ -15,23 +15,23 @@ export const AdminSlotsPage: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
 
-  // Filters
+  
   const [search, setSearch] = useState('');
   const [selectedZoneId, setSelectedZoneId] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
 
-  // Modals
+  
   const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [editSlot, setEditSlot] = useState<Slot | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Single Slot Form
+  
   const [singleZoneId, setSingleZoneId] = useState<number>(1);
   const [singleSlotNumber, setSingleSlotNumber] = useState('');
   const [singleVehicleType, setSingleVehicleType] = useState<'car' | 'motorcycle' | 'pwd'>('car');
 
-  // Bulk Slot Form
+  
   const [bulkZoneId, setBulkZoneId] = useState<number>(1);
   const [bulkPrefix, setBulkPrefix] = useState('A1');
   const [bulkStart, setBulkStart] = useState(1);
@@ -181,7 +181,7 @@ export const AdminSlotsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Filters */}
+      
       <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
         <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Input
@@ -212,7 +212,7 @@ export const AdminSlotsPage: React.FC = () => {
         </form>
       </div>
 
-      {/* Slots Table */}
+      
       <Table
         isLoading={isLoading}
         columns={[
@@ -265,7 +265,7 @@ export const AdminSlotsPage: React.FC = () => {
         keyExtractor={(s) => String(s.id)}
       />
 
-      {/* Single Add Modal */}
+      
       <Modal
         isOpen={isSingleModalOpen}
         onClose={() => setIsSingleModalOpen(false)}
@@ -308,7 +308,7 @@ export const AdminSlotsPage: React.FC = () => {
         </form>
       </Modal>
 
-      {/* Bulk Add Modal */}
+      
       <Modal
         isOpen={isBulkModalOpen}
         onClose={() => setIsBulkModalOpen(false)}
@@ -368,7 +368,7 @@ export const AdminSlotsPage: React.FC = () => {
         </form>
       </Modal>
 
-      {/* Toast */}
+      
       {toastMessage && (
         <Toast
           message={toastMessage}

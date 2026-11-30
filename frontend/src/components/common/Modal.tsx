@@ -57,7 +57,7 @@ export const Modal: React.FC<ModalProps> = ({
       <div
         className={`relative z-10 w-full ${widthClass} max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-zinc-200 overflow-hidden`}
       >
-        {/* Header */}
+        
         <div className="flex items-center justify-between border-b border-zinc-100 px-6 py-4">
           <div>
             <h2 className="text-lg font-bold text-zinc-900 leading-tight">{title}</h2>
@@ -72,12 +72,12 @@ export const Modal: React.FC<ModalProps> = ({
           </button>
         </div>
 
-        {/* Content */}
+        
         <div className="flex-1 overflow-y-auto px-6 py-5 text-sm text-zinc-700">
           {children}
         </div>
 
-        {/* Footer */}
+        
         {footer && (
           <div className="flex items-center justify-end gap-3 border-t border-zinc-100 bg-zinc-50/50 px-6 py-4">
             {footer}

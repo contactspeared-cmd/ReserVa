@@ -52,7 +52,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({
         isOpen ? 'translate-x-0' : '-translate-x-full'
       }`}
     >
-      {/* Brand Header */}
+      
       <div className="flex h-16 items-center justify-between border-b border-zinc-100 px-5">
         <Logo />
         {onClose && (
@@ -66,7 +66,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({
         )}
       </div>
 
-      {/* Nav List */}
+      
       <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
         {groups.map((group) => (
           <div key={group.title}>
@@ -102,7 +102,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({
         ))}
       </div>
 
-      {/* Footer User Info */}
+      
       <div className="border-t border-zinc-100 p-4">
         <div className="flex items-center gap-3 rounded-xl bg-zinc-50 p-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#A6192E] text-xs font-bold text-white">
