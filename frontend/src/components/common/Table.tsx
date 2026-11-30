@@ -28,51 +28,49 @@ export function Table<T>({
 }: TableProps<T>) {
   if (isLoading) {
     return (
-      <div className="w-full rounded-xl border border-zinc-200 bg-white p-8 text-center">
-        <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-zinc-300 border-t-[#A6192E]" />
-        <p className="mt-2 text-xs text-zinc-500">Loading data...</p>
+      <div className="res-table-wrap" style={{ padding: '32px', textAlign: 'center' }}>
+        <div style={{ display: 'inline-block', width: 24, height: 24, border: '3px solid var(--color-border)', borderTopColor: 'var(--color-primary)', borderRadius: '50%', animation: 'resSpin 0.7s linear infinite' }} />
+        <p className="res-helper-text" style={{ marginTop: '8px' }}>Loading data...</p>
       </div>
     );
   }
 
   return (
-    <div className={`overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs ${className}`}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-zinc-100 bg-zinc-50/80 text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+    <div className={`res-table-wrap ${className}`}>
+      <table className="res-table">
+        <thead>
+          <tr>
+            {columns.map((col) => (
+              <th key={col.key} className={col.className}>
+                {col.header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {data.length === 0 ? (
             <tr>
-              {columns.map((col) => (
-                <th key={col.key} className={`px-4 py-3.5 whitespace-nowrap ${col.className || ''}`}>
-                  {col.header}
-                </th>
-              ))}
+              <td colSpan={columns.length} style={{ textAlign: 'center', padding: '32px', color: 'var(--color-text-muted)' }}>
+                {emptyMessage}
+              </td>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100">
-            {data.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="p-8 text-center text-sm text-zinc-500">
-                  {emptyMessage}
-                </td>
+          ) : (
+            data.map((row, idx) => (
+              <tr
+                key={keyExtractor(row)}
+                onClick={() => onRowClick && onRowClick(row)}
+                style={{ cursor: onRowClick ? 'pointer' : 'default' }}
+              >
+                {columns.map((col) => (
+                  <td key={col.key} className={col.className}>
+                    {col.render ? col.render(row, idx) : (row as any)[col.key]}
+                  </td>
+                ))}
               </tr>
-            ) : (
-              data.map((row, idx) => (
-                <tr
-                  key={keyExtractor(row)}
-                  onClick={() => onRowClick?.(row)}
-                  className={`transition hover:bg-zinc-50/70 ${onRowClick ? 'cursor-pointer' : ''}`}
-                >
-                  {columns.map((col) => (
-                    <td key={col.key} className={`px-4 py-3.5 whitespace-nowrap text-zinc-800 ${col.className || ''}`}>
-                      {col.render ? col.render(row, idx) : (row as Record<string, unknown>)[col.key] as React.ReactNode}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+            ))
+          )}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -1,36 +1,35 @@
 import React from 'react';
 
 interface LogoProps {
-  light?: boolean;
-  className?: string;
+  variant?: 'light' | 'dark' | 'crimson';
+  size?: 'sm' | 'md' | 'lg';
 }
 
-export const Logo: React.FC<LogoProps> = ({ light = false, className = '' }) => {
+export const Logo: React.FC<LogoProps> = ({ variant = 'crimson', size = 'md' }) => {
+  const heights = { sm: 28, md: 36, lg: 44 };
+  const h = heights[size];
+
+  const primaryColor = variant === 'light' ? '#FFFFFF' : '#A6192E';
+  const textColor = variant === 'light' ? '#FFFFFF' : '#1A1A1A';
+  const accentColor = variant === 'light' ? '#FDECEE' : '#7A1020';
+
   return (
-    <div className={`flex items-center gap-2.5 font-bold tracking-tight select-none ${className}`}>
-      <div
-        className={`flex h-9 w-9 items-center justify-center rounded-xl shadow-xs transition ${
-          light ? 'bg-white text-[#A6192E]' : 'bg-[#A6192E] text-white'
-        }`}
-      >
-        <svg
-          className="h-5 w-5"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M12 2L4 6v6c0 5.5 3.5 10.7 8 12 4.5-1.3 8-6.5 8-12V6l-8-4z" />
-          <path d="M9 12l2 2 4-4" />
-        </svg>
-      </div>
-      <div className="flex flex-col text-left leading-tight">
-        <span className={`text-base font-extrabold ${light ? 'text-white' : 'text-zinc-900'}`}>
-          WMSU <span className="text-[#A6192E]">ReserVa</span>
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
+      <svg width={h} height={h} viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="40" height="40" rx="10" fill={primaryColor} />
+        <path
+          d="M20 9C15.58 9 12 12.58 12 17C12 22.5 20 31 20 31C20 31 28 22.5 28 17C28 12.58 24.42 9 20 9ZM20 20C18.34 20 17 18.66 17 17C17 15.34 18.34 14 20 14C21.66 14 23 15.34 23 17C23 18.66 21.66 20 20 20Z"
+          fill="#FFFFFF"
+        />
+        <text x="20" y="19" textAnchor="middle" fill={primaryColor} fontSize="8" fontWeight="bold" fontFamily="Inter, sans-serif">
+          P
+        </text>
+      </svg>
+      <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1 }}>
+        <span style={{ fontSize: size === 'sm' ? '14px' : size === 'lg' ? '20px' : '17px', fontWeight: 800, color: textColor, letterSpacing: '-0.3px' }}>
+          WMSU <span style={{ color: primaryColor }}>ReserVa</span>
         </span>
-        <span className={`text-[10px] uppercase tracking-wider font-semibold ${light ? 'text-white/70' : 'text-zinc-500'}`}>
+        <span style={{ fontSize: '9px', fontWeight: 600, color: accentColor, textTransform: 'uppercase', letterSpacing: '0.8px', marginTop: '2px' }}>
           Campus Parking
         </span>
       </div>

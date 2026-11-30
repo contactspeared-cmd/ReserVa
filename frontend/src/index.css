@@ -1,27 +1,23 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;550;600;650;700&display=swap');
-@import 'tailwindcss';
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import './styles/tokens.css';
+@import './styles/components.css';
+@import './styles/layout.css';
+@import 'leaflet/dist/leaflet.css';
 
-@theme {
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --color-wmsu-crimson: #A6192E;
-  --color-wmsu-crimson-hover: #8B1527;
-  --color-wmsu-maroon: #7A1020;
-  --color-wmsu-tint: #FDECEE;
-  --color-wmsu-surface: #FFFFFF;
-  --color-wmsu-bg: #F7F7F8;
-  --color-wmsu-border: #E4E4E7;
-  --breakpoint-md: 800px;
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-@layer base {
-  * {
-    box-sizing: border-box;
-  }
-  body {
-    font-family: var(--font-sans);
-    background-color: var(--color-wmsu-bg);
-    color: #18181B;
-    margin: 0;
-    padding: 0;
-  }
+body {
+  font-family: var(--font-family);
+  background-color: var(--color-background);
+  color: var(--color-text);
+  line-height: var(--line-height-normal);
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
 }

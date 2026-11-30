@@ -3,13 +3,13 @@ import { Icon } from './Icon';
 
 export interface DateTimePickerProps {
   label?: string;
-  selectedDate: string; 
-  startTime: string; 
-  durationHours: number; 
+  selectedDate: string;
+  startTime: string;
+  durationHours: number;
   onDateChange: (date: string) => void;
   onStartTimeChange: (time: string) => void;
   onDurationChange: (hours: number) => void;
-  maxDaysAhead?: number; 
+  maxDaysAhead?: number;
   operatingHours?: { open: string; close: string };
   error?: string;
 }
@@ -26,7 +26,6 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   operatingHours = { open: '05:30', close: '21:00' },
   error,
 }) => {
-  
   const dateOptions = Array.from({ length: maxDaysAhead + 1 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
@@ -40,12 +39,11 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     return { value: isoDate, label: `${labelText} (${isoDate})` };
   });
 
-  
   const timeSlots: string[] = [];
   const [openH, openM] = operatingHours.open.split(':').map(Number);
   const [closeH, closeM] = operatingHours.close.split(':').map(Number);
   const startMin = openH * 60 + openM;
-  const endMin = closeH * 60 + closeM - durationHours * 60; 
+  const endMin = closeH * 60 + closeM - durationHours * 60;
 
   for (let m = startMin; m <= endMin; m += 15) {
     const hh = String(Math.floor(m / 60)).padStart(2, '0');
@@ -53,7 +51,6 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     timeSlots.push(`${hh}:${mm}`);
   }
 
-  
   const formatTimeLabel = (timeStr: string) => {
     const [h, m] = timeStr.split(':').map(Number);
     const period = h >= 12 ? 'PM' : 'AM';
@@ -62,21 +59,20 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   };
 
   return (
-    <div className="w-full space-y-3 text-left">
+    <div style={{ width: '100%', textAlign: 'left' }}>
       {label && (
-        <span className="block text-xs font-semibold uppercase tracking-wider text-zinc-700">
+        <span style={{ display: 'block', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--color-text)', marginBottom: '8px' }}>
           {label}
         </span>
       )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        
-        <div>
-          <label className="mb-1 block text-xs text-zinc-500 font-medium">Date</label>
-          <div className="relative">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+        <div className="res-form-group" style={{ margin: 0 }}>
+          <label className="res-label" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Date</label>
+          <div style={{ position: 'relative' }}>
             <select
               value={selectedDate}
               onChange={(e) => onDateChange(e.target.value)}
-              className="min-h-11 w-full appearance-none rounded-lg border border-zinc-200 bg-white px-3 pr-8 text-sm text-zinc-900 focus:border-[#A6192E] focus:outline-none focus:ring-1 focus:ring-[#A6192E]"
+              className="res-select-field"
             >
               {dateOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -84,20 +80,16 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                 </option>
               ))}
             </select>
-            <div className="pointer-events-none absolute right-2.5 top-3 text-zinc-400">
-              <Icon name="calendar" className="h-4 w-4" />
-            </div>
           </div>
         </div>
 
-        
-        <div>
-          <label className="mb-1 block text-xs text-zinc-500 font-medium">Start Time</label>
-          <div className="relative">
+        <div className="res-form-group" style={{ margin: 0 }}>
+          <label className="res-label" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Start Time</label>
+          <div style={{ position: 'relative' }}>
             <select
               value={startTime}
               onChange={(e) => onStartTimeChange(e.target.value)}
-              className="min-h-11 w-full appearance-none rounded-lg border border-zinc-200 bg-white px-3 pr-8 text-sm text-zinc-900 focus:border-[#A6192E] focus:outline-none focus:ring-1 focus:ring-[#A6192E]"
+              className="res-select-field"
             >
               {timeSlots.map((ts) => (
                 <option key={ts} value={ts}>
@@ -105,20 +97,16 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                 </option>
               ))}
             </select>
-            <div className="pointer-events-none absolute right-2.5 top-3 text-zinc-400">
-              <Icon name="clock" className="h-4 w-4" />
-            </div>
           </div>
         </div>
 
-        
-        <div>
-          <label className="mb-1 block text-xs text-zinc-500 font-medium">Duration</label>
-          <div className="relative">
+        <div className="res-form-group" style={{ margin: 0 }}>
+          <label className="res-label" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Duration</label>
+          <div style={{ position: 'relative' }}>
             <select
               value={durationHours}
               onChange={(e) => onDurationChange(Number(e.target.value))}
-              className="min-h-11 w-full appearance-none rounded-lg border border-zinc-200 bg-white px-3 pr-8 text-sm text-zinc-900 focus:border-[#A6192E] focus:outline-none focus:ring-1 focus:ring-[#A6192E]"
+              className="res-select-field"
             >
               {[1, 2, 3, 4, 5, 6, 7, 8].map((hrs) => (
                 <option key={hrs} value={hrs}>
@@ -126,16 +114,13 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                 </option>
               ))}
             </select>
-            <div className="pointer-events-none absolute right-2.5 top-3 text-zinc-400">
-              <Icon name="chevronDown" className="h-4 w-4" />
-            </div>
           </div>
         </div>
       </div>
 
       {error && (
-        <p className="mt-1 text-xs text-[#7A1020] flex items-center gap-1">
-          <Icon name="warning" className="h-3 w-3" />
+        <p className="res-error-text" style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <Icon name="warning" size={12} />
           <span>{error}</span>
         </p>
       )}

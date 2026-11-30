@@ -38,9 +38,10 @@ export type IconName =
 interface IconProps {
   name: IconName;
   className?: string;
+  size?: number | string;
 }
 
-export const Icon: React.FC<IconProps> = ({ name, className = 'w-5 h-5' }) => {
+export const Icon: React.FC<IconProps> = ({ name, className = '', size = 20 }) => {
   const paths: Record<IconName, React.ReactNode> = {
     grid: (
       <>
@@ -212,13 +213,16 @@ export const Icon: React.FC<IconProps> = ({ name, className = 'w-5 h-5' }) => {
 
   return (
     <svg
-      className={`${className} shrink-0`}
+      className={className}
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.65"
       strokeLinecap="round"
       strokeLinejoin="round"
+      style={{ display: 'inline-block', flexShrink: 0 }}
       aria-hidden="true"
     >
       {paths[name]}

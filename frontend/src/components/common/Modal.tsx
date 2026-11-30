@@ -36,50 +36,52 @@ export const Modal: React.FC<ModalProps> = ({
 
   if (!isOpen) return null;
 
-  const widthClass = {
-    sm: 'max-w-md',
-    md: 'max-w-lg',
-    lg: 'max-w-2xl',
-    xl: 'max-w-4xl',
+  const maxW = {
+    sm: '420px',
+    md: '540px',
+    lg: '700px',
+    xl: '900px',
   }[maxWidth];
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200"
+      className="res-modal-backdrop"
+      onClick={onClose}
     >
       <div
-        className="fixed inset-0"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
-        className={`relative z-10 w-full ${widthClass} max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-zinc-200 overflow-hidden`}
+        className="res-modal"
+        style={{ maxWidth: maxW }}
+        onClick={(e) => e.stopPropagation()}
       >
-        
-        <div className="flex items-center justify-between border-b border-zinc-100 px-6 py-4">
+        <div className="res-modal__header">
           <div>
-            <h2 className="text-lg font-bold text-zinc-900 leading-tight">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-xs text-zinc-500">{subtitle}</p>}
+            <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>
+              {title}
+            </h3>
+            {subtitle && (
+              <p style={{ fontSize: '13px', color: 'var(--color-text-muted)', margin: '4px 0 0 0' }}>
+                {subtitle}
+              </p>
+            )}
           </div>
           <button
+            type="button"
+            className="res-modal__close"
             onClick={onClose}
-            aria-label="Close dialog"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 transition"
+            aria-label="Close modal"
           >
-            <Icon name="close" className="h-5 w-5" />
+            <Icon name="close" size={18} />
           </button>
         </div>
 
-        
-        <div className="flex-1 overflow-y-auto px-6 py-5 text-sm text-zinc-700">
+        <div style={{ margin: '16px 0' }}>
           {children}
         </div>
 
-        
         {footer && (
-          <div className="flex items-center justify-end gap-3 border-t border-zinc-100 bg-zinc-50/50 px-6 py-4">
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '16px', borderTop: '1px solid var(--color-border)' }}>
             {footer}
           </div>
         )}

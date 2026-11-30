@@ -12,8 +12,7 @@ import { Toast } from '../components/common/Toast';
 import { Tabs } from '../components/common/Tabs';
 import { Table } from '../components/common/Table';
 import { SlotGridCell } from '../components/common/SlotGridCell';
-import { OccupancyChart } from '../components/common/OccupancyChart';
-import { Icon } from '../components/common/Icon';
+import { OccupancyDonutChart, UsageBarChart } from '../components/common/Charts';
 
 export const DesignSystemPage: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
@@ -39,134 +38,72 @@ export const DesignSystemPage: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F7F7F8] p-4 sm:p-8 md:p-12 text-zinc-900">
-      <div className="mx-auto max-w-5xl space-y-10">
-        
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-zinc-200 pb-6">
-          <div>
-            <Logo />
-            <h1 className="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
-              Design System & Component Library
-            </h1>
-            <p className="mt-1 text-sm text-zinc-500">
-              WMSU Fighting Crimsons theme · WCAG AA Contrast · 44px Touch Targets
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 border border-emerald-200">
-              <span className="h-2 w-2 rounded-full bg-emerald-600 animate-pulse" />
-              Living System Preview
-            </span>
-          </div>
-        </div>
+    <div style={{ padding: '32px 16px', maxWidth: '1100px', margin: '0 auto' }}>
+      <div style={{ marginBottom: '32px', borderBottom: '1px solid var(--color-border)', paddingBottom: '24px' }}>
+        <Logo size="lg" />
+        <h1 style={{ fontSize: '28px', fontWeight: 800, marginTop: '16px', color: 'var(--color-text)' }}>
+          WMSU ReserVa Design System & Components
+        </h1>
+        <p style={{ color: 'var(--color-text-muted)', marginTop: '4px' }}>
+          Pure CSS design tokens, WCAG AA compliance, and accessible campus parking components.
+        </p>
+      </div>
 
-        
-        <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E] mb-4">
-            01 · Brand Palette
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-            {[
-              ['Crimson', '#A6192E', 'text-white'],
-              ['Maroon', '#7A1020', 'text-white'],
-              ['Primary Tint', '#FDECEE', 'text-[#7A1020]'],
-              ['Surface', '#FFFFFF', 'text-zinc-900'],
-              ['Background', '#F7F7F8', 'text-zinc-900'],
-              ['Border', '#E4E4E7', 'text-zinc-900'],
-            ].map(([name, hex, textCol]) => (
-              <div key={name} className="flex flex-col">
-                <div
-                  className={`h-20 w-full rounded-xl border border-zinc-200 shadow-xs flex items-end p-2 ${textCol}`}
-                  style={{ backgroundColor: hex }}
-                >
-                  <span className="text-[10px] font-mono font-bold opacity-90">{hex}</span>
-                </div>
-                <span className="mt-2 text-xs font-bold text-zinc-900">{name}</span>
-              </div>
-            ))}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+        <Card title="Brand Color Tokens & Semantic Indicators">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '16px' }}>
+            <div style={{ padding: '16px', borderRadius: '8px', backgroundColor: 'var(--color-primary)', color: '#FFFFFF' }}>
+              <strong>Primary Crimson</strong>
+              <div style={{ fontSize: '12px', opacity: 0.9 }}>#A6192E</div>
+            </div>
+            <div style={{ padding: '16px', borderRadius: '8px', backgroundColor: 'var(--color-primary-maroon)', color: '#FFFFFF' }}>
+              <strong>Maroon Header</strong>
+              <div style={{ fontSize: '12px', opacity: 0.9 }}>#7A1020</div>
+            </div>
+            <div style={{ padding: '16px', borderRadius: '8px', backgroundColor: 'var(--color-primary-tint)', color: 'var(--color-primary)' }}>
+              <strong>Crimson Tint</strong>
+              <div style={{ fontSize: '12px' }}>#FDECEE</div>
+            </div>
           </div>
-        </section>
-
-        
-        <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E] mb-2">
-            02 · Semantic Status Badges
-          </h2>
-          <p className="text-xs text-zinc-500 mb-4">
-            Red alone is never used for status: each status badge couples a distinct icon with a clear text label.
-          </p>
-          <div className="flex flex-wrap gap-2.5">
-            {['Available', 'Reserved', 'Occupied', 'Expired', 'Maintenance', 'Pending', 'Verified', 'Rejected', 'Cancelled'].map(
-              (st) => (
-                <Badge key={st} status={st} />
-              )
-            )}
+          <div style={{ marginTop: '16px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            <Badge status="Available" />
+            <Badge status="Reserved" />
+            <Badge status="Occupied" />
+            <Badge status="Expired" />
+            <Badge status="Maintenance" />
+            <Badge status="Cancelled" />
+            <Badge status="Pending" />
+            <Badge status="Verified" />
+            <Badge status="Rejected" />
           </div>
-        </section>
+        </Card>
 
-        
-        <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E] mb-4">
-            03 · Buttons & Triggers (44px Minimum Touch Targets)
-          </h2>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="primary" icon="check" onClick={() => showToast('Primary action triggered!', 'success')}>
-              Reserve Slot
-            </Button>
-            <Button variant="secondary" icon="arrow" iconPosition="right" onClick={() => showToast('Secondary action triggered!', 'info')}>
-              View Details
-            </Button>
-            <Button variant="outline" icon="clock" onClick={() => showToast('Cancellation window checked', 'warning')}>
-              Cancel Window
-            </Button>
-            <Button variant="danger" icon="trash" onClick={() => showToast('Delete simulation triggered', 'error')}>
-              Delete Item
-            </Button>
-            <Button variant="ghost" icon="settings">
-              Settings
-            </Button>
-            <Button variant="primary" isLoading>
-              Loading
-            </Button>
-            <Button variant="primary" disabled>
-              Disabled
-            </Button>
+        <Card title="Buttons & Interactive Controls">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
+            <Button variant="primary" onClick={() => showToast('Primary button triggered!', 'success')}>Primary Pill</Button>
+            <Button variant="secondary" onClick={() => showToast('Secondary button triggered!', 'info')}>Secondary</Button>
+            <Button variant="outline" onClick={() => showToast('Outline button triggered!', 'warning')}>Outline</Button>
+            <Button variant="danger" onClick={() => showToast('Danger action triggered!', 'error')}>Danger</Button>
+            <Button variant="ghost">Ghost</Button>
+            <Button variant="primary" isLoading>Loading</Button>
+            <Button variant="primary" onClick={() => setModalOpen(true)}>Open Modal</Button>
           </div>
-        </section>
+        </Card>
 
-        
-        <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-6">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E]">
-            04 · Form Inputs & Controls
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            <Input label="Vehicle Plate Number" placeholder="e.g. ABC 1234" leftIcon="car" />
-            <Input label="Search Parking Slots" placeholder="Search by slot ID..." leftIcon="search" />
-            <Input label="Invalid Field Example" defaultValue="Invalid Plate" error="Plate must be 3 letters and 4 numbers" leftIcon="warning" />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Card title="Form Inputs, Selects & Date-Time Pickers">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+            <Input label="Student ID Number" placeholder="e.g. 2023-01234" helperText="Enter your official WMSU student ID" />
             <Select
-              label="Select Parking Zone"
+              label="Vehicle Type"
               options={[
-                { value: 'zoneA', label: 'Campus A - Main Grounds (180 Slots)' },
-                { value: 'zoneB', label: 'Campus B - San Jose Road (100 Slots)' },
-              ]}
-            />
-            <Select
-              label="Vehicle Type Filter"
-              options={[
-                { value: 'all', label: 'All Vehicle Types' },
-                { value: 'car', label: '4-Wheel Cars' },
-                { value: 'motorcycle', label: 'Motorcycles / Scooters' },
+                { value: 'car', label: 'Automobile (Car/SUV/Van)' },
+                { value: 'motorcycle', label: 'Motorcycle / Scooter' },
               ]}
             />
           </div>
-
-          
-          <div className="border-t border-zinc-100 pt-5">
+          <div style={{ marginTop: '16px' }}>
             <DateTimePicker
-              label="Reservation Booking Window (15-min Intervals, 1-8h Duration)"
+              label="Reservation Booking Window"
               selectedDate={selectedDate}
               startTime={selectedTime}
               durationHours={selectedDuration}
@@ -175,179 +112,96 @@ export const DesignSystemPage: React.FC = () => {
               onDurationChange={setSelectedDuration}
             />
           </div>
-        </section>
+        </Card>
 
-        
-        <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E] mb-4">
-            05 · Filter Chips & Segmented Navigation
-          </h2>
-          <div className="flex flex-wrap items-center gap-2 mb-6">
-            {['All', 'Cars Only', 'Motorcycles', 'PWD Friendly', 'Available Now'].map((chipLabel) => (
-              <Chip
-                key={chipLabel}
-                label={chipLabel}
-                active={activeChip === chipLabel}
-                count={chipLabel === 'All' ? 280 : chipLabel === 'Cars Only' ? 190 : 80}
-                onClick={() => setActiveChip(chipLabel)}
-              />
+        <Card title="Filter Chips & Tabs">
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+            {['All', 'Campus A', 'Campus B', 'Cars', 'Motorcycles'].map((c) => (
+              <Chip key={c} label={c} active={activeChip === c} onClick={() => setActiveChip(c)} />
             ))}
           </div>
-
           <Tabs
-            variant="segmented"
             tabs={[
-              { id: 'campusA', label: 'Campus A Parking', icon: 'map', count: '180 slots' },
-              { id: 'campusB', label: 'Campus B Parking', icon: 'map', count: '100 slots' },
+              { id: 'campusA', label: 'Campus A (Normal Road)', count: 180 },
+              { id: 'campusB', label: 'Campus B (San Jose)', count: 100 },
             ]}
             activeTab={activeTab}
             onChange={setActiveTab}
           />
-        </section>
+        </Card>
 
-        
-        <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E] mb-2">
-            06 · Parking Slot Grid Cells (Interactive)
-          </h2>
-          <p className="text-xs text-zinc-500 mb-4">
-            Click available cells to select. PWD and Motorcycle indicators adapt automatically.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <SlotGridCell
-              slotNumber="A1-01"
-              status="available"
-              vehicleType="pwd"
-              isSelected={selectedSlot === 'A1-01'}
-              onClick={() => setSelectedSlot('A1-01')}
-            />
-            <SlotGridCell
-              slotNumber="A1-02"
-              status="available"
-              vehicleType="car"
-              isSelected={selectedSlot === 'A1-02'}
-              onClick={() => setSelectedSlot('A1-02')}
-            />
-            <SlotGridCell
-              slotNumber="A1-03"
-              status="available"
-              vehicleType="motorcycle"
-              isSelected={selectedSlot === 'A1-03'}
-              onClick={() => setSelectedSlot('A1-03')}
-            />
-            <SlotGridCell
-              slotNumber="A1-04"
-              status="available"
-              vehicleType="car"
-              isYours
-              isSelected={selectedSlot === 'A1-04'}
-              onClick={() => setSelectedSlot('A1-04')}
-            />
-            <SlotGridCell slotNumber="A1-05" status="reserved" vehicleType="car" />
-            <SlotGridCell slotNumber="A1-06" status="occupied" vehicleType="car" />
-            <SlotGridCell slotNumber="A1-07" status="maintenance" vehicleType="car" />
+        <Card title="Interactive 2D Slot Grid Cells">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(70px, 1fr))', gap: '8px' }}>
+            <SlotGridCell slotNumber="A1-01" status="available" vehicleType="car" />
+            <SlotGridCell slotNumber="A1-02" status="reserved" vehicleType="car" />
+            <SlotGridCell slotNumber="A1-03" status="occupied" vehicleType="car" />
+            <SlotGridCell slotNumber="A1-04" status="available" vehicleType="car" isSelected={selectedSlot === 'A1-04'} onClick={() => setSelectedSlot('A1-04')} />
+            <SlotGridCell slotNumber="A1-05" status="maintenance" vehicleType="car" />
+            <SlotGridCell slotNumber="M1-01" status="available" vehicleType="motorcycle" />
+            <SlotGridCell slotNumber="A1-06" status="available" vehicleType="car" isYours />
           </div>
-          <div className="mt-3 text-xs text-zinc-600">
-            Currently Selected Slot: <span className="font-bold text-[#A6192E]">{selectedSlot}</span>
-          </div>
-        </section>
+        </Card>
 
-        
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <OccupancyChart />
-
-          <Card
-            title="Campus Parking Summary"
-            subtitle="Real-time capacity tracking"
-            headerAction={<Badge status="Available" />}
-          >
-            <div className="space-y-4 pt-1">
-              <div className="flex justify-between items-center text-sm border-b border-zinc-100 pb-2">
-                <span className="text-zinc-600">Campus A Capacity</span>
-                <span className="font-bold text-zinc-900">180 slots (78 occupied)</span>
-              </div>
-              <div className="flex justify-between items-center text-sm border-b border-zinc-100 pb-2">
-                <span className="text-zinc-600">Campus B Capacity</span>
-                <span className="font-bold text-zinc-900">100 slots (42 occupied)</span>
-              </div>
-              <div className="flex justify-between items-center text-sm border-b border-zinc-100 pb-2">
-                <span className="text-zinc-600">Operating Hours</span>
-                <span className="font-medium text-zinc-700">Mon–Sat 5:30 AM – 9:00 PM</span>
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="eye"
-                className="w-full"
-                onClick={() => setModalOpen(true)}
-              >
-                Open Modal Demonstration
-              </Button>
+        <Card title="Hand-Built SVG Charts">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
+            <div>
+              <h4 style={{ fontSize: '14px', marginBottom: '12px' }}>Real-time Occupancy Donut</h4>
+              <OccupancyDonutChart
+                segments={[
+                  { label: 'Available', count: 142, color: 'var(--color-status-available)' },
+                  { label: 'Reserved', count: 28, color: 'var(--color-status-reserved)' },
+                  { label: 'Occupied', count: 96, color: 'var(--color-status-occupied)' },
+                  { label: 'Maintenance', count: 14, color: 'var(--color-status-maintenance)' },
+                ]}
+              />
             </div>
-          </Card>
-        </section>
+            <div>
+              <h4 style={{ fontSize: '14px', marginBottom: '12px' }}>Daily Parking Utilization</h4>
+              <UsageBarChart
+                data={[
+                  { label: 'Mon', value: 165 },
+                  { label: 'Tue', value: 190 },
+                  { label: 'Wed', value: 210 },
+                  { label: 'Thu', value: 185 },
+                  { label: 'Fri', value: 220 },
+                  { label: 'Sat', value: 130 },
+                ]}
+              />
+            </div>
+          </div>
+        </Card>
 
-        
-        <section className="space-y-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#A6192E]">
-            08 · Responsive Data Table
-          </h2>
+        <Card title="Table & Data Listing">
           <Table
             columns={[
-              { key: 'slot', header: 'Slot Code' },
-              { key: 'campus', header: 'Campus' },
-              { key: 'vehicle', header: 'Vehicle Type' },
-              {
-                key: 'status',
-                header: 'Live Status',
-                render: (row) => <Badge status={row.status} />,
-              },
+              { key: 'slot', header: 'Slot #' },
+              { key: 'campus', header: 'Campus Location' },
+              { key: 'vehicle', header: 'Vehicle' },
+              { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
             ]}
             data={sampleTableData}
-            keyExtractor={(row) => row.id}
+            keyExtractor={(r) => r.id}
           />
-        </section>
+        </Card>
       </div>
 
-      
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Parking Slot Details"
-        subtitle="Slot A1-04 · Campus A Grounds"
+        title="Sample Reservation Modal"
+        subtitle="Confirm parking slot assignment"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>
-              Close
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setModalOpen(false);
-                showToast('Slot reserved successfully!', 'success');
-              }}
-            >
-              Confirm Reservation
-            </Button>
+            <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
+            <Button variant="primary" onClick={() => { setModalOpen(false); showToast('Confirmed reservation!', 'success'); }}>Confirm Booking</Button>
           </>
         }
       >
-        <div className="space-y-3">
-          <div className="flex items-center justify-between rounded-lg bg-zinc-50 p-3">
-            <span className="font-medium text-zinc-600">Designated Vehicle:</span>
-            <span className="font-bold text-zinc-900">4-Wheel Car (Standard)</span>
-          </div>
-          <div className="flex items-center justify-between rounded-lg bg-zinc-50 p-3">
-            <span className="font-medium text-zinc-600">Location:</span>
-            <span className="font-bold text-zinc-900">Zone A1 (Near Normal Road Gate)</span>
-          </div>
-          <p className="text-xs text-zinc-500 pt-2">
-            Notice: Per university guidelines, 15 minutes leeway is provided after scheduled start time. Unoccupied slots are released automatically.
-          </p>
-        </div>
+        <p style={{ fontSize: '14px', color: 'var(--color-text)' }}>
+          You are reserving Slot <strong>A1-04</strong> at <strong>Campus A Parking (Normal Road)</strong>.
+        </p>
       </Modal>
 
-      
       {toastMessage && (
         <Toast
           message={toastMessage}

@@ -22,40 +22,29 @@ export const Toast: React.FC<ToastProps> = ({
 
   if (!message) return null;
 
-  const typeConfig = {
-    success: {
-      bg: 'bg-emerald-900 text-white',
-      icon: 'check' as const,
-    },
-    error: {
-      bg: 'bg-[#7A1020] text-white',
-      icon: 'warning' as const,
-    },
-    warning: {
-      bg: 'bg-amber-900 text-white',
-      icon: 'warning' as const,
-    },
-    info: {
-      bg: 'bg-zinc-900 text-white',
-      icon: 'bell' as const,
-    },
+  const iconName = {
+    success: 'check' as const,
+    error: 'warning' as const,
+    warning: 'warning' as const,
+    info: 'bell' as const,
   }[type];
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-6 right-6 z-50 flex max-w-sm items-center gap-3 rounded-xl p-4 shadow-xl border border-white/10 animate-in slide-in-from-bottom-4 duration-300 pointer-events-auto"
-      style={{ backgroundColor: type === 'error' ? '#7A1020' : '#18181B', color: '#FFFFFF' }}
+      className={`res-toast res-toast--${type}`}
+      style={{ position: 'fixed', bottom: '24px', right: '24px', zIndex: 9999 }}
     >
-      <Icon name={typeConfig.icon} className="h-5 w-5 shrink-0 text-white/90" />
-      <span className="text-sm font-medium leading-snug flex-1">{message}</span>
+      <Icon name={iconName} size={18} />
+      <span style={{ fontSize: '14px', flex: 1, fontWeight: 500 }}>{message}</span>
       <button
+        type="button"
         onClick={onClose}
-        aria-label="Dismiss toast"
-        className="ml-2 rounded-md p-1 text-white/70 hover:bg-white/10 hover:text-white transition"
+        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', display: 'flex', padding: 2 }}
+        aria-label="Dismiss"
       >
-        <Icon name="close" className="h-4 w-4" />
+        <Icon name="close" size={14} />
       </button>
     </div>
   );

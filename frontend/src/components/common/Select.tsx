@@ -26,23 +26,16 @@ export const Select: React.FC<SelectProps> = ({
   const selectId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
 
   return (
-    <div className="w-full text-left">
+    <div className="res-form-group">
       {label && (
-        <label
-          htmlFor={selectId}
-          className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-700"
-        >
+        <label htmlFor={selectId} className="res-label">
           {label}
         </label>
       )}
-      <div className="relative flex items-center">
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         <select
           id={selectId}
-          className={`min-h-11 w-full appearance-none rounded-lg border bg-white px-3.5 pr-10 text-sm text-zinc-900 transition focus:border-[#A6192E] focus:outline-none focus:ring-1 focus:ring-[#A6192E] disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-500 ${
-            error
-              ? 'border-[#7A1020] bg-[#FDECEE]/30 focus:border-[#7A1020] focus:ring-[#7A1020]'
-              : 'border-zinc-200'
-          } ${className}`}
+          className={`res-select-field ${error ? 'res-input-field--error' : ''} ${className}`}
           {...props}
         >
           {options.map((opt) => (
@@ -51,18 +44,12 @@ export const Select: React.FC<SelectProps> = ({
             </option>
           ))}
         </select>
-        <div className="pointer-events-none absolute right-3 flex items-center text-zinc-500">
-          <Icon name="chevronDown" className="h-4 w-4" />
+        <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
+          <Icon name="chevronDown" size={16} />
         </div>
       </div>
-      {error ? (
-        <p className="mt-1 text-xs text-[#7A1020] flex items-center gap-1">
-          <Icon name="warning" className="h-3 w-3" />
-          <span>{error}</span>
-        </p>
-      ) : helperText ? (
-        <p className="mt-1 text-xs text-zinc-500">{helperText}</p>
-      ) : null}
+      {error && <p className="res-error-text">{error}</p>}
+      {helperText && !error && <p className="res-helper-text">{helperText}</p>}
     </div>
   );
 };
