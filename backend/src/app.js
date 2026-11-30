@@ -8,6 +8,7 @@ import zoneRoutes from './routes/zones.js';
 import slotRoutes from './routes/slots.js';
 import reservationRoutes from './routes/reservations.js';
 import adminRoutes from './routes/admin.js';
+import disputeRoutes from './routes/disputes.js';
 
 const app = express();
 
@@ -58,6 +59,7 @@ app.use('/api/zones', zoneRoutes);
 app.use('/api/slots', slotRoutes);
 app.use('/api/reservations', reservationRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/disputes', disputeRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

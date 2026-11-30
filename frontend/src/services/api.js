@@ -77,9 +77,23 @@ export const authApi = {
 };
 
 export const adminApi = {
-  // Live dashboard overview
+  // Live dashboard overview & reports
   getStats() {
     return apiRequest('/admin/stats');
+  },
+  getReports() {
+    return apiRequest('/admin/reports');
+  },
+
+  // Disputes management (Admin)
+  getAllDisputes() {
+    return apiRequest('/disputes/admin');
+  },
+  updateDispute(id, data) {
+    return apiRequest(`/disputes/admin/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
   },
 
   // Zones CRUD
@@ -195,10 +209,10 @@ export const userApi = {
   getMyReservations() {
     return apiRequest('/reservations/mine');
   },
-  createReservation({ vehicle_id, slot_id, start_time, end_time }) {
+  createReservation({ vehicle_id, slot_id, start_time, end_time, parking_duration_minutes, leeway_minutes }) {
     return apiRequest('/reservations', {
       method: 'POST',
-      body: JSON.stringify({ vehicle_id, slot_id, start_time, end_time }),
+      body: JSON.stringify({ vehicle_id, slot_id, start_time, end_time, parking_duration_minutes, leeway_minutes }),
     });
   },
   cancelReservation(id) {
@@ -215,5 +229,16 @@ export const userApi = {
     return apiRequest(`/reservations/${id}/vacate`, {
       method: 'PATCH',
     });
+  },
+
+  // Disputes & appeals (User)
+  createDispute({ type, reference_id, subject, description }) {
+    return apiRequest('/disputes', {
+      method: 'POST',
+      body: JSON.stringify({ type, reference_id, subject, description }),
+    });
+  },
+  getMyDisputes() {
+    return apiRequest('/disputes/mine');
   },
 };

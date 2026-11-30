@@ -514,3 +514,68 @@ table.data .actions {
   padding-bottom: 10px;
   border-bottom: 2px solid var(--main-soft, #fff1f2);
 }
+
+/* ────────────────────────────────────────────
+   Mobile & Tablet Responsiveness Enhancements
+──────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .page-head h1 {
+    font-size: 1.4rem;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px;
+  }
+
+  .stat {
+    padding: 12px 14px;
+  }
+
+  .stat strong {
+    font-size: 1.6rem;
+  }
+
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+  }
+
+  table.data {
+    min-width: 540px;
+  }
+
+  .modal {
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 20px 16px;
+    margin: 12px;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .toolbar input,
+  .toolbar select,
+  .toolbar button,
+  .toolbar .btn {
+    width: 100%;
+  }
+
+  .toolbar .push {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .stats {
+    grid-template-columns: 1fr !important;
+  }
+}

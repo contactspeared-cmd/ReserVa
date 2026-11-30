@@ -23,8 +23,14 @@ export default function ParkwiseSidebar({ role = 'student' }) {
             <NavLink to="/admin" end className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <i className="fa-solid fa-house" style={{ marginRight: '8px' }}></i> Dashboard
             </NavLink>
+            <NavLink to="/admin/reports" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <i className="fa-solid fa-chart-column" style={{ marginRight: '8px' }}></i> Reports & Stats
+            </NavLink>
             <NavLink to="/admin/vehicles" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <i className="fa-solid fa-clipboard-check" style={{ marginRight: '8px' }}></i> Vehicle Verification
+            </NavLink>
+            <NavLink to="/admin/disputes" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <i className="fa-solid fa-shield-halved" style={{ marginRight: '8px' }}></i> User Disputes
             </NavLink>
           </>
         ) : (
@@ -37,6 +43,9 @@ export default function ParkwiseSidebar({ role = 'student' }) {
             </NavLink>
             <NavLink to="/vehicles/add" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <i className="fa-solid fa-plus" style={{ marginRight: '8px' }}></i> Add Vehicle
+            </NavLink>
+            <NavLink to="/disputes" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <i className="fa-solid fa-scale-balanced" style={{ marginRight: '8px' }}></i> Disputes & Help
             </NavLink>
           </>
         )}

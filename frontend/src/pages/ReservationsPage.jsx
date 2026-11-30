@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, Link } from 'react-router-dom';
 import { PageHead, Badge, Button } from '../components/common/UIComponents';
 import { userApi } from '../services/api';
 
@@ -11,20 +11,31 @@ export default function ReservationsPage({ openModal: propOpenModal }) {
   const [mine, setMine] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  function mapReservation(r) {
+    const startTime = r.start_time ? new Date(r.start_time) : new Date();
+    const leewayMin = r.leeway_minutes || 15;
+    const leewayEnd = new Date(startTime.getTime() + leewayMin * 60 * 1000);
+    const durationMin = r.parking_duration_minutes || (r.end_time ? Math.round((new Date(r.end_time) - startTime) / 60000) : 60);
+
+    return {
+      id: r.id,
+      slot: r.slot_code || 'A-01',
+      zone: r.zone_name || 'Campus Zone',
+      plate: r.plate_number || 'N/A',
+      startTime,
+      leewayEnd,
+      durationMin,
+      reserved: startTime.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      expires: r.end_time ? new Date(r.end_time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Later',
+      status: (r.status || 'reserved').toLowerCase()
+    };
+  }
+
   async function loadReservations() {
     try {
       const res = await userApi.getMyReservations();
       if (res?.reservations) {
-        const mapped = res.reservations.map(r => ({
-          id: r.id,
-          slot: r.slot_code || 'A-01',
-          zone: r.zone_name || 'Campus Zone',
-          plate: r.plate_number || 'N/A',
-          reserved: r.start_time ? new Date(r.start_time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Today',
-          expires: r.end_time ? new Date(r.end_time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Later',
-          status: (r.status || 'reserved').toLowerCase()
-        }));
-        setMine(mapped);
+        setMine(res.reservations.map(mapReservation));
       }
     } catch (err) {
       console.error('Failed to load reservations from database:', err);
@@ -40,16 +51,7 @@ export default function ReservationsPage({ openModal: propOpenModal }) {
         const res = await userApi.getMyReservations();
         if (ignore) return;
         if (res?.reservations) {
-          const mapped = res.reservations.map(r => ({
-            id: r.id,
-            slot: r.slot_code || 'A-01',
-            zone: r.zone_name || 'Campus Zone',
-            plate: r.plate_number || 'N/A',
-            reserved: r.start_time ? new Date(r.start_time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Today',
-            expires: r.end_time ? new Date(r.end_time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Later',
-            status: (r.status || 'reserved').toLowerCase()
-          }));
-          setMine(mapped);
+          setMine(res.reservations.map(mapReservation));
         }
       } catch (err) {
         console.error('Failed to load reservations from database:', err);
@@ -125,13 +127,27 @@ export default function ReservationsPage({ openModal: propOpenModal }) {
                   <strong>Slot {row.slot}</strong>
                   <span className="table-meta">{row.zone}</span>
                 </td>
-                <td data-label="Plate">{row.plate}</td>
+                <td data-label="Plate">
+                  <strong>{row.plate}</strong>
+                  <span className="table-meta">Stay: {row.durationMin} mins</span>
+                </td>
                 <td data-label="Reserved">
                   <span>{row.reserved}</span>
-                  <span className="table-meta">Expires: {row.expires}</span>
+                  {row.status === "reserved" ? (
+                    <span className="table-meta" style={{ color: "#b45309", fontWeight: 600 }}>
+                      ⏳ Arrive by: {row.leewayEnd.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (15m leeway)
+                    </span>
+                  ) : (
+                    <span className="table-meta">Expires: {row.expires}</span>
+                  )}
                 </td>
                 <td data-label="Status">
                   <Badge status={row.status} />
+                  {row.status === "expired" && (
+                    <div style={{ fontSize: "0.7rem", color: "#dc2626", marginTop: "2px" }}>
+                      No-Show (Leeway passed)
+                    </div>
+                  )}
                 </td>
                 <td data-label="Action">
                   {row.status === "reserved" && (
@@ -164,8 +180,15 @@ export default function ReservationsPage({ openModal: propOpenModal }) {
                   {row.status === "completed" && (
                     <span className="table-meta" style={{ color: '#16a34a', fontWeight: 600 }}>Vacated</span>
                   )}
-                  {row.status !== "reserved" && row.status !== "occupied" && row.status !== "completed" && (
-                    <span className="table-meta">No actions</span>
+                  {(row.status === "expired" || row.status === "cancelled") && (
+                    <Link
+                      to={`/disputes?type=reservation_expired&ref=${row.id}&new=true`}
+                      className="btn btn-secondary"
+                      style={{ fontSize: "0.78rem", padding: "4px 10px", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                      title="File an appeal with admin if this cancellation/expiration was an error"
+                    >
+                      <i className="fa-solid fa-scale-balanced" /> Dispute
+                    </Link>
                   )}
                 </td>
               </tr>

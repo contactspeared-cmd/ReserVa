@@ -100,10 +100,16 @@ export default function Dashboard() {
           <h1>Dashboard</h1>
           <p>Live overview of campus parking availability and vehicle review queues.</p>
         </div>
-        <Link to="/admin/vehicles" className="btn btn-primary" style={{ padding: '8px 16px', fontSize: '0.875rem' }}>
-          <i className="fa-solid fa-car-side" style={{ marginRight: '6px' }}></i>
-          Review Vehicles ({pendingVehicles.length})
-        </Link>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <Link to="/admin/reports" className="btn btn-secondary" style={{ padding: '8px 16px', fontSize: '0.875rem' }}>
+            <i className="fa-solid fa-chart-column" style={{ marginRight: '6px' }}></i>
+            Parking Reports
+          </Link>
+          <Link to="/admin/vehicles" className="btn btn-primary" style={{ padding: '8px 16px', fontSize: '0.875rem' }}>
+            <i className="fa-solid fa-car-side" style={{ marginRight: '6px' }}></i>
+            Review Vehicles ({pendingVehicles.length})
+          </Link>
+        </div>
       </div>
 
       <div className="stats" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>

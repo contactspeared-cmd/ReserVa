@@ -124,13 +124,52 @@ CREATE TABLE IF NOT EXISTS reservations (
     slot_id INT NOT NULL REFERENCES slots(id) ON DELETE CASCADE,
     start_time TIMESTAMP WITH TIME ZONE NOT NULL,
     end_time TIMESTAMP WITH TIME ZONE NOT NULL,
+    parking_duration_minutes INT NOT NULL DEFAULT 60,
+    leeway_minutes INT NOT NULL DEFAULT 15,
     status VARCHAR(20) NOT NULL DEFAULT 'reserved', -- 'reserved' | 'occupied' | 'completed' | 'expired' | 'cancelled'
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_reservation_times CHECK (end_time > start_time)
 );
 
+-- Add parking_duration_minutes and leeway_minutes columns if upgrading existing DB
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'reservations' AND column_name = 'parking_duration_minutes'
+  ) THEN
+    ALTER TABLE reservations ADD COLUMN parking_duration_minutes INT NOT NULL DEFAULT 60;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'reservations' AND column_name = 'leeway_minutes'
+  ) THEN
+    ALTER TABLE reservations ADD COLUMN leeway_minutes INT NOT NULL DEFAULT 15;
+  END IF;
+END $$;
+
 CREATE INDEX IF NOT EXISTS idx_reservations_user ON reservations(user_id);
 CREATE INDEX IF NOT EXISTS idx_reservations_slot ON reservations(slot_id);
+
+-- ============================================================
+-- Disputes / Appeals table
+-- ============================================================
+CREATE TABLE IF NOT EXISTS disputes (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type VARCHAR(50) NOT NULL DEFAULT 'other', -- 'vehicle_rejection' | 'reservation_expired' | 'penalty' | 'other'
+    reference_id INT,
+    subject VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending', -- 'pending' | 'in_review' | 'resolved' | 'rejected'
+    admin_response TEXT,
+    resolved_by INT REFERENCES users(id) ON DELETE SET NULL,
+    resolved_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_disputes_user ON disputes(user_id);
+CREATE INDEX IF NOT EXISTS idx_disputes_status ON disputes(status);
 
 -- ============================================================
 -- Sample seed data (runs only if no zones exist yet)

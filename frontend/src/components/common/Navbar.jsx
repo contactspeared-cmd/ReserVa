@@ -7,6 +7,7 @@ const userNav = [
   { label: "Slots", path: "/slots" },
   { label: "Vehicles", path: "/vehicles" },
   { label: "My Reservations", path: "/reservations" },
+  { label: "Disputes & Appeals", path: "/disputes" },
 ];
 
 const adminNav = [

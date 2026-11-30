@@ -1,18 +1,35 @@
 import { query, pool } from '../config/db.js';
 
+// Auto-expire reservations whose leeway time has elapsed without the user occupying the slot
+export async function autoExpireOldReservations() {
+  try {
+    await query(`
+      UPDATE reservations
+      SET status = 'expired'
+      WHERE status = 'reserved'
+        AND CURRENT_TIMESTAMP > (start_time + (COALESCE(leeway_minutes, 15) * INTERVAL '1 minute'))
+    `);
+  } catch (err) {
+    console.error('Auto expire reservations error:', err);
+  }
+}
+
 export const reservationController = {
   // GET /api/reservations — list reservations
   // Admins see all; regular users see only their own
   async listReservations(req, res) {
     try {
+      await autoExpireOldReservations();
+
       let sql, params;
-      const userRole = req.user?.role || 'admin';
-      const userId = req.user?.id || 1;
+      const userRole = req.user?.role || 'user';
+      const userId = req.user?.id;
 
       if (userRole === 'admin') {
         sql = `
           SELECT r.id, r.user_id, r.vehicle_id, r.slot_id,
                  r.start_time, r.end_time, r.status, r.created_at,
+                 r.parking_duration_minutes, r.leeway_minutes,
                  u.name AS user_name, u.email AS user_email,
                  v.plate_number, v.vehicle_type,
                  s.slot_code, z.name AS zone_name
@@ -28,6 +45,7 @@ export const reservationController = {
         sql = `
           SELECT r.id, r.user_id, r.vehicle_id, r.slot_id,
                  r.start_time, r.end_time, r.status, r.created_at,
+                 r.parking_duration_minutes, r.leeway_minutes,
                  v.plate_number, v.vehicle_type,
                  s.slot_code, z.name AS zone_name
           FROM reservations r
@@ -52,7 +70,9 @@ export const reservationController = {
   async createReservation(req, res) {
     let client;
     try {
-      const { vehicle_id, slot_id, start_time, end_time } = req.body;
+      await autoExpireOldReservations();
+
+      const { vehicle_id, slot_id, start_time, end_time, parking_duration_minutes, leeway_minutes } = req.body;
       const userId = req.user?.id || 1;
 
       if (!vehicle_id || !slot_id || !start_time || !end_time) {
@@ -68,14 +88,40 @@ export const reservationController = {
         return res.status(400).json({ message: 'end_time must be after start_time' });
       }
 
+      const durationMinutes = Math.round((end.getTime() - start.getTime()) / (1000 * 60));
+      // Enforce 15 minutes minimum reservation time
+      if (durationMinutes < 15) {
+        return res.status(400).json({ message: 'Reservation duration must be at least 15 minutes' });
+      }
+
       // Duration cannot exceed 24 hours
-      const durationHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-      if (durationHours > 24) {
+      if (durationMinutes > 24 * 60) {
         return res.status(400).json({ message: 'Reservation duration cannot exceed 24 hours' });
       }
 
+      const finalParkingDuration = parseInt(parking_duration_minutes, 10) || durationMinutes;
+      const finalLeeway = parseInt(leeway_minutes, 10) || 15;
+
       client = await pool.connect();
       await client.query('BEGIN');
+
+      // Prevent spam: Check if user already has an active reservation ('reserved' or 'occupied')
+      if (req.user?.role !== 'admin') {
+        const activeCheck = await client.query(
+          `SELECT r.id, s.slot_code, r.status
+           FROM reservations r
+           JOIN slots s ON s.id = r.slot_id
+           WHERE r.user_id = $1 AND r.status IN ('reserved', 'occupied')`,
+          [userId]
+        );
+        if (activeCheck.rows.length > 0) {
+          await client.query('ROLLBACK');
+          const existing = activeCheck.rows[0];
+          return res.status(400).json({
+            message: `You already have an active reservation (Slot ${existing.slot_code}, Status: ${existing.status}). Only 1 active reservation per user is allowed to prevent slot hoarding.`
+          });
+        }
+      }
 
       // Verify the vehicle belongs to the user and is verified (or allow admin)
       let vehicleType = null;
@@ -143,10 +189,10 @@ export const reservationController = {
       }
 
       const result = await client.query(
-        `INSERT INTO reservations (user_id, vehicle_id, slot_id, start_time, end_time, status)
-         VALUES ($1, $2, $3, $4, $5, 'reserved')
-         RETURNING id, user_id, vehicle_id, slot_id, start_time, end_time, status, created_at`,
-        [userId, vehicle_id, slot_id, start.toISOString(), end.toISOString()]
+        `INSERT INTO reservations (user_id, vehicle_id, slot_id, start_time, end_time, parking_duration_minutes, leeway_minutes, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'reserved')
+         RETURNING id, user_id, vehicle_id, slot_id, start_time, end_time, parking_duration_minutes, leeway_minutes, status, created_at`,
+        [userId, vehicle_id, slot_id, start.toISOString(), end.toISOString(), finalParkingDuration, finalLeeway]
       );
 
       await client.query('COMMIT');

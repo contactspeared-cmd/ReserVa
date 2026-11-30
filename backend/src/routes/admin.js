@@ -8,5 +8,6 @@ const router = Router();
 router.use(requireAdmin);
 
 router.get('/stats', adminController.getStats);
+router.get('/reports', adminController.getReports);
 
 export default router;

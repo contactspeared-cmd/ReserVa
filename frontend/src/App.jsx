@@ -26,6 +26,11 @@ import Dashboard from './pages/Dashboard';
 import Reservations from './pages/Reservations';
 import Zones from './pages/Zones';
 import Slots from './pages/Slots';
+import Reports from './pages/Reports';
+import AdminDisputes from './pages/AdminDisputes';
+
+// Disputes Page (User)
+import DisputesPage from './pages/DisputesPage';
 
 // Vehicle Management Pages (Teammate Ikarii03 components)
 import AdminVehicleVerification from './pages/vehicles/AdminVehicleVerification';
@@ -55,6 +60,7 @@ export default function App() {
                 <Route path="/slots" element={<SlotsPage />} />
                 <Route path="/vehicles" element={<VehiclesPage />} />
                 <Route path="/reservations" element={<ReservationsPage />} />
+                <Route path="/disputes" element={<DisputesPage />} />
 
                 {/* Additional student views preserved from teammates / scaffolding */}
                 <Route path="/find-parking" element={<FindParking />} />
@@ -73,11 +79,13 @@ export default function App() {
               <Route element={<Layout />}>
                 <Route path="/admin" element={<Dashboard />} />
                 <Route path="/admin/dashboard" element={<Dashboard />} />
+                <Route path="/admin/reports" element={<Reports />} />
                 <Route path="/admin/reservations" element={<Reservations />} />
                 <Route path="/admin/zones" element={<Zones />} />
                 <Route path="/admin/slots" element={<Slots />} />
                 <Route path="/admin/vehicles" element={<AdminVehicleVerification />} />
                 <Route path="/admin/vehicle-verification" element={<AdminVehicleVerification />} />
+                <Route path="/admin/disputes" element={<AdminDisputes />} />
 
                 {/* Direct fallback routes */}
                 <Route path="/dashboard" element={<Navigate to="/admin" replace />} />

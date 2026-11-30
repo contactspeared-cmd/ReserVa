@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, Link } from 'react-router-dom';
 import { PageHead, Button, Badge, Field, SelectField } from '../components/common/UIComponents';
 import { Icon } from '../components/common/Icons';
 import { userApi } from '../services/api';
@@ -194,6 +194,24 @@ export default function VehiclesPage({ showToast: propShowToast }) {
                       <Badge status={row.status} />
                       {row.status === "rejected" && row.reason && (
                         <small className="status-note">{row.reason}</small>
+                      )}
+                      {row.status === "rejected" && (
+                        <div style={{ marginTop: '6px' }}>
+                          <Link
+                            to={`/disputes?type=vehicle_rejection&ref=${row.id}&new=true`}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              color: '#b91c1c',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              textDecoration: 'none'
+                            }}
+                          >
+                            <i className="fa-solid fa-scale-balanced" /> Dispute Rejection
+                          </Link>
+                        </div>
                       )}
                     </td>
                     <td data-label="Action" style={{ textAlign: 'center' }}>

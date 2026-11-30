@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, Link } from 'react-router-dom';
 import { PageHead, Search, Button, Badge, EmptyState } from '../components/common/UIComponents';
 import { Icon } from '../components/common/Icons';
 import { userApi } from '../services/api';
@@ -10,6 +10,7 @@ export default function SlotsPage({ openModal: propOpenModal }) {
 
   const [slots, setSlots] = useState([]);
   const [zonesList, setZonesList] = useState(["All zones"]);
+  const [activeReservation, setActiveReservation] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const [query, setQuery] = useState("");
@@ -22,20 +23,26 @@ export default function SlotsPage({ openModal: propOpenModal }) {
     let isMounted = true;
     async function loadData() {
       try {
-        const [slotsData, zonesData] = await Promise.all([
+        const [slotsData, zonesData, resData] = await Promise.allSettled([
           userApi.getSlots(),
           userApi.getZones(),
+          userApi.getMyReservations(),
         ]);
 
         if (!isMounted) return;
 
-        if (zonesData?.zones) {
-          const names = ["All zones", ...zonesData.zones.map(z => z.name)];
+        if (resData.status === 'fulfilled' && resData.value?.reservations) {
+          const active = resData.value.reservations.find(r => ['reserved', 'occupied'].includes((r.status || '').toLowerCase()));
+          setActiveReservation(active || null);
+        }
+
+        if (zonesData.status === 'fulfilled' && zonesData.value?.zones) {
+          const names = ["All zones", ...zonesData.value.zones.map(z => z.name)];
           setZonesList(names);
         }
 
-        if (slotsData?.slots) {
-          const mapped = slotsData.slots.map(s => {
+        if (slotsData.status === 'fulfilled' && slotsData.value?.slots) {
+          const mapped = slotsData.value.slots.map(s => {
             const vType = s.vehicle_type ? (s.vehicle_type.charAt(0).toUpperCase() + s.vehicle_type.slice(1)) : 'Car';
             const normStatus = (s.status || 'available').toLowerCase();
 
@@ -94,6 +101,22 @@ export default function SlotsPage({ openModal: propOpenModal }) {
         title="Available Parking Slots"
         description="Find and reserve a slot for your verified vehicle."
       />
+
+      {activeReservation && (
+        <div style={{ background: "#fff1f2", border: "1px solid #fecaca", padding: "14px 18px", borderRadius: "8px", marginBottom: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+          <div>
+            <strong style={{ color: "#991b1b", display: "flex", alignItems: "center", gap: "6px" }}>
+              <i className="fa-solid fa-shield-halved" /> Anti-Spam Policy: Active Reservation in Progress
+            </strong>
+            <p style={{ margin: "4px 0 0 0", fontSize: "0.86rem", color: "#7f1d1d" }}>
+              You currently hold an active booking for <strong>Slot {activeReservation.slot_code || activeReservation.slot_id}</strong> (Status: {activeReservation.status?.toUpperCase()}). To prevent slot hoarding, only 1 active reservation per user is allowed.
+            </p>
+          </div>
+          <Link to="/reservations" className="button" style={{ background: "#b91c1c", color: "#fff", textDecoration: "none", fontSize: "0.85rem", padding: "8px 14px", borderRadius: "6px" }}>
+            View My Booking
+          </Link>
+        </div>
+      )}
 
       <div className="toolbar">
         <Search

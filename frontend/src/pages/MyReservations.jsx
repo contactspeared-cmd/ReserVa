@@ -205,6 +205,17 @@ export default function MyReservations() {
                       <span>Vehicle: <strong>{res.plate_number ? `${res.plate_number} (${res.vehicle_type || 'Vehicle'})` : 'Registered Vehicle'}</strong></span>
                       {res.zone_name && <span style={{ color: '#94a3b8' }}>• {res.zone_name}</span>}
                     </div>
+
+                    {res.status === 'reserved' && (
+                      <div style={{ color: '#b45309', fontSize: '0.8rem', fontWeight: 600, marginTop: '4px' }}>
+                        ⏳ Arrive by: {new Date(new Date(res.start_time).getTime() + (res.leeway_minutes || 15) * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (15m leeway)
+                      </div>
+                    )}
+                    {res.status === 'expired' && (
+                      <div style={{ color: '#b91c1c', fontSize: '0.8rem', fontWeight: 600, marginTop: '4px' }}>
+                        ⚠️ Forfeited: Leeway grace period passed without arrival
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -255,6 +266,16 @@ export default function MyReservations() {
                       <i className="fa-solid fa-circle-check" style={{ marginRight: '4px' }}></i>
                       Slot Vacated & Available
                     </span>
+                  )}
+
+                  {(res.status === 'expired' || res.status === 'cancelled') && (
+                    <Link
+                      to={`/disputes?type=reservation_expired&ref=${res.id}&new=true`}
+                      className="btn btn-sm"
+                      style={{ background: '#f1f5f9', color: '#475569', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <i className="fa-solid fa-scale-balanced" /> Dispute with Admin
+                    </Link>
                   )}
                 </div>
               </div>
