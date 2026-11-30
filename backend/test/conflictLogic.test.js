@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-// The mathematical SQL overlap predicate used in PostgreSQL:
-// existing.start_time < new.end_time AND existing.end_time > new.start_time
+/**
+ * The standard mathematical SQL interval overlap predicate:
+ * existing.start_time < new.end_time AND existing.end_time > new.start_time
+ */
 function isOverlapping(existingStart, existingEnd, newStart, newEnd) {
   return existingStart < newEnd && existingEnd > newStart;
 }
@@ -54,8 +56,8 @@ test('Conflict Prevention Logic - Interval Overlap Predicate', async (t) => {
   });
 
   await t.test('allows disjoint reservation completely in the future', () => {
-    const existingStart = new Date('2026-11-20T18:00:00Z');
-    const existingEnd = new Date('2026-11-20T20:00:00Z');
+    const existingStart = new Date('2026-11-20T15:00:00Z');
+    const existingEnd = new Date('2026-11-20T17:00:00Z');
     assert.equal(isOverlapping(existingStart, existingEnd, reqStart, reqEnd), false);
   });
 });

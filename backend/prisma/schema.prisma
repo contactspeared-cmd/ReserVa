@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  fullName     String
+  email        String        @unique
+  passwordHash String
+  role         String        @default("user") // "user" | "admin"
+  memberType   String        @default("student") // "student" | "staff"
+  idNumber     String?
+  college      String?       // College / Department
+  phone        String?
+  status       String        @default("active") // "active" | "suspended"
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  vehicles     Vehicle[]
+  reservations Reservation[]
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+model Vehicle {
+  id                 Int           @id @default(autoincrement())
+  userId             Int
+  user               User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plateNumber        String        @unique
+  type               String        @default("car") // "car" | "motorcycle"
+  make               String?
+  model              String?
+  color              String?
+  orCrDocument       String?
+  verificationStatus String        @default("pending") // "pending" | "verified" | "rejected"
+  rejectionReason    String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  reservations       Reservation[]
+
+  @@index([userId])
+  @@map("vehicles")
+}
+
+model Zone {
+  id                 Int      @id @default(autoincrement())
+  name               String
+  location           String
+  capacity           Int
+  allowedVehicleType String   @default("mixed") // "car" | "motorcycle" | "mixed"
+  operatingHours     String   @default("05:30 - 21:00")
+  status             String   @default("open") // "open" | "closed"
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  slots              Slot[]
+
+  @@map("zones")
+}
+
+model Slot {
+  id           Int           @id @default(autoincrement())
+  zoneId       Int
+  zone         Zone          @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  slotNumber   String        // e.g. "A1-01"
+  vehicleType  String        @default("car") // "car" | "motorcycle" | "pwd"
+  status       String        @default("available") // "available" | "reserved" | "occupied" | "maintenance"
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  reservations Reservation[]
+
+  @@unique([zoneId, slotNumber])
+  @@index([zoneId])
+  @@index([status])
+  @@map("slots")
+}
+
+model Reservation {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId Int
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  slotId    Int
+  slot      Slot     @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  startTime DateTime
+  endTime   DateTime
+  status    String   @default("reserved") // "reserved" | "occupied" | "expired" | "cancelled"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([slotId])
+  @@index([status])
+  @@index([startTime, endTime])
+  @@map("reservations")
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  action      String   // e.g. "VEHICLE_VERIFIED", "RESERVATION_CANCELLED"
+  details     String?
+  performedBy Int?
+  user        User?    @relation(fields: [performedBy], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@map("audit_logs")
+}

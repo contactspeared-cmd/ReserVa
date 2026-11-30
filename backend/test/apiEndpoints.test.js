@@ -1,13 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import app from '../src/app.js';
+import app from '../dist/app.js';
 
-test('Express API Application Pipeline & Routing', async (t) => {
+test('WMSU ReserVa Express REST API Endpoints', async (t) => {
   let server;
   let baseUrl;
 
-  // Spin up ephemeral test server
   await new Promise((resolve) => {
     server = http.createServer(app);
     server.listen(0, '127.0.0.1', () => {
@@ -21,40 +20,54 @@ test('Express API Application Pipeline & Routing', async (t) => {
     server.close();
   });
 
-  await t.test('GET /api/health responds with status ok', async () => {
+  await t.test('GET /api/health responds with 200 and ok status', async () => {
     const res = await fetch(`${baseUrl}/api/health`);
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.status, 'ok');
+    assert.match(body.service, /WMSU ReserVa/i);
     assert.ok(body.timestamp);
   });
 
-  await t.test('Request header x-user-id and x-user-role middleware extraction', async () => {
-    // Calling protected user route without headers should return 401
-    const unauthRes = await fetch(`${baseUrl}/api/vehicles`);
-    assert.equal(unauthRes.status, 401);
-
-    // Calling user route with admin credentials should return 403 Forbidden
-    const adminOnUserRes = await fetch(`${baseUrl}/api/vehicles`, {
-      headers: {
-        'x-user-id': '1',
-        'x-user-role': 'admin'
-      }
-    });
-    assert.equal(adminOnUserRes.status, 403);
-    const adminBody = await adminOnUserRes.json();
-    assert.match(adminBody.message, /Forbidden: Admins cannot access user operations/i);
+  await t.test('GET /api/zones returns seeded Campus A and Campus B', async () => {
+    const res = await fetch(`${baseUrl}/api/zones`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.success, true);
+    assert.equal(Array.isArray(body.zones), true);
+    assert.equal(body.zones.length, 2);
+    assert.equal(body.zones[0].name, 'Campus A Parking');
+    assert.equal(body.zones[1].name, 'Campus B Parking');
   });
 
-  await t.test('Admin stats endpoint rejects non-admin users with 403', async () => {
-    const userRes = await fetch(`${baseUrl}/api/admin/stats`, {
-      headers: {
-        'x-user-id': '2',
-        'x-user-role': 'user'
-      }
+  await t.test('GET /api/slots/availability returns real-time slot counts', async () => {
+    const res = await fetch(`${baseUrl}/api/slots/availability`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.success, true);
+    assert.equal(typeof body.counts.total, 'number');
+    assert.equal(body.counts.total, 280); // 180 + 100
+    assert.ok(body.counts.available > 0);
+  });
+
+  await t.test('POST /api/auth/login with invalid credentials returns 401', async () => {
+    const res = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'nonexistent@wmsu.edu.ph', password: 'WrongPassword' }),
     });
-    assert.equal(userRes.status, 403);
-    const body = await userRes.json();
-    assert.match(body.message, /Admin access required/i);
+    assert.equal(res.status, 401);
+    const body = await res.json();
+    assert.equal(body.success, false);
+  });
+
+  await t.test('Protected user endpoint rejects unauthenticated request with 401', async () => {
+    const res = await fetch(`${baseUrl}/api/reservations/mine`);
+    assert.equal(res.status, 401);
+  });
+
+  await t.test('Admin dashboard rejects unauthenticated request with 401', async () => {
+    const res = await fetch(`${baseUrl}/api/admin/dashboard`);
+    assert.equal(res.status, 401);
   });
 });
