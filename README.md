@@ -110,10 +110,10 @@ The platform manages two campus parking grounds in Baliwasan, Zamboanga City:
 
 | Campus Location | Address | Sample Slots | Geographic Coordinates* | Operating Hours |
 | :--- | :--- | :--- | :--- | :--- |
-| **Campus A Parking** | Normal Road, Baliwasan | **180 Slots** (120 Regular, 10 PWD, 10 EV, 40 Motorcycle) | `6.9125° N, 122.0595° E` | Mon–Sat: 05:30 – 21:00 |
-| **Campus B Parking** | San Jose Road, Baliwasan | **100 Slots** (70 Regular, 6 PWD, 4 Reserved, 20 Motorcycle) | `6.9210° N, 122.0540° E` | Mon–Sat: 06:00 – 20:00 |
+| **Campus A Parking** | WMSU Main Campus, University Parking Lot (Museum & CED) | **180 Slots** (120 Regular, 10 PWD, 10 EV, 40 Motorcycle) | `6.9135° N, 122.0608° E` | Mon–Sat: 05:30 – 21:00 |
+| **Campus B Parking** | WMSU Campus B, San Jose Road (Science & ILS Quad) | **100 Slots** (70 Regular, 6 PWD, 4 Reserved, 20 Motorcycle) | `6.9139° N, 122.0626° E` | Mon–Sat: 06:00 – 20:00 |
 
-*\*Note: Coordinates are approximate for campus grounds and provided for map pin positioning.*
+*\*Note: Coordinates calibrated to exact university lot locations as identified on campus survey.*
 
 ---
 

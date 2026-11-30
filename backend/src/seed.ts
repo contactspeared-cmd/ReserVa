@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
@@ -113,9 +114,9 @@ async function main() {
   const zoneA = await prisma.zone.create({
     data: {
       name: 'Campus A Parking',
-      location: 'WMSU Main Campus, Normal Road, Baliwasan',
-      latitude: 6.9125,
-      longitude: 122.0595,
+      location: 'WMSU Main Campus, University Parking Lot (Museum & CED)',
+      latitude: 6.9135,
+      longitude: 122.0608,
       capacity: 180,
       allowedVehicleType: 'mixed',
       operatingHours: '05:30 - 21:00',
@@ -128,9 +129,9 @@ async function main() {
   const zoneB = await prisma.zone.create({
     data: {
       name: 'Campus B Parking',
-      location: 'WMSU Campus B, San Jose Road, Baliwasan',
-      latitude: 6.9210,
-      longitude: 122.0540,
+      location: 'WMSU Campus B, San Jose Road (Science & ILS Quad)',
+      latitude: 6.9139,
+      longitude: 122.0626,
       capacity: 100,
       allowedVehicleType: 'mixed',
       operatingHours: '06:00 - 20:00',

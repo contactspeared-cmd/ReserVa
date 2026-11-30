@@ -70,8 +70,8 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
   const totalCount = zoneSlots.length;
   const occupancyPct = totalCount > 0 ? Math.round(((totalCount - availableCount) / totalCount) * 100) : 0;
 
-  const baseLat = activeZone?.latitude || (activeCampusId === 2 ? 6.921 : 6.9125);
-  const baseLng = activeZone?.longitude || (activeCampusId === 2 ? 122.054 : 122.0595);
+  const baseLat = activeZone?.latitude || (activeCampusId === 2 ? 6.9139 : 6.9135);
+  const baseLng = activeZone?.longitude || (activeCampusId === 2 ? 122.0626 : 122.0608);
 
   useEffect(() => {
     if (!mapContainerRef.current) return;
@@ -211,6 +211,34 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
     const gateExitMarker = L.marker([startLat + 0.00010, startLng + totalLotWidth - 0.00004], { icon: gateExitIcon });
     gateExitMarker.bindPopup('<b>Gate 2 — Campus Exit</b><br/>One-way outbound lane to public road');
     facilityGroup.addLayer(gateExitMarker);
+
+    const createLandmarkPin = (lat: number, lng: number, label: string) => {
+      const pinIcon = L.divIcon({
+        html: `
+          <div style="background: rgba(255,255,255,0.92); border: 1px solid #D4D4D8; color: #18181B; font-weight: 700; font-size: 9.5px; padding: 2px 6px; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.25); white-space: nowrap; pointer-events: none;">
+            ${label}
+          </div>
+        `,
+        className: 'res-landmark-marker',
+        iconSize: [110, 20],
+        iconAnchor: [55, 10],
+      });
+      return L.marker([lat, lng], { icon: pinIcon, interactive: false });
+    };
+
+    if (isZoneA) {
+      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight * 0.95, startLng + totalLotWidth * 0.90, '🏛️ WMSU Museum'));
+      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight * 0.50, startLng + totalLotWidth + 0.00018, '🎓 College of Education'));
+      facilityGroup.addLayer(createLandmarkPin(startLat + 0.00022, startLng - 0.00010, '⚖️ College of Law'));
+      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight * 0.50, startLng - 0.00018, '🅿️ University Parking Lot'));
+      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight - 0.00018, startLng + totalLotWidth * 0.60, '🛣️ Normal Road'));
+    } else {
+      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight * 0.50, startLng - 0.00022, '🔬 College of Science & Math'));
+      facilityGroup.addLayer(createLandmarkPin(startLat + 0.00022, startLng + totalLotWidth * 0.35, '🏫 Integrated Laboratory School'));
+      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight - 0.00016, startLng + totalLotWidth * 0.25, '🕌 College of Asian Islamic Studies'));
+      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight * 0.40, startLng + totalLotWidth + 0.00018, '🏢 MSA-WMSU'));
+      facilityGroup.addLayer(createLandmarkPin(startLat + 0.00025, startLng + totalLotWidth * 0.85, '🛣️ San Jose Road'));
+    }
 
     for (let r = 2; r <= totalGridRows; r += 2) {
       const aisleLat = startLat - ((r - 1) * stallHeight + Math.floor((r - 1) / 2) * aisleWidth - aisleWidth * 0.5);
