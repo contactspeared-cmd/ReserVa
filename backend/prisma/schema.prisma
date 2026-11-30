@@ -53,9 +53,13 @@ model Zone {
   id                 Int      @id @default(autoincrement())
   name               String
   location           String
+  latitude           Float    @default(6.9125)
+  longitude          Float    @default(122.0595)
   capacity           Int
   allowedVehicleType String   @default("mixed")
   operatingHours     String   @default("05:30 - 21:00")
+  gridRows           Int      @default(10)
+  gridCols           Int      @default(18)
   status             String   @default("open")
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
@@ -72,6 +76,8 @@ model Slot {
   slotNumber   String
   vehicleType  String        @default("car")
   status       String        @default("available")
+  layoutRow    Int           @default(1)
+  layoutCol    Int           @default(1)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -84,18 +90,19 @@ model Slot {
 }
 
 model Reservation {
-  id        Int      @id @default(autoincrement())
-  userId    Int
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  vehicleId Int
-  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  slotId    Int
-  slot      Slot     @relation(fields: [slotId], references: [id], onDelete: Cascade)
-  startTime DateTime
-  endTime   DateTime
-  status    String   @default("reserved")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId     Int
+  vehicle       Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  slotId        Int
+  slot          Slot     @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  startTime     DateTime
+  endTime       DateTime
+  status        String   @default("reserved")
+  referenceCode String   @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@index([userId])
   @@index([slotId])

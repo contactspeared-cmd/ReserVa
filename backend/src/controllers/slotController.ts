@@ -20,6 +20,8 @@ export const createSlotSchema = z.object({
   slotNumber: z.string().min(1, 'Slot number is required'),
   vehicleType: z.enum(['car', 'motorcycle', 'pwd']).default('car'),
   status: z.enum(['available', 'maintenance']).default('available'),
+  layoutRow: z.number().int().optional(),
+  layoutCol: z.number().int().optional(),
 });
 
 export const bulkCreateSlotsSchema = z.object({
@@ -33,6 +35,8 @@ export const bulkCreateSlotsSchema = z.object({
 export const updateSlotSchema = z.object({
   vehicleType: z.enum(['car', 'motorcycle', 'pwd']).optional(),
   status: z.enum(['available', 'reserved', 'occupied', 'maintenance']).optional(),
+  layoutRow: z.number().int().optional(),
+  layoutCol: z.number().int().optional(),
 });
 
 export async function getSlots(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -163,7 +167,7 @@ export async function getSlotsAvailability(_req: Request, res: Response, next: N
 
 export async function createSlot(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { zoneId, slotNumber, vehicleType, status } = req.body;
+    const { zoneId, slotNumber, vehicleType, status, layoutRow, layoutCol } = req.body;
 
     const existing = await prisma.slot.findUnique({
       where: { zoneId_slotNumber: { zoneId, slotNumber } },
@@ -174,7 +178,14 @@ export async function createSlot(req: Request, res: Response, next: NextFunction
     }
 
     const slot = await prisma.slot.create({
-      data: { zoneId, slotNumber, vehicleType, status },
+      data: {
+        zoneId,
+        slotNumber,
+        vehicleType,
+        status,
+        layoutRow: layoutRow || 1,
+        layoutCol: layoutCol || 1,
+      },
     });
 
     emitSlotUpdate(slot.id, slot.status, slot.zoneId);
@@ -222,7 +233,7 @@ export async function bulkCreateSlots(req: Request, res: Response, next: NextFun
 export async function updateSlot(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const slotId = parseInt(String(req.params.id), 10);
-    const { vehicleType, status } = req.body;
+    const { vehicleType, status, layoutRow, layoutCol } = req.body;
 
     const slot = await prisma.slot.findUnique({ where: { id: slotId } });
     if (!slot) {
@@ -235,6 +246,8 @@ export async function updateSlot(req: Request, res: Response, next: NextFunction
       data: {
         ...(vehicleType && { vehicleType }),
         ...(status && { status }),
+        ...(layoutRow !== undefined && { layoutRow }),
+        ...(layoutCol !== undefined && { layoutCol }),
       },
     });
 

@@ -164,6 +164,12 @@ export async function createReservation(req: Request, res: Response, next: NextF
         throw new Error('DOUBLE_BOOKING_CONFLICT');
       }
 
+      const referenceCode =
+        'WMSU-RES-' +
+        Math.random().toString(36).substring(2, 7).toUpperCase() +
+        '-' +
+        Date.now().toString().slice(-4);
+
       const newReservation = await tx.reservation.create({
         data: {
           userId,
@@ -172,6 +178,7 @@ export async function createReservation(req: Request, res: Response, next: NextF
           startTime,
           endTime,
           status: 'reserved',
+          referenceCode,
         },
         include: {
           slot: { include: { zone: true } },

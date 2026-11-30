@@ -4,9 +4,6 @@ import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('--- Starting WMSU ReserVa Database Seed ---');
-
-  
   await prisma.auditLog.deleteMany({});
   await prisma.reservation.deleteMany({});
   await prisma.slot.deleteMany({});
@@ -16,7 +13,6 @@ async function main() {
 
   const passwordSalt = 10;
 
-  
   const adminPasswordHash = await bcrypt.hash('AdminPassword123!', passwordSalt);
   const admin = await prisma.user.create({
     data: {
@@ -31,16 +27,13 @@ async function main() {
       status: 'active',
     },
   });
-  console.log(`Created admin account: ${admin.email} (Password: AdminPassword123!)`);
 
-  
-  const userPasswordHash = await bcrypt.hash('Password123!', passwordSalt);
-
-  const student1 = await prisma.user.create({
+  const studentPasswordHash = await bcrypt.hash('StudentPassword123!', passwordSalt);
+  const student = await prisma.user.create({
     data: {
       fullName: 'Maria Clara Santos',
-      email: 'maria.santos@wmsu.edu.ph',
-      passwordHash: userPasswordHash,
+      email: 'student@wmsu.edu.ph',
+      passwordHash: studentPasswordHash,
       role: 'user',
       memberType: 'student',
       idNumber: '2022-01458',
@@ -50,251 +43,235 @@ async function main() {
     },
   });
 
-  const faculty1 = await prisma.user.create({
+  const staffPasswordHash = await bcrypt.hash('StaffPassword123!', passwordSalt);
+  const staff = await prisma.user.create({
     data: {
       fullName: 'Prof. Juan Dela Cruz',
-      email: 'juan.delacruz@wmsu.edu.ph',
-      passwordHash: userPasswordHash,
+      email: 'staff@wmsu.edu.ph',
+      passwordHash: staffPasswordHash,
       role: 'user',
       memberType: 'staff',
       idNumber: 'FAC-1998-042',
       college: 'College of Engineering',
-      phone: '09192223344',
+      phone: '09209998877',
       status: 'active',
     },
   });
 
-  const student2 = await prisma.user.create({
+  const vehicleStudentCar = await prisma.vehicle.create({
     data: {
-      fullName: 'Mark Villanueva',
-      email: 'mark.villanueva@wmsu.edu.ph',
-      passwordHash: userPasswordHash,
-      role: 'user',
-      memberType: 'student',
-      idNumber: '2023-04912',
-      college: 'College of Science and Mathematics',
-      phone: '09203334455',
-      status: 'active',
-    },
-  });
-
-  console.log('Created sample student and staff accounts (Password: Password123!)');
-
-  
-  const vehicle1 = await prisma.vehicle.create({
-    data: {
-      userId: student1.id,
-      plateNumber: 'ABC 1234',
+      userId: student.id,
+      plateNumber: 'ZAM-1234',
       type: 'car',
       make: 'Toyota',
       model: 'Vios',
       color: 'Crimson Red',
-      orCrDocument: 'sample_or_cr_abc1234.pdf',
+      orCrDocument: 'orcr_zam1234.pdf',
       verificationStatus: 'verified',
     },
   });
 
-  const vehicle2 = await prisma.vehicle.create({
+  const vehicleStudentMoto = await prisma.vehicle.create({
     data: {
-      userId: student1.id,
-      plateNumber: 'MC 9021',
+      userId: student.id,
+      plateNumber: 'MC-9999',
       type: 'motorcycle',
       make: 'Honda',
       model: 'Click 125i',
       color: 'Matte Black',
-      orCrDocument: 'sample_or_cr_mc9021.pdf',
+      orCrDocument: 'orcr_mc9999.pdf',
       verificationStatus: 'verified',
     },
   });
 
-  const vehicle3 = await prisma.vehicle.create({
+  const vehicleStudentPending = await prisma.vehicle.create({
     data: {
-      userId: faculty1.id,
-      plateNumber: 'NBC 5678',
+      userId: student.id,
+      plateNumber: 'PEND-111',
       type: 'car',
-      make: 'Mitsubishi',
-      model: 'Montero Sport',
-      color: 'Pearl White',
-      orCrDocument: 'sample_or_cr_nbc5678.pdf',
-      verificationStatus: 'verified',
-    },
-  });
-
-  const vehicle4 = await prisma.vehicle.create({
-    data: {
-      userId: student2.id,
-      plateNumber: 'XYZ 8899',
-      type: 'car',
-      make: 'Honda',
-      model: 'Civic',
-      color: 'Modern Steel',
-      orCrDocument: 'sample_or_cr_xyz8899.pdf',
+      make: 'Nissan',
+      model: 'Almera',
+      color: 'Silver',
+      orCrDocument: 'orcr_pend111.pdf',
       verificationStatus: 'pending',
     },
   });
 
-  console.log('Created sample registered vehicles (verified & pending)');
+  const vehicleStaffCar = await prisma.vehicle.create({
+    data: {
+      userId: staff.id,
+      plateNumber: 'WMSU-5678',
+      type: 'car',
+      make: 'Mitsubishi',
+      model: 'Montero Sport',
+      color: 'Pearl White',
+      orCrDocument: 'orcr_wmsu5678.pdf',
+      verificationStatus: 'verified',
+    },
+  });
 
-  
-  
   const zoneA = await prisma.zone.create({
     data: {
       name: 'Campus A Parking',
-      location: 'Main Campus, Normal Road, Baliwasan',
+      location: 'WMSU Main Campus, Normal Road, Baliwasan',
+      latitude: 6.9125,
+      longitude: 122.0595,
       capacity: 180,
       allowedVehicleType: 'mixed',
       operatingHours: '05:30 - 21:00',
+      gridRows: 10,
+      gridCols: 18,
       status: 'open',
     },
   });
 
-  
   const zoneB = await prisma.zone.create({
     data: {
       name: 'Campus B Parking',
-      location: 'Campus B, San Jose Road, Baliwasan',
+      location: 'WMSU Campus B, San Jose Road, Baliwasan',
+      latitude: 6.9210,
+      longitude: 122.0540,
       capacity: 100,
       allowedVehicleType: 'mixed',
       operatingHours: '06:00 - 20:00',
+      gridRows: 10,
+      gridCols: 10,
       status: 'open',
     },
   });
 
-  console.log(`Created Zone: ${zoneA.name} (180 slots) and ${zoneB.name} (100 slots)`);
-
-  
   const slotsAData = [];
-  
+  let indexA = 0;
   for (let i = 1; i <= 60; i++) {
     const numStr = String(i).padStart(2, '0');
     const isPwd = i <= 10;
+    const row = Math.floor(indexA / 18) + 1;
+    const col = (indexA % 18) + 1;
     slotsAData.push({
       zoneId: zoneA.id,
       slotNumber: `A1-${numStr}`,
       vehicleType: isPwd ? 'pwd' : 'car',
       status: 'available',
+      layoutRow: row,
+      layoutCol: col,
     });
+    indexA++;
   }
-  
+
   for (let i = 1; i <= 60; i++) {
     const numStr = String(i).padStart(2, '0');
+    const row = Math.floor(indexA / 18) + 1;
+    const col = (indexA % 18) + 1;
     slotsAData.push({
       zoneId: zoneA.id,
       slotNumber: `A2-${numStr}`,
       vehicleType: 'car',
       status: 'available',
+      layoutRow: row,
+      layoutCol: col,
     });
+    indexA++;
   }
-  
+
   for (let i = 1; i <= 60; i++) {
     const numStr = String(i).padStart(2, '0');
+    const row = Math.floor(indexA / 18) + 1;
+    const col = (indexA % 18) + 1;
     slotsAData.push({
       zoneId: zoneA.id,
       slotNumber: `A3-${numStr}`,
       vehicleType: 'motorcycle',
       status: 'available',
+      layoutRow: row,
+      layoutCol: col,
     });
+    indexA++;
   }
 
   await prisma.slot.createMany({ data: slotsAData });
-  console.log(`Seeded ${slotsAData.length} slots for Campus A`);
 
-  
   const slotsBData = [];
-  
+  let indexB = 0;
   for (let i = 1; i <= 50; i++) {
     const numStr = String(i).padStart(2, '0');
     const isPwd = i <= 6;
+    const row = Math.floor(indexB / 10) + 1;
+    const col = (indexB % 10) + 1;
     slotsBData.push({
       zoneId: zoneB.id,
       slotNumber: `B1-${numStr}`,
       vehicleType: isPwd ? 'pwd' : 'car',
       status: 'available',
+      layoutRow: row,
+      layoutCol: col,
     });
+    indexB++;
   }
-  
+
   for (let i = 1; i <= 50; i++) {
     const numStr = String(i).padStart(2, '0');
     const isMoto = i > 30;
+    const row = Math.floor(indexB / 10) + 1;
+    const col = (indexB % 10) + 1;
     slotsBData.push({
       zoneId: zoneB.id,
       slotNumber: `B2-${numStr}`,
       vehicleType: isMoto ? 'motorcycle' : 'car',
       status: 'available',
+      layoutRow: row,
+      layoutCol: col,
     });
+    indexB++;
   }
 
   await prisma.slot.createMany({ data: slotsBData });
-  console.log(`Seeded ${slotsBData.length} slots for Campus B`);
 
-  
-  
-  const sampleSlotA = await prisma.slot.findFirst({
-    where: { zoneId: zoneA.id, slotNumber: 'A1-15' },
-  });
-
-  const sampleSlotB = await prisma.slot.findFirst({
-    where: { zoneId: zoneB.id, slotNumber: 'B1-08' },
-  });
+  const slotA1 = await prisma.slot.findFirst({ where: { zoneId: zoneA.id, slotNumber: 'A1-01' } });
+  const slotA2 = await prisma.slot.findFirst({ where: { zoneId: zoneA.id, slotNumber: 'A1-02' } });
 
   const now = new Date();
-  const res1Start = new Date(now.getTime() - 30 * 60 * 1000); 
-  const res1End = new Date(now.getTime() + 90 * 60 * 1000); 
+  const startTime = new Date(now.getTime() + 60 * 60 * 1000);
+  const endTime = new Date(startTime.getTime() + 2 * 60 * 60 * 1000);
 
-  const res2Start = new Date(now.getTime() + 60 * 60 * 1000); 
-  const res2End = new Date(now.getTime() + 180 * 60 * 1000); 
-
-  if (sampleSlotA) {
+  if (slotA1) {
     await prisma.reservation.create({
       data: {
-        userId: student1.id,
-        vehicleId: vehicle1.id,
-        slotId: sampleSlotA.id,
-        startTime: res1Start,
-        endTime: res1End,
-        status: 'occupied',
-      },
-    });
-    await prisma.slot.update({
-      where: { id: sampleSlotA.id },
-      data: { status: 'occupied' },
-    });
-    console.log(`Seeded occupied reservation for Maria Santos on slot ${sampleSlotA.slotNumber}`);
-  }
-
-  if (sampleSlotB) {
-    await prisma.reservation.create({
-      data: {
-        userId: faculty1.id,
-        vehicleId: vehicle3.id,
-        slotId: sampleSlotB.id,
-        startTime: res2Start,
-        endTime: res2End,
+        userId: staff.id,
+        vehicleId: vehicleStaffCar.id,
+        slotId: slotA1.id,
+        startTime,
+        endTime,
         status: 'reserved',
+        referenceCode: 'WMSU-RES-2401',
       },
     });
     await prisma.slot.update({
-      where: { id: sampleSlotB.id },
+      where: { id: slotA1.id },
       data: { status: 'reserved' },
     });
-    console.log(`Seeded reserved booking for Prof. Juan Dela Cruz on slot ${sampleSlotB.slotNumber}`);
   }
 
-  
+  if (slotA2) {
+    await prisma.slot.update({
+      where: { id: slotA2.id },
+      data: { status: 'maintenance' },
+    });
+  }
+
   await prisma.auditLog.create({
     data: {
       action: 'SYSTEM_INITIALIZED',
-      details: 'WMSU ReserVa sample database initialized with Campus A & B zones and slots.',
+      details: 'WMSU ReserVa platform seeded with sample campus topology and test accounts',
       performedBy: admin.id,
     },
   });
 
-  console.log('--- Database seed completed successfully! ---');
+  console.log('Database seeded successfully.');
 }
 
 main()
   .catch((e) => {
-    console.error('Error during database seed:', e);
+    console.error(e);
     process.exit(1);
   })
   .finally(async () => {
