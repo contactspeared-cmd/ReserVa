@@ -100,6 +100,7 @@ Per accessibility guidelines, **color alone never conveys status**:
 - `.res-tabs` / `.res-tab--active`
 - `.res-table` (zebra striping, responsive overflow)
 - `<ZoneMap>`: Interactive Leaflet map card with custom WMSU marker pin
+- `<CarParkMap>`: Dedicated 2D Top-Down Architectural Blueprint & 3D Isometric View with pitch/rotation controls, live status highlighting, parking infrastructure (Gate 1 Entry boom barrier, Gate 2 Campus Exit, two-way central drive aisle), and 3D vehicle models rendered in occupied stalls.
 
 ---
 
