@@ -11,6 +11,7 @@ import { Badge } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Icon } from '../../components/common/Icon';
+import { CarParkMap } from '../../components/common/CarParkMap';
 
 export const SlotBrowserPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -20,10 +21,9 @@ export const SlotBrowserPage: React.FC = () => {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [viewMode, setViewMode] = useState<'map' | 'grid' | 'table'>('map');
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
 
-  
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [zoneId, setZoneId] = useState(searchParams.get('zoneId') || 'all');
   const [vehicleType, setVehicleType] = useState(searchParams.get('vehicleType') || 'all');
@@ -41,7 +41,7 @@ export const SlotBrowserPage: React.FC = () => {
   const fetchSlots = async () => {
     try {
       setIsLoading(true);
-      const params: any = { limit: 200 };
+      const params: any = { limit: 500 };
       if (searchQuery.trim()) params.q = searchQuery.trim();
       if (zoneId !== 'all') params.zoneId = parseInt(zoneId, 10);
       if (vehicleType !== 'all') params.vehicleType = vehicleType;
@@ -98,6 +98,7 @@ export const SlotBrowserPage: React.FC = () => {
           <Tabs
             variant="segmented"
             tabs={[
+              { id: 'map', label: 'Car Park Map', icon: 'map' },
               { id: 'grid', label: 'Grid View', icon: 'grid' },
               { id: 'table', label: 'List View', icon: 'file' },
             ]}
@@ -207,6 +208,16 @@ export const SlotBrowserPage: React.FC = () => {
             Clear Filters
           </Button>
         </div>
+      ) : viewMode === 'map' ? (
+        <CarParkMap
+          slots={slots}
+          zones={zones}
+          selectedSlot={selectedSlot}
+          onSelectSlot={(s) => setSelectedSlot(s)}
+          filterVehicleType={vehicleType}
+          filterStatus={status}
+          searchQuery={searchQuery}
+        />
       ) : viewMode === 'grid' ? (
         <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', boxShadow: 'var(--shadow-card)' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: '10px' }}>
