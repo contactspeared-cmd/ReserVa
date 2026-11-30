@@ -6,6 +6,7 @@ import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
 import { Icon } from '../../components/common/Icon';
+import { ZoneMap } from '../../components/common/ZoneMap';
 
 export const ParkingZonesPage: React.FC = () => {
   const [zones, setZones] = useState<Zone[]>([]);
@@ -45,12 +46,12 @@ export const ParkingZonesPage: React.FC = () => {
   }, [socket]);
 
   return (
-    <div className="space-y-6">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Campus Parking Zones</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>Campus Parking Zones</h1>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
             Select a designated WMSU campus zone to inspect live availability or reserve a slot
           </p>
         </div>
@@ -65,13 +66,13 @@ export const ParkingZonesPage: React.FC = () => {
 
       
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
           {[1, 2].map((n) => (
-            <div key={n} className="h-64 rounded-2xl border border-zinc-200 bg-white p-6 animate-pulse" />
+            <div key={n} style={{ height: '256px', borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', animation: 'res-pulse 1.5s ease-in-out infinite' }} />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
           {zones.map((zone) => {
             const available = zone.availableSlots ?? 0;
             const total = zone.totalSlots || zone.capacity;
@@ -82,7 +83,6 @@ export const ParkingZonesPage: React.FC = () => {
             return (
               <Card
                 key={zone.id}
-                className="flex flex-col justify-between p-6 rounded-2xl hover:shadow-md transition"
                 headerAction={
                   <Badge
                     status={isFull ? 'Occupied' : isFewLeft ? 'Maintenance' : 'Available'}
@@ -90,99 +90,109 @@ export const ParkingZonesPage: React.FC = () => {
                 }
               >
                 <div>
-                  <div className="flex items-center gap-2.5 mb-2">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FDECEE] text-[#A6192E]">
-                      <Icon name="map" className="h-5 w-5" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                    <div style={{ display: 'flex', height: '40px', width: '40px', alignItems: 'center', justifyContent: 'center', borderRadius: '12px', background: 'var(--color-primary-tint)', color: 'var(--color-primary)' }}>
+                      <Icon name="map" size={20} />
                     </div>
                     <div>
-                      <h2 className="text-lg font-extrabold tracking-tight text-zinc-900">
+                      <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>
                         {zone.name}
                       </h2>
-                      <p className="text-xs text-zinc-500 flex items-center gap-1">
-                        <Icon name="map" className="h-3 w-3" />
+                      <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '4px', margin: '2px 0 0' }}>
+                        <Icon name="map" size={12} />
                         <span>{zone.location}</span>
                       </p>
                     </div>
                   </div>
 
                   
-                  <div className="mt-5 rounded-xl bg-zinc-50 p-4 border border-zinc-100">
-                    <div className="flex justify-between items-end mb-2">
+                  <div style={{ marginTop: '20px', borderRadius: '12px', background: '#FAFAFA', padding: '16px', border: '1px solid #F4F4F5' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '8px' }}>
                       <div>
-                        <span className="text-2xl font-black text-zinc-900">{available}</span>
-                        <span className="text-xs font-semibold text-zinc-500 ml-1.5">
+                        <span style={{ fontSize: '24px', fontWeight: 900, color: 'var(--color-text)' }}>{available}</span>
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)', marginLeft: '6px' }}>
                           / {total} slots available
                         </span>
                       </div>
-                      <span className="text-xs font-bold text-zinc-600">{occupancyPct}% full</span>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#3F3F46' }}>{occupancyPct}% full</span>
                     </div>
 
                     
-                    <div className="h-2 w-full rounded-full bg-zinc-200 overflow-hidden">
+                    <div style={{ height: '8px', width: '100%', borderRadius: '999px', background: '#E4E4E7', overflow: 'hidden' }}>
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          occupancyPct > 85
-                            ? 'bg-[#A6192E]'
-                            : occupancyPct > 60
-                            ? 'bg-amber-500'
-                            : 'bg-emerald-600'
-                        }`}
-                        style={{ width: `${occupancyPct}%` }}
+                        style={{
+                          height: '100%',
+                          borderRadius: '999px',
+                          transition: 'width 0.5s',
+                          width: `${occupancyPct}%`,
+                          background: occupancyPct > 85 ? 'var(--color-primary)' : occupancyPct > 60 ? '#F59E0B' : '#059669',
+                        }}
                       />
                     </div>
 
-                    <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px] pt-2 border-t border-zinc-200/60">
+                    <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', textAlign: 'center', fontSize: '11px', paddingTop: '8px', borderTop: '1px solid rgba(228,228,231,0.6)' }}>
                       <div>
-                        <span className="block text-zinc-400">Reserved</span>
-                        <span className="font-bold text-[#A6192E]">{zone.reservedSlots ?? 0}</span>
+                        <span style={{ display: 'block', color: '#A1A1AA' }}>Reserved</span>
+                        <span style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{zone.reservedSlots ?? 0}</span>
                       </div>
                       <div>
-                        <span className="block text-zinc-400">Occupied</span>
-                        <span className="font-bold text-zinc-800">{zone.occupiedSlots ?? 0}</span>
+                        <span style={{ display: 'block', color: '#A1A1AA' }}>Occupied</span>
+                        <span style={{ fontWeight: 700, color: '#3F3F46' }}>{zone.occupiedSlots ?? 0}</span>
                       </div>
                       <div>
-                        <span className="block text-zinc-400">Maintenance</span>
-                        <span className="font-bold text-amber-700">{zone.maintenanceSlots ?? 0}</span>
+                        <span style={{ display: 'block', color: '#A1A1AA' }}>Maintenance</span>
+                        <span style={{ fontWeight: 700, color: '#B45309' }}>{zone.maintenanceSlots ?? 0}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-4 space-y-2 text-xs text-zinc-600">
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500 flex items-center gap-1.5">
-                        <Icon name="clock" className="h-3.5 w-3.5 text-zinc-400" />
+                  <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px', color: '#3F3F46' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Icon name="clock" size={14} />
                         Operating Hours:
                       </span>
-                      <span className="font-semibold text-zinc-800">{zone.operatingHours}</span>
+                      <span style={{ fontWeight: 600, color: '#3F3F46' }}>{zone.operatingHours}</span>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500 flex items-center gap-1.5">
-                        <Icon name="car" className="h-3.5 w-3.5 text-zinc-400" />
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Icon name="car" size={14} />
                         Allowed Vehicles:
                       </span>
-                      <span className="font-semibold text-zinc-800 capitalize">
+                      <span style={{ fontWeight: 600, color: '#3F3F46', textTransform: 'capitalize' }}>
                         {zone.allowedVehicleType} (Cars, Motorcycles, PWD)
                       </span>
                     </div>
                   </div>
+
+                  {zone.latitude && zone.longitude && (
+                    <ZoneMap
+                      latitude={zone.latitude}
+                      longitude={zone.longitude}
+                      zoneName={zone.name}
+                      availableSlots={available}
+                      totalSlots={total}
+                      height={140}
+                    />
+                  )}
                 </div>
 
-                <div className="mt-6 flex items-center gap-3 pt-4 border-t border-zinc-100">
+                <div style={{ marginTop: '24px', display: 'flex', alignItems: 'center', gap: '12px', paddingTop: '16px', borderTop: '1px solid #F4F4F5' }}>
                   <Button
                     variant="outline"
-                    className="flex-1"
                     icon="grid"
                     onClick={() => navigate(`/slots?zoneId=${zone.id}`)}
+                    style={{ flex: 1 }}
                   >
                     View Slot Grid
                   </Button>
                   <Button
                     variant="primary"
-                    className="flex-1"
                     icon="arrow"
                     iconPosition="right"
                     disabled={isFull}
                     onClick={() => navigate(`/reserve?zoneId=${zone.id}`)}
+                    style={{ flex: 1 }}
                   >
                     {isFull ? 'Zone Full' : 'Reserve Slot'}
                   </Button>

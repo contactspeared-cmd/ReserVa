@@ -96,26 +96,25 @@ export const AdminReservationsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
+          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>
             Reservations Management
           </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
             Monitor all campus parking bookings, time windows, and manually update status
           </p>
         </div>
       </div>
 
-      
-      <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
+      <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '16px', boxShadow: 'var(--shadow-card)' }}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             fetchReservations();
           }}
-          className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}
         >
           <Input
             placeholder="Search reference, user, or plate..."
@@ -145,7 +144,6 @@ export const AdminReservationsPage: React.FC = () => {
         </form>
       </div>
 
-      
       <Table
         isLoading={isLoading}
         columns={[
@@ -154,11 +152,11 @@ export const AdminReservationsPage: React.FC = () => {
             header: 'Reference & User',
             render: (r) => (
               <div>
-                <span className="font-mono text-xs font-bold text-[#A6192E] block">
-                  RSV-{String(r.id).padStart(5, '0')}
+                <span style={{ fontFamily: 'monospace', fontSize: '12px', fontWeight: 700, color: 'var(--color-primary)', display: 'block' }}>
+                  {r.referenceCode || `RSV-${String(r.id).padStart(5, '0')}`}
                 </span>
-                <span className="font-bold text-xs text-zinc-900 block">{r.user?.fullName}</span>
-                <span className="text-[10px] text-zinc-500 capitalize">{r.user?.memberType} · {r.user?.email}</span>
+                <span style={{ fontWeight: 700, fontSize: '12px', color: 'var(--color-text)', display: 'block' }}>{r.user?.fullName}</span>
+                <span style={{ fontSize: '10px', color: 'var(--color-text-muted)', textTransform: 'capitalize' }}>{r.user?.memberType} · {r.user?.email}</span>
               </div>
             ),
           },
@@ -167,10 +165,10 @@ export const AdminReservationsPage: React.FC = () => {
             header: 'Zone & Slot',
             render: (r) => (
               <div>
-                <span className="font-extrabold text-sm text-zinc-900 block">
+                <span style={{ fontWeight: 800, fontSize: '14px', color: 'var(--color-text)', display: 'block' }}>
                   Slot {r.slot?.slotNumber}
                 </span>
-                <span className="text-xs text-zinc-500">{r.slot?.zone?.name}</span>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{r.slot?.zone?.name}</span>
               </div>
             ),
           },
@@ -179,8 +177,8 @@ export const AdminReservationsPage: React.FC = () => {
             header: 'Vehicle',
             render: (r) => (
               <div>
-                <span className="font-bold text-xs text-zinc-900 block">{r.vehicle?.plateNumber}</span>
-                <span className="text-[11px] text-zinc-500 capitalize">
+                <span style={{ fontWeight: 700, fontSize: '12px', color: 'var(--color-text)', display: 'block' }}>{r.vehicle?.plateNumber}</span>
+                <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'capitalize' }}>
                   {r.vehicle?.model ? `${r.vehicle.model}` : 'Vehicle'} {r.vehicle?.color ? `(${r.vehicle.color})` : ''}
                 </span>
               </div>
@@ -193,11 +191,11 @@ export const AdminReservationsPage: React.FC = () => {
               const start = new Date(r.startTime);
               const end = new Date(r.endTime);
               return (
-                <div className="text-xs">
-                  <span className="font-semibold text-zinc-800 block">
+                <div style={{ fontSize: '12px' }}>
+                  <span style={{ fontWeight: 600, color: '#3F3F46', display: 'block' }}>
                     {start.toLocaleDateString([], { month: 'short', day: 'numeric' })}
                   </span>
-                  <span className="text-zinc-500">
+                  <span style={{ color: 'var(--color-text-muted)' }}>
                     {start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
@@ -230,12 +228,11 @@ export const AdminReservationsPage: React.FC = () => {
         keyExtractor={(r) => String(r.id)}
       />
 
-      
       {selectedRes && (
         <Modal
           isOpen={!!selectedRes}
           onClose={() => setSelectedRes(null)}
-          title={`Update Status: RSV-${String(selectedRes.id).padStart(5, '0')}`}
+          title={`Update Status: ${selectedRes.referenceCode || `RSV-${String(selectedRes.id).padStart(5, '0')}`}`}
           subtitle={`User: ${selectedRes.user?.fullName} · Slot: ${selectedRes.slot?.slotNumber}`}
           footer={
             <>
@@ -248,7 +245,7 @@ export const AdminReservationsPage: React.FC = () => {
             </>
           }
         >
-          <div className="space-y-4">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <Select
               label="Select New Reservation Status *"
               value={newStatus}
@@ -260,7 +257,7 @@ export const AdminReservationsPage: React.FC = () => {
                 { value: 'cancelled', label: 'Cancelled' },
               ]}
             />
-            <p className="text-xs text-zinc-500">
+            <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', margin: 0 }}>
               Note: Updating status to "Occupied" locks the slot. Updating to "Expired" or "Cancelled" immediately releases the slot back to Available status for other campus users.
             </p>
           </div>

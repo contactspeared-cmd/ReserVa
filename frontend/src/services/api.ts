@@ -41,6 +41,10 @@ export interface Zone {
   id: number;
   name: string;
   location: string;
+  latitude?: number;
+  longitude?: number;
+  gridRows?: number;
+  gridCols?: number;
   capacity: number;
   allowedVehicleType: 'car' | 'motorcycle' | 'mixed';
   operatingHours: string;
@@ -58,6 +62,8 @@ export interface Slot {
   zoneId: number;
   slotNumber: string;
   vehicleType: 'car' | 'motorcycle' | 'pwd';
+  layoutRow?: number;
+  layoutCol?: number;
   status: 'available' | 'reserved' | 'occupied' | 'maintenance';
   isAvailableInWindow?: boolean;
   zone?: {
@@ -69,6 +75,7 @@ export interface Slot {
 
 export interface Reservation {
   id: number;
+  referenceCode?: string;
   userId: number;
   vehicleId: number;
   slotId: number;

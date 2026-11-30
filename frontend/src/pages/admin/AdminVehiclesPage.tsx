@@ -80,19 +80,18 @@ export const AdminVehiclesPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
+          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>
             Vehicle Verification Queue
           </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
             Review submitted LTO OR/CR documents and grant parking authorization
           </p>
         </div>
       </div>
 
-      
       <Tabs
         tabs={[
           { id: 'pending', label: 'Pending Review' },
@@ -104,14 +103,13 @@ export const AdminVehiclesPage: React.FC = () => {
         onChange={setActiveTab}
       />
 
-      
-      <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
+      <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '16px', boxShadow: 'var(--shadow-card)' }}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             fetchVehicles();
           }}
-          className="flex gap-2 max-w-md"
+          style={{ display: 'flex', gap: '8px', maxWidth: '440px' }}
         >
           <Input
             placeholder="Search plate, owner, or email..."
@@ -125,7 +123,6 @@ export const AdminVehiclesPage: React.FC = () => {
         </form>
       </div>
 
-      
       <Table
         isLoading={isLoading}
         columns={[
@@ -134,8 +131,8 @@ export const AdminVehiclesPage: React.FC = () => {
             header: 'Plate & Model',
             render: (v) => (
               <div>
-                <span className="font-extrabold text-sm text-zinc-900 block">{v.plateNumber}</span>
-                <span className="text-xs text-zinc-500 capitalize">
+                <span style={{ fontWeight: 800, fontSize: '14px', color: 'var(--color-text)', display: 'block' }}>{v.plateNumber}</span>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', textTransform: 'capitalize' }}>
                   {v.type} {v.make ? `· ${v.make}` : ''} {v.model ? v.model : ''}
                 </span>
               </div>
@@ -146,9 +143,9 @@ export const AdminVehiclesPage: React.FC = () => {
             header: 'Registered Owner',
             render: (v) => (
               <div>
-                <span className="font-bold text-xs text-zinc-900 block">{v.user?.fullName}</span>
-                <span className="text-[11px] text-zinc-500 block">
-                  {v.user?.email} · <span className="capitalize">{v.user?.memberType}</span>
+                <span style={{ fontWeight: 700, fontSize: '12px', color: 'var(--color-text)', display: 'block' }}>{v.user?.fullName}</span>
+                <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', display: 'block' }}>
+                  {v.user?.email} · <span style={{ textTransform: 'capitalize' }}>{v.user?.memberType}</span>
                 </span>
               </div>
             ),
@@ -168,7 +165,7 @@ export const AdminVehiclesPage: React.FC = () => {
                     View Document
                   </Button>
                 ) : (
-                  <span className="text-xs text-zinc-400 italic">No document</span>
+                  <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', fontStyle: 'italic' }}>No document</span>
                 )}
               </div>
             ),
@@ -188,7 +185,7 @@ export const AdminVehiclesPage: React.FC = () => {
                   }
                 />
                 {v.rejectionReason && (
-                  <p className="mt-1 text-[11px] text-[#7A1020] max-w-xs truncate" title={v.rejectionReason}>
+                  <p style={{ marginTop: '4px', fontSize: '11px', color: 'var(--color-primary-dark)', maxWidth: '300px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={v.rejectionReason}>
                     Reason: {v.rejectionReason}
                   </p>
                 )}
@@ -199,7 +196,7 @@ export const AdminVehiclesPage: React.FC = () => {
             key: 'actions',
             header: 'Actions',
             render: (v) => (
-              <div className="flex items-center gap-2">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 {v.verificationStatus !== 'verified' && (
                   <Button
                     variant="primary"
@@ -233,7 +230,6 @@ export const AdminVehiclesPage: React.FC = () => {
         keyExtractor={(v) => String(v.id)}
       />
 
-      
       {viewDocVehicle && (
         <Modal
           isOpen={!!viewDocVehicle}
@@ -246,28 +242,29 @@ export const AdminVehiclesPage: React.FC = () => {
             </Button>
           }
         >
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-6 text-center space-y-3">
-            <Icon name="file" className="mx-auto h-12 w-12 text-[#A6192E]" />
-            <h4 className="font-bold text-sm text-zinc-900">{viewDocVehicle.orCrDocument}</h4>
-            <p className="text-xs text-zinc-500">
+          <div style={{ borderRadius: '12px', border: '1px solid var(--color-border)', background: '#FAFAFA', padding: '24px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', color: 'var(--color-primary)' }}>
+              <Icon name="file" size={48} />
+            </div>
+            <h4 style={{ fontWeight: 700, fontSize: '14px', color: 'var(--color-text)', margin: 0 }}>{viewDocVehicle.orCrDocument}</h4>
+            <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', margin: 0 }}>
               Official Land Transportation Office (LTO) Certificate of Registration & Official Receipt on file.
             </p>
-            <div className="pt-2">
+            <div style={{ paddingTop: '8px' }}>
               <a
                 href={`http://localhost:5000/uploads/${viewDocVehicle.orCrDocument}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#A6192E] hover:underline"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--color-primary)', textDecoration: 'none' }}
               >
                 <span>Open Raw Document in New Tab</span>
-                <Icon name="arrow" className="h-3 w-3" />
+                <Icon name="arrow" size={12} />
               </a>
             </div>
           </div>
         </Modal>
       )}
 
-      
       {rejectVehicle && (
         <Modal
           isOpen={!!rejectVehicle}
@@ -285,7 +282,7 @@ export const AdminVehiclesPage: React.FC = () => {
             </>
           }
         >
-          <form onSubmit={handleRejectSubmit} className="space-y-3">
+          <form onSubmit={handleRejectSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <Input
               label="Rejection Reason *"
               placeholder="e.g. Expired OR/CR document, unreadable plate number"
@@ -293,7 +290,7 @@ export const AdminVehiclesPage: React.FC = () => {
               onChange={(e) => setRejectionReason(e.target.value)}
               required
             />
-            <p className="text-[11px] text-zinc-500">
+            <p style={{ fontSize: '11px', color: 'var(--color-text-muted)', margin: 0 }}>
               The user will see this explanation on their My Vehicles screen so they can re-upload valid documents.
             </p>
           </form>

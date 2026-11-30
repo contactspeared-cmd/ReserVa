@@ -15,39 +15,38 @@ export const UserLayout: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F7F8] pb-16 md:pb-0">
+    <div className="res-app-container">
       <Navbar />
 
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main className="res-main-content">
         <Outlet />
       </main>
 
-      
-      <footer className="border-t border-zinc-200 bg-white py-6 text-center text-xs text-zinc-500">
-        <div className="mx-auto max-w-7xl px-4">
-          <p>© 2026 Western Mindanao State University · WMSU ReserVa Campus Parking</p>
-          <p className="mt-1 text-[11px] text-zinc-400">
-            Baliwasan, Zamboanga City, Philippines · Fighting Crimsons Identity
-          </p>
-        </div>
+      <footer style={{
+        borderTop: '1px solid var(--color-border)',
+        backgroundColor: 'var(--color-surface)',
+        padding: '24px 16px',
+        textAlign: 'center',
+        fontSize: '12px',
+        color: 'var(--color-text-muted)',
+      }}>
+        <p>© 2026 Western Mindanao State University · WMSU ReserVa Campus Parking</p>
+        <p style={{ marginTop: '4px', fontSize: '11px', color: '#A1A1AA' }}>
+          Baliwasan, Zamboanga City, Philippines · Fighting Crimsons
+        </p>
       </footer>
 
-      
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 flex h-16 items-center justify-around border-t border-zinc-200 bg-white/95 backdrop-blur-xs px-2 shadow-lg">
+      <nav className="res-user-bottomnav">
         {mobileTabs.map((tab) => {
           const isActive = location.pathname === tab.to;
           return (
             <Link
               key={tab.to}
               to={tab.to}
-              className={`flex flex-col items-center justify-center min-h-[44px] min-w-[56px] select-none ${
-                isActive ? 'text-[#A6192E]' : 'text-zinc-500 hover:text-zinc-900'
-              }`}
+              className={`res-bottomnav-item ${isActive ? 'res-bottomnav-item--active' : ''}`}
             >
-              <Icon name={tab.icon} className="h-5 w-5" />
-              <span className={`text-[10px] mt-0.5 ${isActive ? 'font-black' : 'font-medium'}`}>
-                {tab.label}
-              </span>
+              <Icon name={tab.icon} size={20} />
+              <span>{tab.label}</span>
             </Link>
           );
         })}

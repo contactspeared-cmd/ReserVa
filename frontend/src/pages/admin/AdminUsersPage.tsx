@@ -59,24 +59,23 @@ export const AdminUsersPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">User Management</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>User Management</h1>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
             Registered students, faculty, and staff campus accounts and access control
           </p>
         </div>
       </div>
 
-      
-      <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
+      <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '16px', boxShadow: 'var(--shadow-card)' }}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             fetchUsers();
           }}
-          className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}
         >
           <Input
             placeholder="Search name, email, or ID..."
@@ -105,7 +104,6 @@ export const AdminUsersPage: React.FC = () => {
         </form>
       </div>
 
-      
       <Table
         isLoading={isLoading}
         columns={[
@@ -114,8 +112,8 @@ export const AdminUsersPage: React.FC = () => {
             header: 'User Name & Email',
             render: (u) => (
               <div>
-                <span className="font-bold text-sm text-zinc-900 block">{u.fullName}</span>
-                <span className="text-xs text-zinc-500">{u.email}</span>
+                <span style={{ fontWeight: 700, fontSize: '14px', color: 'var(--color-text)', display: 'block' }}>{u.fullName}</span>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{u.email}</span>
               </div>
             ),
           },
@@ -123,7 +121,7 @@ export const AdminUsersPage: React.FC = () => {
             key: 'memberType',
             header: 'Member Type',
             render: (u) => (
-              <span className="inline-block rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-zinc-700">
+              <span style={{ display: 'inline-block', borderRadius: '6px', background: '#F4F4F5', padding: '2px 8px', fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#3F3F46' }}>
                 {u.memberType}
               </span>
             ),
@@ -132,9 +130,9 @@ export const AdminUsersPage: React.FC = () => {
             key: 'college',
             header: 'College / ID',
             render: (u) => (
-              <div className="text-xs">
-                <span className="font-medium text-zinc-800 block">{u.college || '—'}</span>
-                <span className="text-zinc-400 font-mono">{u.idNumber || '—'}</span>
+              <div style={{ fontSize: '12px' }}>
+                <span style={{ fontWeight: 500, color: '#3F3F46', display: 'block' }}>{u.college || '—'}</span>
+                <span style={{ color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>{u.idNumber || '—'}</span>
               </div>
             ),
           },
@@ -142,7 +140,7 @@ export const AdminUsersPage: React.FC = () => {
             key: 'role',
             header: 'System Role',
             render: (u) => (
-              <span className={`text-xs font-bold uppercase tracking-wider ${u.role === 'admin' ? 'text-[#A6192E]' : 'text-zinc-500'}`}>
+              <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: u.role === 'admin' ? 'var(--color-primary)' : 'var(--color-text-muted)' }}>
                 {u.role}
               </span>
             ),

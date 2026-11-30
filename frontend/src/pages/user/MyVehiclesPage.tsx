@@ -97,12 +97,11 @@ export const MyVehiclesPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">My Vehicles</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>My Vehicles</h1>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
             Registered vehicles for WMSU campus parking access (Max 3 vehicles)
           </p>
         </div>
@@ -119,46 +118,47 @@ export const MyVehiclesPage: React.FC = () => {
         </Button>
       </div>
 
-      
-      <div className="rounded-xl border border-zinc-200 bg-white p-4 text-xs text-zinc-600 flex items-start gap-3 shadow-xs">
-        <Icon name="shield" className="h-5 w-5 text-[#A6192E] shrink-0 mt-0.5" />
+      <div style={{ borderRadius: '12px', border: '1px solid var(--color-border)', background: '#fff', padding: '16px', fontSize: '12px', color: '#52525B', display: 'flex', alignItems: 'flex-start', gap: '12px', boxShadow: 'var(--shadow-card)' }}>
+        <div style={{ color: 'var(--color-primary)', marginTop: '2px', flexShrink: 0 }}>
+          <Icon name="shield" size={20} />
+        </div>
         <div>
-          <span className="font-bold text-zinc-900">Vehicle Verification Policy:</span>
-          <p className="mt-0.5 leading-relaxed">
-            Per campus security policy, only <span className="font-semibold text-emerald-700">Verified</span> vehicles with an approved LTO OR/CR document are permitted to reserve and enter campus parking slots. Unverified or rejected vehicles cannot make reservations.
+          <span style={{ fontWeight: 700, color: 'var(--color-text)', display: 'block' }}>Vehicle Verification Policy:</span>
+          <p style={{ marginTop: '2px', lineHeight: 1.5, margin: 0 }}>
+            Per campus security policy, only <span style={{ fontWeight: 600, color: '#15803D' }}>Verified</span> vehicles with an approved LTO OR/CR document are permitted to reserve and enter campus parking slots. Unverified or rejected vehicles cannot make reservations.
           </p>
         </div>
       </div>
 
-      
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
           {[1, 2].map((n) => (
-            <div key={n} className="h-44 rounded-xl border border-zinc-200 bg-white p-5 animate-pulse" />
+            <div key={n} style={{ height: '176px', borderRadius: '12px', border: '1px solid var(--color-border)', background: '#fff', padding: '20px', animation: 'res-pulse 1.5s ease-in-out infinite' }} />
           ))}
         </div>
       ) : vehicles.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center">
-          <Icon name="car" className="mx-auto h-10 w-10 text-zinc-300 mb-3" />
-          <h3 className="text-base font-bold text-zinc-800">No vehicles registered yet</h3>
-          <p className="mt-1 text-xs text-zinc-500 max-w-sm mx-auto">
+        <div style={{ borderRadius: 'var(--radius-card)', border: '1px dashed var(--color-border)', background: '#fff', padding: '48px', textAlign: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px', color: 'var(--color-border)' }}>
+            <Icon name="car" size={40} />
+          </div>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#27272A', margin: 0 }}>No vehicles registered yet</h3>
+          <p style={{ marginTop: '4px', fontSize: '12px', color: 'var(--color-text-muted)', maxWidth: '380px', marginInline: 'auto' }}>
             You must register your car or motorcycle and upload its OR/CR document before you can reserve a parking slot.
           </p>
           <Button
             variant="primary"
             icon="plus"
-            className="mt-5"
+            style={{ marginTop: '20px' }}
             onClick={() => setIsAddModalOpen(true)}
           >
             Register Your Vehicle Now
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
           {vehicles.map((v) => (
             <Card
               key={v.id}
-              className="relative flex flex-col justify-between"
               headerAction={
                 <Badge
                   status={
@@ -172,53 +172,52 @@ export const MyVehiclesPage: React.FC = () => {
               }
             >
               <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700">
-                    <Icon name={v.type === 'motorcycle' ? 'motorcycle' : 'car'} className="h-5 w-5" />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                  <div style={{ display: 'flex', height: '36px', width: '36px', alignItems: 'center', justifyContent: 'center', borderRadius: '8px', background: '#F4F4F5', color: '#3F3F46' }}>
+                    <Icon name={v.type === 'motorcycle' ? 'motorcycle' : 'car'} size={20} />
                   </div>
                   <div>
-                    <h3 className="text-base font-extrabold tracking-tight text-zinc-900">
+                    <h3 style={{ fontSize: '16px', fontWeight: 900, color: 'var(--color-text)', margin: 0 }}>
                       {v.plateNumber}
                     </h3>
-                    <p className="text-[11px] font-medium text-zinc-500 capitalize">
+                    <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--color-text-muted)', textTransform: 'capitalize', margin: 0 }}>
                       {v.type} {v.make ? `· ${v.make}` : ''} {v.model ? v.model : ''}
                     </p>
                   </div>
                 </div>
 
-                <div className="space-y-1.5 pt-2 text-xs text-zinc-600 border-t border-zinc-100">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', paddingTop: '8px', fontSize: '12px', color: '#52525B', borderTop: '1px solid #F4F4F5' }}>
                   {v.color && (
-                    <div className="flex justify-between">
-                      <span className="text-zinc-400">Color:</span>
-                      <span className="font-medium text-zinc-800">{v.color}</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--color-text-muted)' }}>Color:</span>
+                      <span style={{ fontWeight: 500, color: 'var(--color-text)' }}>{v.color}</span>
                     </div>
                   )}
-                  <div className="flex justify-between">
-                    <span className="text-zinc-400">OR/CR Document:</span>
-                    <span className="font-medium text-zinc-800">
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--color-text-muted)' }}>OR/CR Document:</span>
+                    <span style={{ fontWeight: 500, color: 'var(--color-text)' }}>
                       {v.orCrDocument ? 'Uploaded (PDF/Image)' : 'None'}
                     </span>
                   </div>
                 </div>
 
-                
                 {v.verificationStatus === 'rejected' && v.rejectionReason && (
-                  <div className="mt-3 rounded-lg border border-[#EBC5CB] bg-[#FDECEE] p-2.5 text-xs text-[#7A1020]">
-                    <span className="font-bold">Rejection Reason:</span>
-                    <p className="mt-0.5">{v.rejectionReason}</p>
+                  <div style={{ marginTop: '12px', borderRadius: '8px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '10px', fontSize: '12px', color: 'var(--color-primary-dark)' }}>
+                    <span style={{ fontWeight: 700 }}>Rejection Reason:</span>
+                    <p style={{ margin: '2px 0 0 0' }}>{v.rejectionReason}</p>
                   </div>
                 )}
               </div>
 
-              <div className="mt-5 flex items-center justify-between border-t border-zinc-100 pt-3">
-                <span className="text-[11px] text-zinc-400">
+              <div style={{ marginTop: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid #F4F4F5', paddingTop: '12px' }}>
+                <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
                   Added on {new Date(v.createdAt).toLocaleDateString()}
                 </span>
                 <Button
                   variant="ghost"
                   size="sm"
                   icon="trash"
-                  className="text-red-600 hover:bg-red-50"
+                  style={{ color: 'var(--color-primary)' }}
                   onClick={() => handleDeleteVehicle(v.id, v.plateNumber)}
                 >
                   Remove
@@ -229,7 +228,6 @@ export const MyVehiclesPage: React.FC = () => {
         </div>
       )}
 
-      
       <Modal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
@@ -246,14 +244,14 @@ export const MyVehiclesPage: React.FC = () => {
           </>
         }
       >
-        <form onSubmit={handleAddVehicle} className="space-y-4">
+        <form onSubmit={handleAddVehicle} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {formError && (
-            <div className="rounded-lg border border-[#EBC5CB] bg-[#FDECEE] p-3 text-xs text-[#7A1020]">
+            <div style={{ borderRadius: '8px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '12px', fontSize: '12px', color: 'var(--color-primary-dark)' }}>
               {formError}
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
             <Input
               label="Plate Number *"
               placeholder="e.g. ABC 1234"
@@ -273,7 +271,7 @@ export const MyVehiclesPage: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px' }}>
             <Input
               label="Make"
               placeholder="e.g. Toyota"
@@ -295,23 +293,23 @@ export const MyVehiclesPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-700">
+            <label style={{ marginBottom: '6px', display: 'block', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#3F3F46' }}>
               Upload LTO OR/CR Document *
             </label>
-            <div className="rounded-xl border border-dashed border-zinc-300 p-4 text-center hover:border-[#A6192E] transition">
+            <div style={{ borderRadius: '12px', border: '1px dashed var(--color-border)', padding: '16px', textAlign: 'center' }}>
               <input
                 type="file"
                 id="orCrFile"
                 accept=".pdf,.png,.jpg,.jpeg"
                 onChange={(e) => setOrCrFile(e.target.files?.[0] || null)}
-                className="hidden"
+                style={{ display: 'none' }}
               />
-              <label htmlFor="orCrFile" className="cursor-pointer">
-                <Icon name="file" className="mx-auto h-8 w-8 text-zinc-400 mb-1.5" />
-                <span className="text-xs font-semibold text-[#A6192E]">
+              <label htmlFor="orCrFile" style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                <Icon name="file" size={32} />
+                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-primary)' }}>
                   {orCrFile ? orCrFile.name : 'Click to select OR/CR file (PDF or Image)'}
                 </span>
-                <p className="text-[10px] text-zinc-400 mt-1">Maximum file size: 10MB</p>
+                <p style={{ fontSize: '10px', color: 'var(--color-text-muted)', margin: 0 }}>Maximum file size: 10MB</p>
               </label>
             </div>
           </div>

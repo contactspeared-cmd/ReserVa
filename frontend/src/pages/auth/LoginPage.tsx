@@ -18,7 +18,6 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setError(null);
     setIsLoading(true);
-
     try {
       const user = await login(email, password);
       if (user.role === 'admin') {
@@ -33,90 +32,102 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const setDemoCredentials = (role: 'student' | 'admin') => {
-    if (role === 'student') {
-      setEmail('maria.santos@wmsu.edu.ph');
-      setPassword('Password123!');
-    } else {
-      setEmail('admin@wmsu.edu.ph');
-      setPassword('AdminPassword123!');
-    }
+  const setDemo = (role: 'student' | 'staff' | 'admin') => {
+    const creds = {
+      student: { email: 'student@wmsu.edu.ph', password: 'StudentPassword123!' },
+      staff: { email: 'staff@wmsu.edu.ph', password: 'StaffPassword123!' },
+      admin: { email: 'admin@wmsu.edu.ph', password: 'AdminPassword123!' },
+    };
+    setEmail(creds[role].email);
+    setPassword(creds[role].password);
     setError(null);
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F7F7F8] px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm">
-        <div className="text-center mb-8">
-          <div className="inline-block mb-3">
-            <Logo />
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--color-background)', padding: '24px 16px' }}>
+      <div style={{ width: '100%', maxWidth: '440px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '32px' }}>
+          <div style={{ display: 'inline-block', marginBottom: '12px' }}>
+            <Logo size="lg" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Sign in to ReserVa</h1>
-          <p className="mt-1 text-xs text-zinc-500">
-            Western Mindanao State University Campus Parking System
-          </p>
-        </div>
-
-        {error && (
-          <div className="mb-6 rounded-xl border border-[#EBC5CB] bg-[#FDECEE] p-3.5 text-xs text-[#7A1020] flex items-center gap-2">
-            <span className="font-semibold">{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            label="WMSU Email Address"
-            type="email"
-            placeholder="e.g. maria.santos@wmsu.edu.ph"
-            leftIcon="user"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-
-          <Input
-            label="Password"
-            type="password"
-            placeholder="••••••••"
-            leftIcon="shield"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-
-          <Button type="submit" variant="primary" className="w-full mt-2" isLoading={isLoading}>
+          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>
             Sign In
-          </Button>
-        </form>
-
-        
-        <div className="mt-6 border-t border-zinc-100 pt-5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 text-center mb-2.5">
-            Quick Demo Sign-In
+          </h1>
+          <p style={{ marginTop: '6px', fontSize: '13px', color: 'var(--color-text-muted)' }}>
+            Western Mindanao State University · Campus Parking Reservation
           </p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setDemoCredentials('student')}
-              className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 transition"
-            >
-              🎓 Student Demo
-            </button>
-            <button
-              type="button"
-              onClick={() => setDemoCredentials('admin')}
-              className="rounded-lg border border-red-200 bg-[#FDECEE] px-3 py-2 text-xs font-semibold text-[#A6192E] hover:bg-red-100 transition"
-            >
-              🛡️ Admin Demo
-            </button>
-          </div>
         </div>
 
-        <div className="mt-6 text-center text-xs text-zinc-500">
-          Don't have an account yet?{' '}
-          <Link to="/register" className="font-bold text-[#A6192E] hover:underline">
-            Register here
-          </Link>
+        <div className="res-card">
+          {error && (
+            <div style={{
+              marginBottom: '20px',
+              padding: '12px 16px',
+              borderRadius: 'var(--radius-input)',
+              backgroundColor: 'var(--color-status-rejected-bg)',
+              border: '1px solid var(--color-status-rejected-border)',
+              color: 'var(--color-status-rejected)',
+              fontSize: '13px',
+              fontWeight: 500,
+            }}>
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit}>
+            <Input
+              label="WMSU Email Address"
+              type="email"
+              placeholder="e.g. student@wmsu.edu.ph"
+              leftIcon="user"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <Input
+              label="Password"
+              type="password"
+              placeholder="••••••••"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              isLoading={isLoading}
+              style={{ width: '100%', marginTop: '8px' }}
+            >
+              Sign In to ReserVa
+            </Button>
+          </form>
+
+          <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--color-border)' }}>
+            <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', textAlign: 'center', marginBottom: '10px' }}>
+              Demo credentials (click to fill):
+            </p>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {(['student', 'staff', 'admin'] as const).map((role) => (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => setDemo(role)}
+                  className="res-chip"
+                  style={{ flex: 1, justifyContent: 'center' }}
+                >
+                  {role.charAt(0).toUpperCase() + role.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <p style={{ marginTop: '20px', textAlign: 'center', fontSize: '13px', color: 'var(--color-text-muted)' }}>
+            Don't have an account?{' '}
+            <Link to="/register" style={{ color: 'var(--color-primary)', fontWeight: 600, textDecoration: 'none' }}>
+              Register here
+            </Link>
+          </p>
         </div>
       </div>
     </div>

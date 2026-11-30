@@ -80,12 +80,11 @@ export const MyReservationsPage: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6">
-      
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">My Reservations</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>My Reservations</h1>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
             View your campus parking booking history, active passes, and schedule
           </p>
         </div>
@@ -98,7 +97,6 @@ export const MyReservationsPage: React.FC = () => {
         </Button>
       </div>
 
-      
       <Tabs
         tabs={[
           { id: 'all', label: 'All Bookings', count: reservations.length },
@@ -122,32 +120,33 @@ export const MyReservationsPage: React.FC = () => {
         onChange={setActiveTab}
       />
 
-      
       {isLoading ? (
-        <div className="space-y-4">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {[1, 2].map((n) => (
-            <div key={n} className="h-40 rounded-2xl border border-zinc-200 bg-white p-6 animate-pulse" />
+            <div key={n} style={{ height: '160px', borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', animation: 'res-pulse 1.5s ease-in-out infinite' }} />
           ))}
         </div>
       ) : filteredReservations.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center">
-          <Icon name="ticket" className="mx-auto h-10 w-10 text-zinc-300 mb-2" />
-          <h3 className="text-sm font-bold text-zinc-800">No reservations in this category</h3>
-          <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
+        <div style={{ borderRadius: 'var(--radius-card)', border: '1px dashed var(--color-border)', background: '#fff', padding: '48px', textAlign: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px', color: 'var(--color-border)' }}>
+            <Icon name="ticket" size={40} />
+          </div>
+          <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#27272A', margin: 0 }}>No reservations in this category</h3>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '4px', maxWidth: '380px', marginInline: 'auto' }}>
             Book an available slot at Campus A or Campus B parking grounds.
           </p>
           <Button
             variant="primary"
             icon="plus"
             size="sm"
-            className="mt-4"
+            style={{ marginTop: '16px' }}
             onClick={() => navigate('/reserve')}
           >
             Reserve a Slot
           </Button>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {filteredReservations.map((res) => {
             const startTime = new Date(res.startTime);
             const endTime = new Date(res.endTime);
@@ -156,47 +155,46 @@ export const MyReservationsPage: React.FC = () => {
             return (
               <Card
                 key={res.id}
-                className="p-5 rounded-2xl"
                 headerAction={<Badge status={res.status} />}
               >
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
                   <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-mono font-bold text-[#A6192E]">
-                        RSV-{String(res.id).padStart(5, '0')}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                      <span style={{ fontSize: '12px', fontFamily: 'monospace', fontWeight: 700, color: 'var(--color-primary)' }}>
+                        {res.referenceCode || `RSV-${String(res.id).padStart(5, '0')}`}
                       </span>
-                      <span className="text-zinc-300">·</span>
-                      <span className="text-xs font-semibold text-zinc-500">
+                      <span style={{ color: '#D4D4D8' }}>·</span>
+                      <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>
                         {res.slot?.zone?.name || 'Campus Zone'}
                       </span>
                     </div>
 
-                    <div className="flex items-baseline gap-3">
-                      <span className="text-xl font-black text-zinc-900">
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
+                      <span style={{ fontSize: '20px', fontWeight: 900, color: 'var(--color-text)' }}>
                         Slot {res.slot?.slotNumber}
                       </span>
-                      <span className="text-xs font-bold text-zinc-600 bg-zinc-100 px-2 py-0.5 rounded-md">
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#52525B', background: '#F4F4F5', padding: '2px 8px', borderRadius: '6px' }}>
                         {res.vehicle?.plateNumber} ({res.vehicle?.model || res.vehicle?.type})
                       </span>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-zinc-600">
-                      <span className="flex items-center gap-1.5 font-medium">
-                        <Icon name="calendar" className="h-4 w-4 text-zinc-400" />
+                    <div style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px', fontSize: '12px', color: '#52525B' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 500 }}>
+                        <Icon name="calendar" size={16} />
                         {startTime.toLocaleDateString('en-US', {
                           weekday: 'short',
                           month: 'short',
                           day: 'numeric',
                         })}
                       </span>
-                      <span className="flex items-center gap-1.5 font-medium">
-                        <Icon name="clock" className="h-4 w-4 text-zinc-400" />
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 500 }}>
+                        <Icon name="clock" size={16} />
                         {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-end md:self-center">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     {isCanCancel && (
                       <Button
                         variant="danger"
@@ -209,16 +207,15 @@ export const MyReservationsPage: React.FC = () => {
                   </div>
                 </div>
 
-                
                 {res.status === 'reserved' && (
-                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 flex items-center justify-between">
-                    <span className="flex items-center gap-2">
-                      <Icon name="clock" className="h-4 w-4 text-amber-700 shrink-0" />
+                  <div style={{ marginTop: '16px', borderRadius: '12px', border: '1px solid #FDE68A', background: 'rgba(254, 243, 199, 0.7)', padding: '12px', fontSize: '12px', color: '#78350F', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Icon name="clock" size={16} />
                       <span>
                         <strong>15-Minute Grace Period:</strong> You must arrive and park within 15 minutes of {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.
                       </span>
                     </span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 shrink-0 ml-2">
+                    <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#92400E' }}>
                       Arrival Window
                     </span>
                   </div>
@@ -229,7 +226,6 @@ export const MyReservationsPage: React.FC = () => {
         </div>
       )}
 
-      
       <Modal
         isOpen={!!cancelModalId}
         onClose={() => setCancelModalId(null)}
@@ -250,7 +246,7 @@ export const MyReservationsPage: React.FC = () => {
           </>
         }
       >
-        <p className="text-sm text-zinc-600">
+        <p style={{ fontSize: '14px', color: '#52525B', margin: 0 }}>
           Are you sure you want to cancel this reservation? The slot will be immediately released back to the campus pool for other students and staff.
         </p>
       </Modal>

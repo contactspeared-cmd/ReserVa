@@ -155,15 +155,15 @@ export const AdminSlotsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Slot Management</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>Slot Management</h1>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
             Configure individual parking slots, run bulk additions, and toggle maintenance status
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Button
             variant="secondary"
             icon="plus"
@@ -181,9 +181,8 @@ export const AdminSlotsPage: React.FC = () => {
         </div>
       </div>
 
-      
-      <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
-        <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '16px', boxShadow: 'var(--shadow-card)' }}>
+        <form onSubmit={handleSearchSubmit} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
           <Input
             placeholder="Search slot number..."
             leftIcon="search"
@@ -212,7 +211,6 @@ export const AdminSlotsPage: React.FC = () => {
         </form>
       </div>
 
-      
       <Table
         isLoading={isLoading}
         columns={[
@@ -226,7 +224,7 @@ export const AdminSlotsPage: React.FC = () => {
             key: 'vehicleType',
             header: 'Type',
             render: (s) => (
-              <span className="capitalize font-medium text-xs">
+              <span style={{ textTransform: 'capitalize', fontWeight: 500, fontSize: '12px' }}>
                 {s.vehicleType === 'pwd' ? 'Car (PWD ♿)' : s.vehicleType}
               </span>
             ),
@@ -240,7 +238,7 @@ export const AdminSlotsPage: React.FC = () => {
             key: 'actions',
             header: 'Actions',
             render: (s) => (
-              <div className="flex items-center gap-2">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Button
                   variant={s.status === 'maintenance' ? 'primary' : 'outline'}
                   size="sm"
@@ -252,7 +250,7 @@ export const AdminSlotsPage: React.FC = () => {
                   variant="ghost"
                   size="sm"
                   icon="trash"
-                  className="text-red-600 hover:bg-red-50"
+                  style={{ color: 'var(--color-primary)' }}
                   onClick={() => handleDeleteSlot(s)}
                 >
                   Delete
@@ -265,7 +263,6 @@ export const AdminSlotsPage: React.FC = () => {
         keyExtractor={(s) => String(s.id)}
       />
 
-      
       <Modal
         isOpen={isSingleModalOpen}
         onClose={() => setIsSingleModalOpen(false)}
@@ -281,7 +278,7 @@ export const AdminSlotsPage: React.FC = () => {
           </>
         }
       >
-        <form onSubmit={handleCreateSingleSlot} className="space-y-3.5">
+        <form onSubmit={handleCreateSingleSlot} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <Select
             label="Target Zone *"
             value={String(singleZoneId)}
@@ -308,7 +305,6 @@ export const AdminSlotsPage: React.FC = () => {
         </form>
       </Modal>
 
-      
       <Modal
         isOpen={isBulkModalOpen}
         onClose={() => setIsBulkModalOpen(false)}
@@ -325,7 +321,7 @@ export const AdminSlotsPage: React.FC = () => {
           </>
         }
       >
-        <form onSubmit={handleBulkCreateSlots} className="space-y-3.5">
+        <form onSubmit={handleBulkCreateSlots} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <Select
             label="Target Zone *"
             value={String(bulkZoneId)}
@@ -339,7 +335,7 @@ export const AdminSlotsPage: React.FC = () => {
             onChange={(e) => setBulkPrefix(e.target.value)}
             required
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <Input
               label="Start Number"
               type="number"

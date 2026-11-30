@@ -16,10 +16,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F7F8]">
-        <div className="text-center">
-          <div className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-zinc-300 border-t-[#A6192E]" />
-          <p className="mt-2 text-xs font-semibold text-zinc-500">Checking campus authorization...</p>
+      <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', background: 'var(--color-background)' }}>
+        <div style={{ textAlign: 'center' }}>
+          <span style={{ display: 'inline-block', width: 32, height: 32, border: '2px solid var(--color-border)', borderTopColor: 'var(--color-primary)', borderRadius: '50%', animation: 'res-spin 0.7s linear infinite' }} />
+          <p style={{ marginTop: '8px', fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Checking campus authorization...</p>
         </div>
       </div>
     );

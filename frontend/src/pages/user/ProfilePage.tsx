@@ -33,11 +33,11 @@ export const ProfilePage: React.FC = () => {
   if (!user) return null;
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
+    <div style={{ maxWidth: '640px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">User Profile</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>User Profile</h1>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
             Manage your personal details and university department credentials
           </p>
         </div>
@@ -45,26 +45,26 @@ export const ProfilePage: React.FC = () => {
       </div>
 
       <Card title="Account Overview" subtitle="Western Mindanao State University Verified Identity">
-        <div className="space-y-4 pt-2">
-          <div className="flex items-center gap-4 pb-4 border-b border-zinc-100">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FDECEE] text-2xl font-black text-[#A6192E]">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', paddingBottom: '16px', borderBottom: '1px solid #F4F4F5' }}>
+            <div style={{ display: 'flex', height: '64px', width: '64px', alignItems: 'center', justifyContent: 'center', borderRadius: '16px', background: 'var(--color-primary-tint)', fontSize: '24px', fontWeight: 900, color: 'var(--color-primary)' }}>
               {user.fullName.charAt(0)}
             </div>
             <div>
-              <h2 className="text-lg font-bold text-zinc-900 leading-snug">{user.fullName}</h2>
-              <span className="text-xs text-zinc-500 block">{user.email}</span>
-              <div className="mt-1 flex items-center gap-2">
-                <span className="inline-block rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-700">
+              <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--color-text)', margin: 0, lineHeight: 1.3 }}>{user.fullName}</h2>
+              <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', display: 'block' }}>{user.email}</span>
+              <div style={{ marginTop: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ display: 'inline-block', borderRadius: '6px', background: '#F4F4F5', padding: '2px 8px', fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#3F3F46' }}>
                   {user.memberType}
                 </span>
                 {user.idNumber && (
-                  <span className="text-xs text-zinc-400 font-mono">ID: {user.idNumber}</span>
+                  <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>ID: {user.idNumber}</span>
                 )}
               </div>
             </div>
           </div>
 
-          <form onSubmit={handleUpdate} className="space-y-4 pt-2">
+          <form onSubmit={handleUpdate} style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '8px' }}>
             <Input
               label="College / Department"
               placeholder="e.g. College of Nursing"
@@ -79,7 +79,7 @@ export const ProfilePage: React.FC = () => {
               onChange={(e) => setPhone(e.target.value)}
             />
 
-            <div className="pt-2">
+            <div style={{ paddingTop: '8px' }}>
               <Button type="submit" variant="primary" isLoading={isUpdating}>
                 Save Changes
               </Button>
@@ -88,10 +88,10 @@ export const ProfilePage: React.FC = () => {
         </div>
       </Card>
 
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 text-xs text-zinc-500 flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-2">
-          <Icon name="shield" className="h-4 w-4 text-[#A6192E]" />
-          <span>Role: <strong className="capitalize text-zinc-800">{user.role}</strong></span>
+      <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '20px', fontSize: '12px', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: 'var(--shadow-card)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Icon name="shield" size={16} />
+          <span>Role: <strong style={{ textTransform: 'capitalize', color: 'var(--color-text)' }}>{user.role}</strong></span>
         </div>
         <span>Joined {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '2026'}</span>
       </div>

@@ -156,38 +156,35 @@ export const ReserveFlowPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      
+    <div style={{ maxWidth: '768px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {step < 5 && (
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
-          <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold tracking-tight text-zinc-900">
+        <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', boxShadow: 'var(--shadow-card)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <h1 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>
               Reserve Parking Slot
             </h1>
-            <span className="rounded-full bg-[#FDECEE] px-3 py-1 text-xs font-bold text-[#A6192E]">
+            <span style={{ borderRadius: '999px', background: 'var(--color-primary-tint)', padding: '4px 12px', fontSize: '12px', fontWeight: 700, color: 'var(--color-primary)' }}>
               Step {step} of 4
             </span>
           </div>
 
-          
-          <div className="mt-4 grid grid-cols-4 gap-2">
+          <div style={{ marginTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
             {[
               '1. Date & Time',
               '2. Select Vehicle',
               '3. Pick Slot',
               '4. Review & Book',
             ].map((title, i) => (
-              <div key={title} className="space-y-1.5">
+              <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <div
-                  className={`h-1.5 rounded-full transition-all ${
-                    step > i + 1
-                      ? 'bg-emerald-600'
-                      : step === i + 1
-                      ? 'bg-[#A6192E]'
-                      : 'bg-zinc-200'
-                  }`}
+                  style={{
+                    height: '6px',
+                    borderRadius: '999px',
+                    transition: 'background 0.3s',
+                    background: step > i + 1 ? '#059669' : step === i + 1 ? 'var(--color-primary)' : '#E4E4E7',
+                  }}
                 />
-                <span className="block text-[10px] font-semibold text-zinc-500 truncate">
+                <span style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'var(--color-text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {title}
                 </span>
               </div>
@@ -197,19 +194,20 @@ export const ReserveFlowPage: React.FC = () => {
       )}
 
       {error && (
-        <div className="rounded-xl border border-[#EBC5CB] bg-[#FDECEE] p-4 text-xs text-[#7A1020] flex items-start gap-2.5 shadow-xs">
-          <Icon name="warning" className="h-5 w-5 shrink-0 mt-0.5" />
+        <div style={{ borderRadius: '12px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '16px', fontSize: '12px', color: 'var(--color-primary-dark)', display: 'flex', alignItems: 'flex-start', gap: '10px', boxShadow: 'var(--shadow-card)' }}>
+          <div style={{ flexShrink: 0, marginTop: '2px' }}>
+            <Icon name="warning" size={20} />
+          </div>
           <div>
-            <span className="font-bold">Reservation Error</span>
-            <p className="mt-0.5 leading-relaxed">{error}</p>
+            <span style={{ fontWeight: 700 }}>Reservation Error</span>
+            <p style={{ margin: '2px 0 0 0', lineHeight: 1.5 }}>{error}</p>
           </div>
         </div>
       )}
 
-      
       {step === 1 && (
         <Card title="Step 1: Choose Parking Window" subtitle="Select your reservation date, start time, and parking duration">
-          <div className="space-y-5 pt-2">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', paddingTop: '8px' }}>
             <DateTimePicker
               selectedDate={selectedDate}
               startTime={selectedTime}
@@ -219,17 +217,17 @@ export const ReserveFlowPage: React.FC = () => {
               onDurationChange={setDurationHours}
             />
 
-            <div className="rounded-xl bg-zinc-50 p-4 border border-zinc-100 text-xs text-zinc-600 flex items-center justify-between">
+            <div style={{ borderRadius: '12px', background: '#FAFAFA', padding: '16px', border: '1px solid #F4F4F5', fontSize: '12px', color: '#52525B', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
-                <span className="text-zinc-400 block">Calculated Parking Duration:</span>
-                <span className="font-extrabold text-zinc-900 text-sm">
+                <span style={{ color: 'var(--color-text-muted)', display: 'block' }}>Calculated Parking Duration:</span>
+                <span style={{ fontWeight: 800, color: 'var(--color-text)', fontSize: '14px' }}>
                   {selectedTime} – {computedEndTime} ({durationHours} hours)
                 </span>
               </div>
               <Badge status="Available" />
             </div>
 
-            <div className="flex justify-end pt-3">
+            <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '12px' }}>
               <Button
                 variant="primary"
                 icon="arrow"
@@ -243,25 +241,26 @@ export const ReserveFlowPage: React.FC = () => {
         </Card>
       )}
 
-      
       {step === 2 && (
         <Card title="Step 2: Choose Registered Vehicle" subtitle="Select which of your verified campus vehicles you will be parking">
-          <div className="space-y-4 pt-2">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '8px' }}>
             {vehicles.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-zinc-300 p-8 text-center">
-                <Icon name="car" className="mx-auto h-8 w-8 text-zinc-400 mb-2" />
-                <h3 className="text-sm font-bold text-zinc-800">No Vehicles Registered</h3>
-                <p className="text-xs text-zinc-500 mt-1 mb-4">
+              <div style={{ borderRadius: '12px', border: '1px dashed var(--color-border)', padding: '32px', textAlign: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px', color: 'var(--color-border)' }}>
+                  <Icon name="car" size={32} />
+                </div>
+                <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#27272A', margin: 0 }}>No Vehicles Registered</h3>
+                <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', margin: '4px 0 16px' }}>
                   You must register a vehicle and upload its OR/CR document before booking a parking slot.
                 </p>
-                <Link to="/vehicles">
+                <Link to="/vehicles" style={{ textDecoration: 'none' }}>
                   <Button variant="primary" icon="plus" size="sm">
                     Go to My Vehicles
                   </Button>
                 </Link>
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {vehicles.map((v) => {
                   const isVerified = v.verificationStatus === 'verified';
                   const isSelected = selectedVehicleId === v.id;
@@ -270,29 +269,34 @@ export const ReserveFlowPage: React.FC = () => {
                     <div
                       key={v.id}
                       onClick={() => isVerified && setSelectedVehicleId(v.id)}
-                      className={`flex items-center justify-between p-4 rounded-xl border transition ${
-                        !isVerified
-                          ? 'border-zinc-200 bg-zinc-50/60 opacity-60 cursor-not-allowed'
-                          : isSelected
-                          ? 'border-[#A6192E] bg-[#FDECEE]/40 ring-1 ring-[#A6192E] cursor-pointer'
-                          : 'border-zinc-200 bg-white hover:border-zinc-300 cursor-pointer'
-                      }`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '16px',
+                        borderRadius: '12px',
+                        border: isSelected ? '2px solid var(--color-primary)' : '1px solid var(--color-border)',
+                        background: !isVerified ? 'rgba(250, 250, 250, 0.6)' : isSelected ? 'rgba(253, 236, 238, 0.4)' : '#fff',
+                        opacity: !isVerified ? 0.6 : 1,
+                        cursor: !isVerified ? 'not-allowed' : 'pointer',
+                        transition: 'border-color 0.2s',
+                      }}
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700">
-                          <Icon name={v.type === 'motorcycle' ? 'motorcycle' : 'car'} className="h-5 w-5" />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <div style={{ display: 'flex', height: '40px', width: '40px', alignItems: 'center', justifyContent: 'center', borderRadius: '8px', background: '#F4F4F5', color: '#3F3F46' }}>
+                          <Icon name={v.type === 'motorcycle' ? 'motorcycle' : 'car'} size={20} />
                         </div>
                         <div>
-                          <span className="font-extrabold text-sm text-zinc-900 block">
+                          <span style={{ fontWeight: 800, fontSize: '14px', color: 'var(--color-text)', display: 'block' }}>
                             {v.plateNumber}
                           </span>
-                          <span className="text-xs text-zinc-500 capitalize">
+                          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', textTransform: 'capitalize' }}>
                             {v.type} {v.make ? `· ${v.make}` : ''} {v.model ? v.model : ''}
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <Badge
                           status={
                             isVerified
@@ -304,13 +308,19 @@ export const ReserveFlowPage: React.FC = () => {
                         />
                         {isVerified && (
                           <div
-                            className={`h-5 w-5 rounded-full border flex items-center justify-center ${
-                              isSelected
-                                ? 'border-[#A6192E] bg-[#A6192E] text-white'
-                                : 'border-zinc-300'
-                            }`}
+                            style={{
+                              height: '20px',
+                              width: '20px',
+                              borderRadius: '50%',
+                              border: isSelected ? '1px solid var(--color-primary)' : '1px solid var(--color-border)',
+                              background: isSelected ? 'var(--color-primary)' : 'transparent',
+                              color: '#fff',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
                           >
-                            {isSelected && <Icon name="check" className="h-3 w-3" />}
+                            {isSelected && <Icon name="check" size={12} />}
                           </div>
                         )}
                       </div>
@@ -320,7 +330,7 @@ export const ReserveFlowPage: React.FC = () => {
               </div>
             )}
 
-            <div className="flex justify-between items-center pt-4 border-t border-zinc-100">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '16px', borderTop: '1px solid #F4F4F5' }}>
               <Button variant="secondary" onClick={() => setStep(1)}>
                 Back
               </Button>
@@ -338,35 +348,37 @@ export const ReserveFlowPage: React.FC = () => {
         </Card>
       )}
 
-      
       {step === 3 && (
         <Card title="Step 3: Select Zone & Parking Slot" subtitle="Choose your campus zone and tap on an available slot cell">
-          <div className="space-y-4 pt-2">
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '8px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
               {zones.map((z) => (
                 <button
                   key={z.id}
                   type="button"
                   onClick={() => setSelectedZoneId(z.id)}
-                  className={`p-3.5 rounded-xl border text-left transition select-none ${
-                    selectedZoneId === z.id
-                      ? 'border-[#A6192E] bg-[#FDECEE]/30 ring-1 ring-[#A6192E]'
-                      : 'border-zinc-200 bg-white hover:border-zinc-300'
-                  }`}
+                  style={{
+                    padding: '14px',
+                    borderRadius: '12px',
+                    textAlign: 'left',
+                    userSelect: 'none',
+                    cursor: 'pointer',
+                    border: selectedZoneId === z.id ? '2px solid var(--color-primary)' : '1px solid var(--color-border)',
+                    background: selectedZoneId === z.id ? 'rgba(253, 236, 238, 0.3)' : '#fff',
+                    transition: 'border-color 0.2s',
+                  }}
                 >
-                  <span className="font-bold text-sm text-zinc-900 block">{z.name}</span>
-                  <span className="text-xs text-zinc-500 block mt-0.5">{z.location}</span>
-                  <span className="text-[11px] text-zinc-400 mt-2 block">
+                  <span style={{ fontWeight: 700, fontSize: '14px', color: 'var(--color-text)', display: 'block' }}>{z.name}</span>
+                  <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', display: 'block', marginTop: '2px' }}>{z.location}</span>
+                  <span style={{ fontSize: '11px', color: '#A1A1AA', marginTop: '8px', display: 'block' }}>
                     Hours: {z.operatingHours}
                   </span>
                 </button>
               ))}
             </div>
 
-            
-            <div className="flex items-center justify-between border-t border-zinc-100 pt-3">
-              <span className="text-xs font-semibold text-zinc-500">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid #F4F4F5', paddingTop: '12px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>
                 {availableSlots.length} Compatible Slots Available
               </span>
               <Button
@@ -380,18 +392,17 @@ export const ReserveFlowPage: React.FC = () => {
               </Button>
             </div>
 
-            
             {isLoading ? (
-              <div className="p-8 text-center">
-                <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-zinc-300 border-t-[#A6192E]" />
+              <div style={{ padding: '32px', textAlign: 'center' }}>
+                <span style={{ display: 'inline-block', width: 24, height: 24, border: '2px solid var(--color-border)', borderTopColor: 'var(--color-primary)', borderRadius: '50%', animation: 'res-spin 0.7s linear infinite' }} />
               </div>
             ) : availableSlots.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-xs text-zinc-500">
+              <div style={{ borderRadius: '12px', border: '1px dashed var(--color-border)', padding: '32px', textAlign: 'center', fontSize: '12px', color: 'var(--color-text-muted)' }}>
                 No available slots matching your vehicle type ({selectedVehicle?.type}) for this time window in this zone. Please select another zone or time window.
               </div>
             ) : (
-              <div className="rounded-xl border border-zinc-200 p-4 max-h-64 overflow-y-auto">
-                <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
+              <div style={{ borderRadius: '12px', border: '1px solid var(--color-border)', padding: '16px', maxHeight: '256px', overflowY: 'auto' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(70px, 1fr))', gap: '8px' }}>
                   {availableSlots.map((s) => (
                     <SlotGridCell
                       key={s.id}
@@ -407,15 +418,15 @@ export const ReserveFlowPage: React.FC = () => {
             )}
 
             {selectedSlot && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-900 flex items-center justify-between">
+              <div style={{ borderRadius: '12px', background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '12px', fontSize: '12px', color: '#14532D', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span>
-                  Selected Slot: <strong className="font-extrabold">{selectedSlot.slotNumber}</strong> ({selectedSlot.vehicleType})
+                  Selected Slot: <strong style={{ fontWeight: 800 }}>{selectedSlot.slotNumber}</strong> ({selectedSlot.vehicleType})
                 </span>
-                <Icon name="check" className="h-4 w-4 text-emerald-700" />
+                <Icon name="check" size={16} />
               </div>
             )}
 
-            <div className="flex justify-between items-center pt-4 border-t border-zinc-100">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '16px', borderTop: '1px solid #F4F4F5' }}>
               <Button variant="secondary" onClick={() => setStep(2)}>
                 Back
               </Button>
@@ -433,49 +444,47 @@ export const ReserveFlowPage: React.FC = () => {
         </Card>
       )}
 
-      
       {step === 4 && (
         <Card title="Step 4: Review & Confirm Reservation" subtitle="Please verify your booking details before confirming">
-          <div className="space-y-4 pt-2">
-            <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5 space-y-3">
-              <div className="flex justify-between items-center pb-2 border-b border-zinc-200">
-                <span className="text-xs text-zinc-500">Campus Parking Zone:</span>
-                <span className="text-sm font-bold text-zinc-900">{selectedZone?.name}</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '8px' }}>
+            <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#FAFAFA', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '8px', borderBottom: '1px solid #E4E4E7' }}>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Campus Parking Zone:</span>
+                <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-text)' }}>{selectedZone?.name}</span>
               </div>
-              <div className="flex justify-between items-center pb-2 border-b border-zinc-200">
-                <span className="text-xs text-zinc-500">Designated Slot:</span>
-                <span className="text-base font-black text-[#A6192E]">{selectedSlot?.slotNumber}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '8px', borderBottom: '1px solid #E4E4E7' }}>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Designated Slot:</span>
+                <span style={{ fontSize: '16px', fontWeight: 900, color: 'var(--color-primary)' }}>{selectedSlot?.slotNumber}</span>
               </div>
-              <div className="flex justify-between items-center pb-2 border-b border-zinc-200">
-                <span className="text-xs text-zinc-500">Date & Time Window:</span>
-                <span className="text-sm font-semibold text-zinc-900">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '8px', borderBottom: '1px solid #E4E4E7' }}>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Date & Time Window:</span>
+                <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text)' }}>
                   {selectedDate} · {selectedTime} – {computedEndTime} ({durationHours}h)
                 </span>
               </div>
-              <div className="flex justify-between items-center pb-2 border-b border-zinc-200">
-                <span className="text-xs text-zinc-500">Vehicle:</span>
-                <span className="text-sm font-bold text-zinc-900">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '8px', borderBottom: '1px solid #E4E4E7' }}>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Vehicle:</span>
+                <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-text)' }}>
                   {selectedVehicle?.plateNumber} ({selectedVehicle?.make} {selectedVehicle?.model})
                 </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-xs text-zinc-500">Reserved for:</span>
-                <span className="text-xs font-semibold text-zinc-800">{user?.fullName} ({user?.memberType})</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Reserved for:</span>
+                <span style={{ fontSize: '12px', fontWeight: 600, color: '#3F3F46' }}>{user?.fullName} ({user?.memberType})</span>
               </div>
             </div>
 
-            
-            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-xs text-amber-900 space-y-1">
-              <div className="font-bold flex items-center gap-1.5">
-                <Icon name="clock" className="h-4 w-4 text-amber-700" />
+            <div style={{ borderRadius: '12px', border: '1px solid #FDE68A', background: 'rgba(254, 243, 199, 0.6)', padding: '16px', fontSize: '12px', color: '#78350F', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Icon name="clock" size={16} />
                 15-Minute Arrival Grace Period
               </div>
-              <p className="leading-relaxed">
+              <p style={{ lineHeight: 1.5, margin: 0 }}>
                 Per university parking policy, you must arrive within 15 minutes of your scheduled start time ({selectedTime}). Unclaimed slots are automatically expired and released.
               </p>
             </div>
 
-            <div className="flex justify-between items-center pt-4 border-t border-zinc-100">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '16px', borderTop: '1px solid #F4F4F5' }}>
               <Button variant="secondary" onClick={() => setStep(3)}>
                 Back
               </Button>
@@ -492,83 +501,83 @@ export const ReserveFlowPage: React.FC = () => {
         </Card>
       )}
 
-      
       {step === 5 && confirmedReservation && (
-        <Card className="text-center p-8 rounded-2xl">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 mb-4">
-            <Icon name="check" className="h-8 w-8" />
-          </div>
+        <Card>
+          <div style={{ textAlign: 'center', padding: '32px 16px' }}>
+            <div style={{ margin: '0 auto 16px', display: 'flex', height: '56px', width: '56px', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', background: '#DCFCE7', color: '#15803D' }}>
+              <Icon name="check" size={32} />
+            </div>
 
-          <h2 className="text-2xl font-black text-zinc-900">Reservation Confirmed!</h2>
-          <p className="mt-1 text-xs text-zinc-500">
-            Your parking space has been successfully booked.
-          </p>
+            <h2 style={{ fontSize: '24px', fontWeight: 900, color: 'var(--color-text)', margin: 0 }}>Reservation Confirmed!</h2>
+            <p style={{ marginTop: '4px', fontSize: '12px', color: 'var(--color-text-muted)' }}>
+              Your parking space has been successfully booked.
+            </p>
 
-          <div className="mx-auto mt-6 max-w-sm rounded-2xl border-2 border-dashed border-zinc-200 bg-zinc-50 p-6 space-y-4">
-            <div>
-              <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400">
-                Reservation Reference Code
-              </span>
-              <div className="mt-1 text-2xl font-mono font-black text-[#A6192E]">
-                RSV-{String(confirmedReservation.id).padStart(5, '0')}
+            <div style={{ margin: '24px auto 0', maxWidth: '384px', borderRadius: 'var(--radius-card)', border: '2px dashed var(--color-border)', background: '#FAFAFA', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div>
+                <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px', color: 'var(--color-text-muted)' }}>
+                  Reservation Reference Code
+                </span>
+                <div style={{ marginTop: '4px', fontSize: '24px', fontFamily: 'monospace', fontWeight: 900, color: 'var(--color-primary)' }}>
+                  {confirmedReservation.referenceCode || `RSV-${String(confirmedReservation.id).padStart(5, '0')}`}
+                </div>
+              </div>
+
+              <div style={{ margin: '0 auto', width: '144px', height: '144px', background: '#fff', padding: '8px', border: '1px solid var(--color-border)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg style={{ width: '100%', height: '100%', color: '#27272A' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="2" y="2" width="8" height="8" rx="1"/>
+                  <rect x="14" y="2" width="8" height="8" rx="1"/>
+                  <rect x="2" y="14" width="8" height="8" rx="1"/>
+                  <rect x="5" y="5" width="2" height="2" fill="currentColor"/>
+                  <rect x="17" y="5" width="2" height="2" fill="currentColor"/>
+                  <rect x="5" y="17" width="2" height="2" fill="currentColor"/>
+                  <path d="M14 14h2v2h-2zM18 14h2v4h-2zM14 18h4v2h-4z"/>
+                </svg>
+              </div>
+
+              <div style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', borderTop: '1px solid var(--color-border)', paddingTop: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'var(--color-text-muted)' }}>Zone:</span>
+                  <span style={{ fontWeight: 700, color: 'var(--color-text)' }}>
+                    {confirmedReservation.slot?.zone?.name || 'Campus Parking'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'var(--color-text-muted)' }}>Slot:</span>
+                  <span style={{ fontWeight: 900, color: 'var(--color-primary)' }}>
+                    {confirmedReservation.slot?.slotNumber}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'var(--color-text-muted)' }}>Plate:</span>
+                  <span style={{ fontWeight: 700, color: 'var(--color-text)' }}>
+                    {confirmedReservation.vehicle?.plateNumber}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'var(--color-text-muted)' }}>Time Window:</span>
+                  <span style={{ fontWeight: 500, color: '#3F3F46' }}>
+                    {new Date(confirmedReservation.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {new Date(confirmedReservation.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </div>
               </div>
             </div>
 
-            
-            <div className="mx-auto w-36 h-36 bg-white p-2 border border-zinc-200 rounded-xl shadow-xs flex items-center justify-center">
-              <svg className="w-full h-full text-zinc-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="2" y="2" width="8" height="8" rx="1"/>
-                <rect x="14" y="2" width="8" height="8" rx="1"/>
-                <rect x="2" y="14" width="8" height="8" rx="1"/>
-                <rect x="5" y="5" width="2" height="2" fill="currentColor"/>
-                <rect x="17" y="5" width="2" height="2" fill="currentColor"/>
-                <rect x="5" y="17" width="2" height="2" fill="currentColor"/>
-                <path d="M14 14h2v2h-2zM18 14h2v4h-2zM14 18h4v2h-4z"/>
-              </svg>
+            <div style={{ marginTop: '32px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
+              <Button
+                variant="primary"
+                icon="ticket"
+                onClick={() => navigate('/my-reservations')}
+              >
+                View My Reservations
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => navigate('/zones')}
+              >
+                Back to Campus Zones
+              </Button>
             </div>
-
-            <div className="text-left space-y-1.5 text-xs border-t border-zinc-200 pt-3">
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Zone:</span>
-                <span className="font-bold text-zinc-900">
-                  {confirmedReservation.slot?.zone?.name || 'Campus Parking'}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Slot:</span>
-                <span className="font-black text-[#A6192E]">
-                  {confirmedReservation.slot?.slotNumber}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Plate:</span>
-                <span className="font-bold text-zinc-900">
-                  {confirmedReservation.vehicle?.plateNumber}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Time Window:</span>
-                <span className="font-medium text-zinc-800">
-                  {new Date(confirmedReservation.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {new Date(confirmedReservation.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Button
-              variant="primary"
-              icon="ticket"
-              onClick={() => navigate('/my-reservations')}
-            >
-              View My Reservations
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => navigate('/zones')}
-            >
-              Back to Campus Zones
-            </Button>
           </div>
         </Card>
       )}

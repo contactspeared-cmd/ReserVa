@@ -4,19 +4,24 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { Button } from '../components/common/Button';
 
 describe('Button Component - WCAG 44px Touch Target & States', () => {
-  it('renders primary button with WMSU crimson background and 44px min height', () => {
+  it('renders primary button with correct BEM class', () => {
     render(<Button variant="primary">Reserve Now</Button>);
     const btn = screen.getByRole('button', { name: /Reserve Now/i });
     expect(btn).toBeInTheDocument();
-    expect(btn).toHaveClass('min-h-11'); 
-    expect(btn).toHaveClass('bg-[#A6192E]');
+    expect(btn).toHaveClass('res-btn--primary');
+    expect(btn).toHaveClass('res-btn');
   });
 
-  it('renders secondary button with border and white background', () => {
+  it('renders secondary button with secondary BEM modifier', () => {
     render(<Button variant="secondary">View Details</Button>);
     const btn = screen.getByRole('button', { name: /View Details/i });
-    expect(btn).toHaveClass('bg-white');
-    expect(btn).toHaveClass('border-zinc-200');
+    expect(btn).toHaveClass('res-btn--secondary');
+  });
+
+  it('renders danger button with danger BEM modifier', () => {
+    render(<Button variant="danger">Cancel</Button>);
+    const btn = screen.getByRole('button', { name: /Cancel/i });
+    expect(btn).toHaveClass('res-btn--danger');
   });
 
   it('handles click events properly when enabled', () => {
@@ -35,11 +40,24 @@ describe('Button Component - WCAG 44px Touch Target & States', () => {
     expect(handleClick).not.toHaveBeenCalled();
   });
 
-  it('renders loading spinner when isLoading is true', () => {
+  it('renders loading state and disables button when isLoading is true', () => {
     render(<Button isLoading>Submitting</Button>);
     const btn = screen.getByRole('button');
     expect(btn).toBeDisabled();
-    const spinner = btn.querySelector('.animate-spin');
+    expect(btn).toHaveClass('res-btn--loading');
+    const spinner = btn.querySelector('.res-btn__spinner');
     expect(spinner).toBeInTheDocument();
+  });
+
+  it('renders size modifiers', () => {
+    render(<Button size="lg">Big Button</Button>);
+    const btn = screen.getByRole('button', { name: /Big Button/i });
+    expect(btn).toHaveClass('res-btn--lg');
+  });
+
+  it('renders pill modifier by default', () => {
+    render(<Button>Pill Default</Button>);
+    const btn = screen.getByRole('button', { name: /Pill Default/i });
+    expect(btn).toHaveClass('res-btn--pill');
   });
 });

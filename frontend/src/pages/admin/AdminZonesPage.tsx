@@ -119,11 +119,11 @@ export const AdminZonesPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Zone Management</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>Zone Management</h1>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
             Configure campus parking zone parameters, capacities, and operating hours
           </p>
         </div>
@@ -142,13 +142,13 @@ export const AdminZonesPage: React.FC = () => {
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
           {[1, 2].map((n) => (
-            <div key={n} className="h-48 rounded-2xl border border-zinc-200 bg-white p-6 animate-pulse" />
+            <div key={n} style={{ height: '192px', borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', animation: 'res-pulse 1.5s ease-in-out infinite' }} />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
           {zones.map((z) => (
             <Card
               key={z.id}
@@ -160,29 +160,29 @@ export const AdminZonesPage: React.FC = () => {
                 />
               }
             >
-              <div className="space-y-3 pt-2 text-xs">
-                <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-zinc-50">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '8px', fontSize: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', padding: '12px', borderRadius: '12px', background: '#FAFAFA' }}>
                   <div>
-                    <span className="text-zinc-400 block">Total Capacity</span>
-                    <span className="text-base font-black text-zinc-900">{z.capacity} slots</span>
+                    <span style={{ color: 'var(--color-text-muted)', display: 'block' }}>Total Capacity</span>
+                    <span style={{ fontSize: '16px', fontWeight: 900, color: 'var(--color-text)' }}>{z.capacity} slots</span>
                   </div>
                   <div>
-                    <span className="text-zinc-400 block">Vehicle Types</span>
-                    <span className="text-base font-bold text-zinc-900 capitalize">{z.allowedVehicleType}</span>
+                    <span style={{ color: 'var(--color-text-muted)', display: 'block' }}>Vehicle Types</span>
+                    <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-text)', textTransform: 'capitalize' }}>{z.allowedVehicleType}</span>
                   </div>
                 </div>
 
-                <div className="flex justify-between items-center py-1 border-b border-zinc-100">
-                  <span className="text-zinc-500">Operating Schedule:</span>
-                  <span className="font-semibold text-zinc-800">{z.operatingHours}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: '1px solid #F4F4F5' }}>
+                  <span style={{ color: 'var(--color-text-muted)' }}>Operating Schedule:</span>
+                  <span style={{ fontWeight: 600, color: '#3F3F46' }}>{z.operatingHours}</span>
                 </div>
 
-                <div className="flex justify-between items-center py-1 border-b border-zinc-100">
-                  <span className="text-zinc-500">Available Slots Now:</span>
-                  <span className="font-bold text-emerald-700">{z.availableSlots ?? 0}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: '1px solid #F4F4F5' }}>
+                  <span style={{ color: 'var(--color-text-muted)' }}>Available Slots Now:</span>
+                  <span style={{ fontWeight: 700, color: '#15803D' }}>{z.availableSlots ?? 0}</span>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-3">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px' }}>
                   <Button
                     variant="outline"
                     size="sm"
@@ -195,7 +195,7 @@ export const AdminZonesPage: React.FC = () => {
                     variant="ghost"
                     size="sm"
                     icon="trash"
-                    className="text-red-600 hover:bg-red-50"
+                    style={{ color: 'var(--color-primary)' }}
                     onClick={() => handleDeleteZone(z.id, z.name)}
                   >
                     Delete
@@ -207,7 +207,6 @@ export const AdminZonesPage: React.FC = () => {
         </div>
       )}
 
-      
       <Modal
         isOpen={!!editZone}
         onClose={() => setEditZone(null)}
@@ -224,7 +223,7 @@ export const AdminZonesPage: React.FC = () => {
           </>
         }
       >
-        <form onSubmit={handleSaveEdit} className="space-y-3.5">
+        <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <Input
             label="Zone Name *"
             value={name}
@@ -237,7 +236,7 @@ export const AdminZonesPage: React.FC = () => {
             onChange={(e) => setLocation(e.target.value)}
             required
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <Input
               label="Capacity (Slots)"
               type="number"
@@ -274,7 +273,6 @@ export const AdminZonesPage: React.FC = () => {
         </form>
       </Modal>
 
-      
       <Modal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
@@ -290,7 +288,7 @@ export const AdminZonesPage: React.FC = () => {
           </>
         }
       >
-        <form onSubmit={handleCreateZone} className="space-y-3.5">
+        <form onSubmit={handleCreateZone} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <Input
             label="Zone Name *"
             placeholder="e.g. Campus C Parking"
@@ -305,7 +303,7 @@ export const AdminZonesPage: React.FC = () => {
             onChange={(e) => setLocation(e.target.value)}
             required
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <Input
               label="Capacity"
               type="number"

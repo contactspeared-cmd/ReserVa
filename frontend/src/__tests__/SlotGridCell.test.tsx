@@ -4,10 +4,10 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { SlotGridCell } from '../components/common/SlotGridCell';
 
 describe('SlotGridCell Component - Interactive Parking Cell', () => {
-  it('renders slot code and available status badge', () => {
+  it('renders slot code and accessible status label', () => {
     render(<SlotGridCell slotNumber="A1-01" status="available" vehicleType="car" />);
     expect(screen.getByText('A1-01')).toBeInTheDocument();
-    expect(screen.getByText('Available')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Slot A1-01, car, available/i })).toBeInTheDocument();
   });
 
   it('renders PWD indicator when vehicleType is pwd', () => {
@@ -52,7 +52,7 @@ describe('SlotGridCell Component - Interactive Parking Cell', () => {
     expect(handleClick).not.toHaveBeenCalled();
   });
 
-  it('renders selection ring when isSelected is true', () => {
+  it('renders selection modifier when isSelected is true', () => {
     render(
       <SlotGridCell
         slotNumber="A1-07"
@@ -62,7 +62,6 @@ describe('SlotGridCell Component - Interactive Parking Cell', () => {
       />
     );
     const button = screen.getByRole('button');
-    expect(button).toHaveClass('ring-2');
-    expect(button).toHaveClass('ring-[#A6192E]');
+    expect(button).toHaveClass('res-slot-cell--selected');
   });
 });

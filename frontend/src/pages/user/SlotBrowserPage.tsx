@@ -85,16 +85,16 @@ export const SlotBrowserPage: React.FC = () => {
   }, [socket, zoneId, vehicleType, status]);
 
   return (
-    <div className="space-y-6">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Slot Browser</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>Slot Browser</h1>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
             Search, filter, and view real-time slot occupancy across campus zones
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Tabs
             variant="segmented"
             tabs={[
@@ -108,9 +108,9 @@ export const SlotBrowserPage: React.FC = () => {
       </div>
 
       
-      <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
-        <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="flex gap-2 sm:col-span-2 md:col-span-1">
+      <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '16px', boxShadow: 'var(--shadow-card)' }}>
+        <form onSubmit={handleSearchSubmit} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+          <div style={{ display: 'flex', gap: '8px' }}>
             <Input
               placeholder="Search slot (e.g. A1-05)"
               leftIcon="search"
@@ -154,28 +154,28 @@ export const SlotBrowserPage: React.FC = () => {
       </div>
 
       
-      <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-600 bg-white p-3 rounded-xl border border-zinc-100 shadow-xs">
-        <span className="font-bold text-zinc-400 uppercase tracking-wider text-[10px]">Legend:</span>
-        <div className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-md bg-emerald-100 border border-emerald-300" />
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px', fontSize: '12px', color: '#3F3F46', background: '#fff', padding: '12px', borderRadius: '12px', border: '1px solid #F4F4F5', boxShadow: 'var(--shadow-card)' }}>
+        <span style={{ fontWeight: 700, color: '#A1A1AA', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '10px' }}>Legend:</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ height: '12px', width: '12px', borderRadius: '4px', background: '#D1FAE5', border: '1px solid #6EE7B7', display: 'inline-block' }} />
           <span>Available</span>
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-md bg-[#FDECEE] border border-red-300" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ height: '12px', width: '12px', borderRadius: '4px', background: 'var(--color-primary-tint)', border: '1px solid #FCA5A5', display: 'inline-block' }} />
           <span>Reserved</span>
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-md bg-zinc-200 border border-zinc-300" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ height: '12px', width: '12px', borderRadius: '4px', background: '#E4E4E7', border: '1px solid #D4D4D8', display: 'inline-block' }} />
           <span>Occupied</span>
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-md bg-amber-100 border border-amber-300" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ height: '12px', width: '12px', borderRadius: '4px', background: '#FEF3C7', border: '1px solid #FCD34D', display: 'inline-block' }} />
           <span>Maintenance</span>
         </div>
-        <div className="flex items-center gap-1.5 ml-auto text-zinc-400">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto', color: '#A1A1AA' }}>
           <Icon name="pwd" className="h-3.5 w-3.5" />
           <span>PWD Slot</span>
-          <span className="mx-1">·</span>
+          <span style={{ margin: '0 4px' }}>·</span>
           <Icon name="motorcycle" className="h-3.5 w-3.5" />
           <span>Motorcycle Slot</span>
         </div>
@@ -183,18 +183,20 @@ export const SlotBrowserPage: React.FC = () => {
 
       
       {isLoading ? (
-        <div className="rounded-2xl border border-zinc-200 bg-white p-12 text-center">
-          <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-zinc-300 border-t-[#A6192E]" />
-          <p className="mt-2 text-xs text-zinc-500">Loading campus parking slots...</p>
+        <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '48px', textAlign: 'center' }}>
+          <span style={{ display: 'inline-block', width: 24, height: 24, border: '2px solid var(--color-border)', borderTopColor: 'var(--color-primary)', borderRadius: '50%', animation: 'res-spin 0.7s linear infinite' }} />
+          <p style={{ marginTop: '8px', fontSize: '12px', color: 'var(--color-text-muted)' }}>Loading campus parking slots...</p>
         </div>
       ) : slots.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center">
-          <Icon name="search" className="mx-auto h-8 w-8 text-zinc-300 mb-2" />
-          <p className="text-sm font-semibold text-zinc-700">No parking slots matched your filters.</p>
+        <div style={{ borderRadius: 'var(--radius-card)', border: '1px dashed var(--color-border)', background: '#fff', padding: '48px', textAlign: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px', color: 'var(--color-border)' }}>
+            <Icon name="search" size={32} />
+          </div>
+          <p style={{ fontSize: '14px', fontWeight: 600, color: '#3F3F46' }}>No parking slots matched your filters.</p>
           <Button
             variant="outline"
             size="sm"
-            className="mt-3"
+            style={{ marginTop: '12px' }}
             onClick={() => {
               setSearchQuery('');
               setZoneId('all');
@@ -206,8 +208,8 @@ export const SlotBrowserPage: React.FC = () => {
           </Button>
         </div>
       ) : viewMode === 'grid' ? (
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-2.5">
+        <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', boxShadow: 'var(--shadow-card)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: '10px' }}>
             {slots.map((s) => (
               <SlotGridCell
                 key={s.id}
@@ -232,7 +234,7 @@ export const SlotBrowserPage: React.FC = () => {
               key: 'vehicleType',
               header: 'Designated Type',
               render: (s) => (
-                <span className="capitalize font-medium">
+                <span style={{ textTransform: 'capitalize', fontWeight: 500 }}>
                   {s.vehicleType === 'pwd' ? 'Car (PWD ♿)' : s.vehicleType}
                 </span>
               ),
@@ -287,29 +289,29 @@ export const SlotBrowserPage: React.FC = () => {
             </>
           }
         >
-          <div className="space-y-3.5">
-            <div className="flex items-center justify-between p-3 rounded-xl bg-zinc-50 border border-zinc-100">
-              <span className="text-xs font-medium text-zinc-500">Live Status:</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', borderRadius: '12px', background: '#FAFAFA', border: '1px solid #F4F4F5' }}>
+              <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-muted)' }}>Live Status:</span>
               <Badge status={selectedSlot.status} />
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-xl bg-zinc-50 border border-zinc-100">
-              <span className="text-xs font-medium text-zinc-500">Vehicle Type:</span>
-              <span className="text-xs font-bold text-zinc-900 capitalize">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', borderRadius: '12px', background: '#FAFAFA', border: '1px solid #F4F4F5' }}>
+              <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-muted)' }}>Vehicle Type:</span>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-text)', textTransform: 'capitalize' }}>
                 {selectedSlot.vehicleType === 'pwd' ? '4-Wheel Car (PWD Accessible ♿)' : selectedSlot.vehicleType}
               </span>
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-xl bg-zinc-50 border border-zinc-100">
-              <span className="text-xs font-medium text-zinc-500">Campus Location:</span>
-              <span className="text-xs font-bold text-zinc-900">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', borderRadius: '12px', background: '#FAFAFA', border: '1px solid #F4F4F5' }}>
+              <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-muted)' }}>Campus Location:</span>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-text)' }}>
                 {selectedSlot.zone?.location || 'Campus Grounds'}
               </span>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3 text-xs text-zinc-600">
-              <span className="font-bold text-zinc-800">Leeway & Booking Guidelines:</span>
-              <p className="mt-1">
+            <div style={{ borderRadius: '12px', border: '1px solid var(--color-border)', background: 'rgba(250,250,250,0.5)', padding: '12px', fontSize: '12px', color: '#3F3F46' }}>
+              <span style={{ fontWeight: 700, color: '#3F3F46' }}>Leeway & Booking Guidelines:</span>
+              <p style={{ marginTop: '4px' }}>
                 You may reserve this slot up to 3 days in advance. A 15-minute arrival leeway applies upon reservation start time.
               </p>
             </div>

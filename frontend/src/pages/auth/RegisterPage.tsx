@@ -39,25 +39,25 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F7F7F8] px-4 py-12">
-      <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm">
-        <div className="text-center mb-6">
-          <div className="inline-block mb-3">
+    <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', background: 'var(--color-background)', padding: '48px 16px' }}>
+      <div style={{ width: '100%', maxWidth: '480px', borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '32px', boxShadow: 'var(--shadow-card)' }}>
+        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+          <div style={{ display: 'inline-block', marginBottom: '12px' }}>
             <Logo />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Create an Account</h1>
-          <p className="mt-1 text-xs text-zinc-500">
+          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>Create an Account</h1>
+          <p style={{ marginTop: '4px', fontSize: '12px', color: 'var(--color-text-muted)' }}>
             Join WMSU ReserVa to manage your campus parking reservations
           </p>
         </div>
 
         {error && (
-          <div className="mb-6 rounded-xl border border-[#EBC5CB] bg-[#FDECEE] p-3.5 text-xs text-[#7A1020] flex items-center gap-2">
-            <span className="font-semibold">{error}</span>
+          <div style={{ marginBottom: '24px', borderRadius: 'var(--radius-input)', border: '1px solid #EBC5CB', background: 'var(--color-primary-tint)', padding: '14px', fontSize: '12px', color: 'var(--color-primary-dark)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontWeight: 600 }}>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <Input
             label="Full Name"
             placeholder="e.g. Maria Clara Santos"
@@ -66,7 +66,7 @@ export const RegisterPage: React.FC = () => {
             onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
             <Input
               label="WMSU Email"
               type="email"
@@ -87,7 +87,7 @@ export const RegisterPage: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
             <Input
               label="Student / Employee ID"
               placeholder="e.g. 2022-01458"
@@ -119,14 +119,14 @@ export const RegisterPage: React.FC = () => {
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
           />
 
-          <Button type="submit" variant="primary" className="w-full mt-4" isLoading={isLoading}>
+          <Button type="submit" variant="primary" style={{ width: '100%', marginTop: '16px' }} isLoading={isLoading}>
             Create Account
           </Button>
         </form>
 
-        <div className="mt-6 text-center text-xs text-zinc-500">
+        <div style={{ marginTop: '24px', textAlign: 'center', fontSize: '12px', color: 'var(--color-text-muted)' }}>
           Already registered?{' '}
-          <Link to="/login" className="font-bold text-[#A6192E] hover:underline">
+          <Link to="/login" style={{ fontWeight: 700, color: 'var(--color-primary)', textDecoration: 'none' }}>
             Sign in here
           </Link>
         </div>

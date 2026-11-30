@@ -7,7 +7,7 @@
 [![Express](https://img.shields.io/badge/Express-4.21-lightgrey.svg)](https://expressjs.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%2B-336791.svg)](https://www.postgresql.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-6.4-2D3748.svg)](https://www.prisma.io/)
-[![TailwindCSS](https://img.shields.io/badge/Tailwind-v4-38bdf8.svg)](https://tailwindcss.com/)
+[![CSS: Plain CSS Tokens](https://img.shields.io/badge/CSS-Tokens_%26_BEM-crimson.svg)](#design-system--styling-architecture)
 
 A modern, responsive, full-stack campus parking reservation platform built for **Western Mindanao State University (WMSU)** in Zamboanga City, Philippines. The system centralizes space allocation, alleviates campus congestion, enforces strict fair-use reservation policies, and provides administrative oversight with live slot availability tracking.
 
@@ -17,25 +17,24 @@ A modern, responsive, full-stack campus parking reservation platform built for *
 
 1. [System Overview](#system-overview)
 2. [Target Architecture & Tech Stack](#target-architecture--tech-stack)
-3. [Campus Topology & Sample Capacity](#campus-topology--sample-capacity)
-4. [Core Features & Business Rules](#core-features--business-rules)
-5. [Database Schema](#database-schema)
-6. [API Catalog](#api-catalog)
-7. [Environment Variables](#environment-variables)
-8. [Getting Started & Local Setup](#getting-started--local-setup)
-9. [Seed Accounts](#seed-accounts)
-10. [Automated Testing & Quality Verification](#automated-testing--quality-verification)
-11. [Design System & Theme](#design-system--theme)
-12. [Professor Critique Matrix](#professor-critique-matrix)
-13. [Intentional Scope Exclusions](#intentional-scope-exclusions)
+3. [Design System & Styling Architecture](#design-system--styling-architecture)
+4. [Campus Topology & Capacity](#campus-topology--capacity)
+5. [Core Features & Business Rules](#core-features--business-rules)
+6. [Database Schema](#database-schema)
+7. [API Catalog](#api-catalog)
+8. [Environment Variables](#environment-variables)
+9. [Getting Started & Local Setup](#getting-started--local-setup)
+10. [Seed Accounts & Demo Credentials](#seed-accounts--demo-credentials)
+11. [Automated Testing & Quality Verification](#automated-testing--quality-verification)
+12. [Intentional Scope Exclusions](#intentional-scope-exclusions)
 
 ---
 
 ## System Overview
 
 WMSU ReserVa provides students, faculty, and administrative staff with a real-time reservation and parking management platform:
-- **Student & Staff Users** register their campus vehicles with official Land Transportation Office (LTO) OR/CR proof, explore available zones and slots, reserve parking within operating hours, and monitor their active reservations.
-- **Campus Administrators** manage zones, create and maintain slots, review and approve/reject vehicle documents with transparent feedback, monitor live arrivals and no-shows, and inspect daily, weekly, and monthly utilization analytics.
+- **Student & Staff Users**: Register campus vehicles with official Land Transportation Office (LTO) OR/CR proof, explore available zones and slots on an interactive Leaflet map, reserve parking within operating hours, and monitor active reservations.
+- **Campus Administrators**: Manage zones, create and maintain slots, review and approve/reject vehicle documents with transparent feedback, monitor live arrivals and no-shows, and inspect daily, weekly, and monthly utilization analytics.
 
 ---
 
@@ -44,8 +43,9 @@ WMSU ReserVa provides students, faculty, and administrative staff with a real-ti
 ```
 ┌────────────────────────────────────────────────────────┐
 │                   Frontend (React 19)                  │
-│  Vite • TypeScript • Tailwind CSS v4 • Lucide Icons    │
-│  User Portal (Mobile-First)  │ Admin Portal (Sidebar)   │
+│  Vite • TypeScript • Plain CSS Tokens • BEM Components │
+│  Leaflet + OpenStreetMap • Hand-built SVG Charts       │
+│  User Portal (Responsive)   │ Admin Portal (Sidebar)   │
 └───────────────────────────┬────────────────────────────┘
                             │ REST API & WebSocket (ws://)
 ┌───────────────────────────▼────────────────────────────┐
@@ -60,21 +60,59 @@ WMSU ReserVa provides students, faculty, and administrative staff with a real-ti
 └────────────────────────────────────────────────────────┘
 ```
 
-- **Frontend**: React 19, TypeScript strict mode, Vite, Tailwind CSS v4 with custom WMSU Fighting Crimsons design tokens, Lucide React icons, Vitest + React Testing Library.
+- **Frontend**: React 19, TypeScript strict mode, Vite, plain CSS tokens (`tokens.css`), BEM component styles (`components.css`), layout styles (`layout.css`), Leaflet maps with OpenStreetMap tiles, hand-built SVG charts, Vitest + React Testing Library. **Zero Tailwind CSS and zero third-party UI component libraries.**
 - **Backend**: Express.js REST API, TypeScript, Socket.IO for real-time broadcasts, `node-cron` scheduled background worker (every 1 minute) for leeway checks and auto-expiry.
 - **Database & Persistence**: PostgreSQL relational database with Prisma ORM (migrations, type-safe client, declarative schema).
-- **Security & Authorization**: JWT stateless tokens stored securely in browser storage, bcrypt password hashing (10 salt rounds), role-based middleware (`user` vs `admin`).
+- **Security & Authorization**: JWT stateless tokens stored in browser storage, bcrypt password hashing (10 salt rounds), role-based middleware (`user` vs `admin`).
 
 ---
 
-## Campus Topology & Sample Capacity
+## Design System & Styling Architecture
 
-The platform manages two distinct campus locations in Baliwasan, Zamboanga City:
+### WMSU Fighting Crimsons Color Palette
+- **Primary**: Crimson `#A6192E` (`var(--color-primary)`)
+- **Primary Dark / Header / Sidebar**: Maroon `#7A1020` (`var(--color-primary-dark)`)
+- **Primary Tint**: Tint `#FDECEE` (`var(--color-primary-tint)`)
+- **Surface**: White `#FFFFFF` (`var(--color-surface)`)
+- **Page Background**: Light Gray `#F7F7F8` (`var(--color-background)`)
+- **Text**: Dark Charcoal `#1A1A1A` (`var(--color-text)`)
+- **Muted Text**: Medium Gray `#6B6B73` (`var(--color-text-muted)`)
+- **Borders**: `#E4E4E7` (`var(--color-border)`)
 
-| Campus Location | Address | Sample Slots | Zones Included | Operating Hours |
+### Semantic Status Colors (Icon + Text Pairing)
+Per accessibility guidelines, **color alone never conveys status**:
+- **Available**: Emerald Green `#2E7D32` with check icon (`.res-badge--available`, `.res-slot-cell--available`)
+- **Reserved**: WMSU Crimson `#A6192E` with clock/ticket icon (`.res-badge--reserved`, `.res-slot-cell--reserved`)
+- **Occupied**: Charcoal `#52525B` with vehicle icon (`.res-badge--occupied`, `.res-slot-cell--occupied`)
+- **Expired**: Muted Gray `#9CA3AF` with clock icon (`.res-badge--expired`)
+- **Maintenance**: Amber `#B45309` with warning icon (`.res-badge--maintenance`, `.res-slot-cell--maintenance`)
+- **Pending Verification**: Amber `#92400E` with clock icon (`.res-badge--pending`)
+- **Verified**: Emerald Green `#15803D` with check icon (`.res-badge--verified`)
+- **Rejected**: Maroon `#7A1020` with close icon (`.res-badge--rejected`)
+
+### Reusable BEM Components
+- `.res-btn` / `.res-btn--primary` / `.res-btn--secondary` / `.res-btn--danger` / `.res-btn--outline` / `.res-btn--ghost` (44px touch targets)
+- `.res-badge` / `.res-badge--*` (WCAG compliant status tags)
+- `.res-card` (12px border radius, subtle elevation)
+- `.res-slot-cell` / `.res-slot-cell--*` (interactive 2D slot cell supporting `layoutRow`/`layoutCol`)
+- `.res-modal-backdrop` / `.res-modal` (accessible dialog with keyboard dismiss)
+- `.res-toast` (feedback notifications)
+- `.res-tabs` / `.res-tab--active`
+- `.res-table` (zebra striping, responsive overflow)
+- `<ZoneMap>`: Interactive Leaflet map card with custom WMSU marker pin
+
+---
+
+## Campus Topology & Capacity
+
+The platform manages two campus parking grounds in Baliwasan, Zamboanga City:
+
+| Campus Location | Address | Sample Slots | Geographic Coordinates* | Operating Hours |
 | :--- | :--- | :--- | :--- | :--- |
-| **Campus A Parking** | Normal Road, Baliwasan | **180 Slots** (120 Regular, 10 PWD, 6 EV, 4 Reserved, 40 Motorcycle) | Zone A1, Zone A2, Zone A3 | Mon–Sat: 05:30 – 21:00 |
-| **Campus B Parking** | San Jose Road, Baliwasan | **100 Slots** (70 Regular, 6 PWD, 4 Reserved, 20 Motorcycle) | Zone B1, Zone B2 | Mon–Sat: 06:00 – 20:00 |
+| **Campus A Parking** | Normal Road, Baliwasan | **180 Slots** (120 Regular, 10 PWD, 10 EV, 40 Motorcycle) | `6.9125° N, 122.0595° E` | Mon–Sat: 05:30 – 21:00 |
+| **Campus B Parking** | San Jose Road, Baliwasan | **100 Slots** (70 Regular, 6 PWD, 4 Reserved, 20 Motorcycle) | `6.9210° N, 122.0540° E` | Mon–Sat: 06:00 – 20:00 |
+
+*\*Note: Coordinates are approximate for campus grounds and provided for map pin positioning.*
 
 ---
 
@@ -91,161 +129,165 @@ The platform manages two distinct campus locations in Baliwasan, Zamboanga City:
 - Administrators review submissions and can approve or reject with custom feedback visible to the user.
 
 ### 3. Arrival Leeway & Auto-Expiry
-- **15-Minute Leeway**: If a user does not arrive and check in within **15 minutes** past the reservation start time, the scheduled `node-cron` worker automatically marks the reservation as `expired` and frees the slot.
+- **15-Minute Leeway**: If a user does not arrive within **15 minutes** past the reservation start time, the scheduled `node-cron` worker automatically marks the reservation as `expired` and frees the slot.
 - **Duration vs. Leeway**: Duration defines total parking time (15 minutes to 8 hours), distinct from the 15-minute arrival grace window.
 - **End-Time Expiry**: When the reservation end time is reached, active reservations automatically transition to `expired`.
 
 ### 4. Advance Booking Windows & Intervals
 - Booking intervals are allowed in increments of **15 minutes** (minimum duration: 15 minutes; maximum duration: 8 hours).
 - Users may reserve slots up to **3 days in advance**.
-- Reservations are strictly constrained within the zone's operating hours.
-- Cancellations are permitted at any time **before** the scheduled start time.
-
-### 5. Real-Time Slot Tracking
-- Socket.IO connection emits `slot:status_changed` and `reservation:updated` events immediately whenever a reservation is created, cancelled, checked in, or expired.
-- Fallback polling is embedded in the frontend API client.
+- Free cancellation is permitted strictly **before** the scheduled start time.
 
 ---
 
 ## Database Schema
 
-Prisma models located in [backend/prisma/schema.prisma](file:///backend/prisma/schema.prisma):
+```prisma
+model User {
+  id           Int           @id @default(autoincrement())
+  fullName     String
+  email        String        @unique
+  passwordHash String
+  role         Role          @default(user)
+  memberType   MemberType    @default(student)
+  idNumber     String?
+  college      String?
+  phone        String?
+  status       UserStatus    @default(active)
+  createdAt    DateTime      @default(now())
+  vehicles     Vehicle[]
+  reservations Reservation[]
+  auditLogs    AuditLog[]
+}
 
-```mermaid
-erDiagram
-    User ||--o{ Vehicle : "owns (max 3)"
-    User ||--o{ Reservation : "places"
-    User ||--o{ AuditLog : "initiates"
-    Zone ||--o{ Slot : "contains"
-    Slot ||--o{ Reservation : "allocated to"
-    Vehicle ||--o{ Reservation : "used in"
+model Vehicle {
+  id                 Int                @id @default(autoincrement())
+  userId             Int
+  plateNumber        String             @unique
+  type               VehicleType
+  make               String?
+  model              String?
+  color              String?
+  orCrDocument       String?
+  verificationStatus VerificationStatus @default(pending)
+  rejectionReason    String?
+  createdAt          DateTime           @default(now())
+  user               User               @relation(fields: [userId], references: [id])
+  reservations       Reservation[]
+}
 
-    User {
-        int id PK
-        string fullName
-        string email UK
-        string passwordHash
-        string role
-        string memberType
-        string status
-    }
-    Vehicle {
-        int id PK
-        int userId FK
-        string plateNumber UK
-        string type
-        string verificationStatus
-        string rejectionReason
-    }
-    Zone {
-        int id PK
-        string name
-        string location
-        int capacity
-        string allowedVehicleType
-        string operatingHours
-    }
-    Slot {
-        int id PK
-        int zoneId FK
-        string slotNumber
-        string vehicleType
-        string status
-    }
-    Reservation {
-        int id PK
-        int userId FK
-        int vehicleId FK
-        int slotId FK
-        datetime startTime
-        datetime endTime
-        string status
-    }
-    AuditLog {
-        int id PK
-        string action
-        string details
-        int performedBy FK
-    }
+model Zone {
+  id                 Int          @id @default(autoincrement())
+  name               String       @unique
+  location           String
+  latitude           Float?
+  longitude          Float?
+  gridRows           Int?         @default(10)
+  gridCols           Int?         @default(18)
+  capacity           Int
+  allowedVehicleType String       @default("mixed")
+  operatingHours     String       @default("05:30 - 21:00")
+  status             ZoneStatus   @default(open)
+  createdAt          DateTime     @default(now())
+  slots              Slot[]
+}
+
+model Slot {
+  id           Int           @id @default(autoincrement())
+  zoneId       Int
+  slotNumber   String        @unique
+  vehicleType  SlotType      @default(car)
+  status       SlotStatus    @default(available)
+  layoutRow    Int?
+  layoutCol    Int?
+  createdAt    DateTime      @default(now())
+  zone         Zone          @relation(fields: [zoneId], references: [id])
+  reservations Reservation[]
+}
+
+model Reservation {
+  id            Int               @id @default(autoincrement())
+  referenceCode String            @unique
+  userId        Int
+  vehicleId     Int
+  slotId        Int
+  startTime     DateTime
+  endTime       DateTime
+  status        ReservationStatus @default(reserved)
+  createdAt     DateTime          @default(now())
+  user          User              @relation(fields: [userId], references: [id])
+  vehicle       Vehicle           @relation(fields: [vehicleId], references: [id])
+  slot          Slot              @relation(fields: [slotId], references: [id])
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  action    String
+  details   String
+  ipAddress String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+}
 ```
 
 ---
 
 ## API Catalog
 
-Base URL: `http://localhost:5000/api`
+### Public & Authentication
+- `POST /api/auth/register` — Create student/staff account
+- `POST /api/auth/login` — Authenticate and receive JWT token
+- `GET /api/auth/me` — Retrieve current authenticated profile
+- `PATCH /api/auth/me` — Update phone or college affiliation
+- `GET /api/health` — Health check endpoint
 
-### Authentication (`/api/auth`)
-| Method | Endpoint | Description | Auth Required |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Register new student/staff account | No |
-| `POST` | `/api/auth/login` | Authenticate and obtain JWT token | No |
-| `GET` | `/api/auth/me` | Fetch authenticated user profile | Bearer Token |
+### Campus Zones & Slots
+- `GET /api/zones` — List all campus zones with live slot counts
+- `GET /api/zones/:id` — Get single zone details
+- `GET /api/slots` — Search & filter slots (`q`, `zoneId`, `vehicleType`, `status`, `page`, `limit`)
+- `GET /api/slots/availability` — Real-time slot availability statistics
 
-### Vehicles (`/api/vehicles`)
-| Method | Endpoint | Description | Auth Required |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/vehicles` | List user's registered vehicles | Bearer Token |
-| `POST` | `/api/vehicles` | Register vehicle with OR/CR file upload | Bearer Token |
-| `GET` | `/api/vehicles/:id` | Get vehicle details | Bearer Token |
-| `DELETE` | `/api/vehicles/:id` | Remove unverified or inactive vehicle | Bearer Token |
+### Vehicle Management (User)
+- `GET /api/vehicles` — List user's registered vehicles
+- `POST /api/vehicles` — Register vehicle and upload OR/CR document
+- `DELETE /api/vehicles/:id` — Remove unverified vehicle
 
-### Parking Zones (`/api/zones`)
-| Method | Endpoint | Description | Auth Required |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/zones` | List all parking zones with slot summaries | Public |
-| `GET` | `/api/zones/:id` | Get zone details with list of slots | Public |
+### Reservations (User)
+- `POST /api/reservations` — Book a parking slot (validates vehicle, overlap, single active rule)
+- `GET /api/reservations/mine` — List user's bookings (upcoming, active, past)
+- `PATCH /api/reservations/:id/cancel` — Cancel reservation before start time
 
-### Parking Slots (`/api/slots`)
-| Method | Endpoint | Description | Auth Required |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/slots` | Query slots by zone, status, or vehicle type | Public |
-| `GET` | `/api/slots/availability` | Real-time counts (total, available, occupied) | Public |
-| `GET` | `/api/slots/:id` | Get slot details | Public |
-| `PATCH` | `/api/slots/:id/status` | Update slot status (maintenance/available) | Admin |
-
-### Reservations (`/api/reservations`)
-| Method | Endpoint | Description | Auth Required |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/reservations` | List user's reservations | Bearer Token |
-| `POST` | `/api/reservations` | Create reservation (validates rules & conflicts) | Bearer Token |
-| `PATCH` | `/api/reservations/:id/cancel` | Cancel pending reservation before start | Bearer Token |
-
-### Administrator Control (`/api/admin`)
-| Method | Endpoint | Description | Auth Required |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/admin/stats` | KPI statistics (slots, occupancy rate, pending) | Admin |
-| `GET` | `/api/admin/reports` | Daily, weekly, monthly parking usage reports | Admin |
-| `GET` | `/api/admin/vehicles` | List all vehicles across campus with filter | Admin |
-| `PATCH` | `/api/admin/vehicles/:id/status`| Verify or reject vehicle with reason | Admin |
-| `GET` | `/api/admin/reservations` | Live master reservation list | Admin |
-| `PATCH` | `/api/admin/reservations/:id/status`| Check-in or manually cancel reservation | Admin |
-| `GET` | `/api/admin/users` | List all registered accounts | Admin |
-| `PATCH` | `/api/admin/users/:id/status` | Activate or suspend user account | Admin |
-| `POST` | `/api/admin/zones` | Create new parking zone | Admin |
-| `PUT` | `/api/admin/zones/:id` | Update parking zone details | Admin |
-| `POST` | `/api/admin/slots` | Create new parking slot | Admin |
-| `PUT` | `/api/admin/slots/:id` | Update slot configuration | Admin |
-| `DELETE` | `/api/admin/slots/:id` | Delete parking slot | Admin |
+### Administration (Admin Only)
+- `GET /api/admin/dashboard` — Aggregated KPIs, utilization reports, and audit logs
+- `POST /api/admin/zones` — Create a new parking zone
+- `PUT /api/admin/zones/:id` — Update zone parameters and operating hours
+- `DELETE /api/admin/zones/:id` — Delete zone (blocked if active reservations exist)
+- `POST /api/admin/slots` — Create single slot
+- `POST /api/admin/slots/bulk` — Generate sequential slots (`prefix`, `startNumber`, `endNumber`)
+- `PATCH /api/admin/slots/:id` — Toggle maintenance or update slot type
+- `DELETE /api/admin/slots/:id` — Delete slot (blocked if active reservations exist)
+- `GET /api/admin/vehicles` — List all submitted vehicles
+- `PATCH /api/admin/vehicles/:id/verify` — Approve or reject with reason
+- `GET /api/admin/reservations` — Monitor all campus reservations
+- `PATCH /api/admin/reservations/:id/status` — Manually update status (`occupied`, `expired`, `cancelled`)
+- `GET /api/admin/users` — List campus users
+- `PATCH /api/admin/users/:id/status` — Suspend or reactivate user account
 
 ---
 
 ## Environment Variables
 
-### Backend Configuration (`backend/.env`)
-
+### Backend (`backend/.env`)
 ```ini
 PORT=5000
 DATABASE_URL="postgresql://reserva_user:reserva_password@localhost:5432/reserva_db?schema=public"
-JWT_SECRET="reserva_jwt_super_secret_production_key_wmsu_crimson_2026"
-JWT_EXPIRES_IN="7d"
+JWT_SECRET="wmsu-reserva-production-jwt-secret-key-2026"
 CORS_ORIGIN="http://localhost:5173"
-CLIENT_URL="http://localhost:5173"
 NODE_ENV="development"
 ```
 
-### Frontend Configuration (`frontend/.env`)
-
+### Frontend (`frontend/.env`)
 ```ini
 VITE_API_URL="http://localhost:5000/api"
 VITE_SOCKET_URL="http://localhost:5000"
@@ -256,129 +298,80 @@ VITE_SOCKET_URL="http://localhost:5000"
 ## Getting Started & Local Setup
 
 ### Prerequisites
-- **Node.js**: v20 or higher
-- **PostgreSQL**: Local service or Docker container running on port `5432`
+- Node.js v20+ and npm
+- PostgreSQL v16+ (or Docker)
 
-### 1. Database Setup with Docker (Recommended)
+### Installation & Launch
 
-From the project root:
-```bash
-docker compose up -d
-```
-This spins up PostgreSQL 16 on `localhost:5432` with user `reserva_user`, password `reserva_password`, and database `reserva_db`.
+1. **Install Dependencies**:
+   ```bash
+   npm install
+   ```
 
-### 2. Install Dependencies
+2. **Initialize Database & Seed**:
+   ```bash
+   # Push schema to PostgreSQL
+   npx prisma db push --schema=./backend/prisma/schema.prisma
 
-```bash
-npm install
-npm --prefix backend install
-npm --prefix frontend install
-```
+   # Seed campus zones (Campus A & B), 280 slots, demo users, verified vehicles
+   npm run seed
+   ```
 
-### 3. Initialize & Seed Database
-
-```bash
-# Push schema to database
-npm --prefix backend run db:push
-
-# Seed Campus A (180 slots), Campus B (100 slots), demo users & vehicles
-npm --prefix backend run seed
-```
-
-### 4. Run the Development Servers
-
-```bash
-# Starts backend (:5000) and frontend (:5173) concurrently
-npm run dev
-```
-
-Visit the web application at **`http://localhost:5173`**.
+3. **Run Both Backend and Frontend**:
+   ```bash
+   npm run dev
+   ```
+   - Frontend: `http://localhost:5173`
+   - Backend API: `http://localhost:5000`
+   - Design System Preview: `http://localhost:5173/design-system`
 
 ---
 
-## Seed Accounts
+## Seed Accounts & Demo Credentials
 
-| Role | Email | Password | Pre-seeded Status |
+| Role | Email | Password | Details |
 | :--- | :--- | :--- | :--- |
-| **System Administrator** | `admin@wmsu.edu.ph` | `AdminPassword123!` | Full admin privileges |
-| **Student** | `student@wmsu.edu.ph` | `StudentPassword123!` | Pre-verified car (`ZAM-1234`) & motorcycle (`MC-9999`) |
-| **Faculty / Staff** | `staff@wmsu.edu.ph` | `StaffPassword123!` | Pre-verified SUV (`WMSU-5678`) |
+| **Administrator** | `admin@wmsu.edu.ph` | `AdminPassword123!` | Full access to Admin Portal, verification queue, KPI dashboard |
+| **Student** | `student@wmsu.edu.ph` | `StudentPassword123!` | 2 verified vehicles (`ZAM-1234` Car, `MC-9999` Moto), 1 pending (`PEND-111`) |
+| **Staff** | `staff@wmsu.edu.ph` | `StaffPassword123!` | 1 verified SUV (`WMSU-5678`) |
 
 ---
 
 ## Automated Testing & Quality Verification
 
-Run the entire automated verification suite with a single command from root:
-
+Run the complete test suite across both frontend and backend:
 ```bash
 npm test
 ```
 
-This runs:
-1. **Backend Tests (31 tests)**:
-   - REST API endpoint integration tests (`/api/health`, `/api/zones`, `/api/slots/availability`, `/api/auth/login`).
-   - Core business rule validations (15-min minimum booking, 8-hour maximum duration, 3-day advance window, 15-min arrival leeway, 1-active reservation constraint).
-   - Conflict prevention interval overlap predicates (encompassing, interior, left-overlap, right-overlap, back-to-back, disjoint).
-   - JWT authentication & role-based middleware guards (student vs admin).
-2. **Frontend Component Tests (20 tests)**:
-   - `Badge` component variant rendering and icons.
-   - `SlotGridCell` state styling (`available`, `reserved`, `occupied`, `maintenance`, `selected`).
-   - `Button` loading states, disabled interactions, and custom Crimson variants.
-   - `DateTimePicker` interval stepping and 44px minimum touch targets.
-3. **Frontend Production Build**:
-   - `tsc -b && vite build` TypeScript strict mode compilation and asset bundling.
-
----
-
-## Design System & Theme
-
-Designed to match the **Western Mindanao State University (Fighting Crimsons)** visual identity:
-
-- **Primary Crimson**: `#A6192E`
-- **Maroon Accent**: `#7A1020`
-- **Crimson Tint**: `#FDECEE`
-- **Status Indicators** (always paired with icon + label for accessibility):
-  - **Available**: Emerald `#10B981` / `#D1FAE5`
-  - **Reserved**: Crimson `#A6192E` / `#FDECEE`
-  - **Occupied**: Slate `#475569` / `#F1F5F9`
-  - **Expired**: Muted `#64748B` / `#E2E8F0`
-  - **Maintenance**: Amber `#F59E0B` / `#FEF3C7`
-- **Accessibility**: Minimum 44px touch targets on all interactive controls, WCAG AA contrast compliance.
-- **Living Component Preview**: Explore all UI tokens and reusable components at **`http://localhost:5173/design-system`**.
-
----
-
-## Professor Critique Matrix
-
-| Professor Critique | Implementation in WMSU ReserVa |
-| :--- | :--- |
-| **Spam Reserved (Dapat isa lang per user)** | Enforced in `backend/src/controllers/reservationController.ts`. Only 1 active reservation (`reserved` or `occupied`) permitted per user. Second attempts return `400 Bad Request`. |
-| **Only registered vehicle can enter** | Enforced at reservation creation. The selected vehicle must have `verificationStatus === 'verified'`. Unverified or rejected vehicles are blocked. |
-| **Modern Navigation UI** | Dual layout implemented: Collapsible, elevated sidebar navigation for Campus Administrators (`AdminLayout.tsx`); responsive desktop header + mobile bottom tab bar for Students/Staff (`UserLayout.tsx`). |
-| **Leeway Time (Kailan ka pupunta)** | Automated 15-minute leeway rule implemented in `cronService.ts`. If the user does not arrive within 15 minutes of scheduled start time, the reservation automatically expires. |
-| **Parking Duration vs Reservation Time** | Distinct data fields and user picker: Reservation Start Time defines expected arrival window, while Duration defines length of parking stay (from 15 minutes up to 8 hours). |
-| **Reservation Time (15 mins minimum)** | Minimum booking duration is strictly 15 minutes, with 15-minute interval selection chips. |
-| **Reports (Month, Weekly, Daily)** | Built into `AdminDashboardPage.tsx` and `adminController.ts (/api/admin/reports)`. Displays real-time bar charts and statistical aggregations for Daily, Weekly, and Monthly parking utilization. |
-| **User Account Rejection Dispute** | Transparent rejection reason displayed on user's vehicle card (`MyVehiclesPage.tsx`). Users can inspect why a submission was rejected and re-submit corrected documents. |
-| **Responsiveness** | Responsive design tested and verified across mobile (375px+), tablet (768px+), and desktop (1024px+). |
+### Test Suite Coverage:
+- **Backend**: 31 tests passing (`node --test test/*.test.js`)
+  - REST endpoint contracts
+  - Core business rules (15-min min, 8-hour max, 3-day window, 15-min arrival leeway, single active reservation)
+  - Interval overlap conflict detection
+  - JWT Authentication & RBAC middleware
+- **Frontend**: 26 tests passing (`vitest run`)
+  - `Badge.test.tsx` (semantic status colors, BEM modifiers, icon+text coupling)
+  - `Button.test.tsx` (primary/secondary/danger variants, 44px min-height, loading states)
+  - `SlotGridCell.test.tsx` (accessible labeling, selection modifiers, click handlers)
+  - `DateTimePicker.test.tsx` (booking rules, operating hour validations)
+- **Production Bundle**: TypeScript clean compilation (`tsc -b`), zero build errors.
+- **CSS Quality**: 0 Tailwind CSS classes remaining in the codebase.
 
 ---
 
 ## Intentional Scope Exclusions
 
-In accordance with project scope guidelines, the following features from general campus systems were deliberately excluded:
-- **Online Payments / E-Wallets** (GCash, Maya, Cashier references, refunds)
-- **Violation Penalty Points & Formal Appeals**
-- **Waitlists & Permit Subscriptions**
-- **Campus Events & Broadcast Announcements**
-- **Standalone Gate Guard Tablet App**
-- **Visitor / Guest Parking Accounts**
-- **Hardware Integrations** (LPR cameras, physical gate barrier relays, ground sensors)
-- **Offline PWA Mode & Filipino Translations** (Standard English UI with WMSU campus nomenclature)
-- **Dark Mode** (Light theme adhering to WMSU Crimson & White branding)
-
----
-
-## License
-
-This project is developed for Western Mindanao State University. Licensed under the [MIT License](LICENSE).
+As specified by project criteria, the following items are intentionally omitted:
+- Payments, fees, and refunds
+- Penalty points and appeals
+- Waitlist management
+- Parking permits and sticker sales
+- Events and campus announcements
+- Guard mobile app
+- Visitor accounts
+- Automated license plate recognition (ALPR) hardware
+- PWA / offline mode
+- Filipino translations
+- Dark mode
+- Playwright E2E tests
