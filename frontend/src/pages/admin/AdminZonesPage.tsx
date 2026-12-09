@@ -8,6 +8,7 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Toast } from '../../components/common/Toast';
 import { Icon } from '../../components/common/Icon';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 
 export const AdminZonesPage: React.FC = () => {
   const [zones, setZones] = useState<Zone[]>([]);
@@ -15,6 +16,8 @@ export const AdminZonesPage: React.FC = () => {
   const [editZone, setEditZone] = useState<Zone | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
 
@@ -102,19 +105,20 @@ export const AdminZonesPage: React.FC = () => {
     }
   };
 
-  const handleDeleteZone = async (id: number, zoneName: string) => {
-    if (!window.confirm(`Are you sure you want to delete "${zoneName}"? This will delete all associated slots.`)) {
-      return;
-    }
-
+  const confirmDeleteZone = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
     try {
-      const res = await api.deleteZone(id);
+      const res = await api.deleteZone(deleteTarget.id);
       setToastType('success');
       setToastMessage(res.message);
+      setDeleteTarget(null);
       await fetchZones();
     } catch (err: any) {
       setToastType('error');
       setToastMessage(err.message || 'Cannot delete zone.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -196,7 +200,7 @@ export const AdminZonesPage: React.FC = () => {
                     size="sm"
                     icon="trash"
                     style={{ color: 'var(--color-primary)' }}
-                    onClick={() => handleDeleteZone(z.id, z.name)}
+                    onClick={() => setDeleteTarget({ id: z.id, name: z.name })}
                   >
                     Delete
                   </Button>
@@ -331,6 +335,21 @@ export const AdminZonesPage: React.FC = () => {
       </Modal>
 
       
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteZone}
+        title="Delete Parking Zone"
+        message={
+          <>
+            Are you sure you want to delete <strong>{deleteTarget?.name}</strong>? This action is permanent and will cascade-delete all associated parking slots and related zone data.
+          </>
+        }
+        confirmLabel="Delete Zone"
+        variant="danger"
+        isLoading={isDeleting}
+      />
+
       {toastMessage && (
         <Toast
           message={toastMessage}

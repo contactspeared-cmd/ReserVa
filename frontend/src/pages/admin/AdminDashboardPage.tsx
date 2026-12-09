@@ -5,18 +5,23 @@ import { Card } from '../../components/common/Card';
 import { Badge } from '../../components/common/Badge';
 import { OccupancyDonutChart } from '../../components/common/Charts';
 import { Icon } from '../../components/common/Icon';
+import { Button } from '../../components/common/Button';
 
 export const AdminDashboardPage: React.FC = () => {
   const [data, setData] = useState<DashboardData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const { socket } = useAuth();
+  const [error, setError] = useState<string | null>(null);
+  const { socket, socketConnected } = useAuth();
 
-  const fetchDashboard = async () => {
+  const fetchDashboard = async (showLoader = false) => {
     try {
+      if (showLoader) setIsLoading(true);
+      setError(null);
       const res = await api.getDashboard();
       setData(res);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load admin dashboard:', err);
+      setError(err.message || 'Failed to load administrator dashboard.');
     } finally {
       setIsLoading(false);
     }
@@ -40,7 +45,7 @@ export const AdminDashboardPage: React.FC = () => {
     };
   }, [socket]);
 
-  if (isLoading || !data) {
+  if (isLoading && !data) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
         <div style={{ height: '32px', width: '256px', background: 'var(--color-border)', borderRadius: '6px', animation: 'res-pulse 1.5s ease-in-out infinite' }} />
@@ -52,6 +57,39 @@ export const AdminDashboardPage: React.FC = () => {
       </div>
     );
   }
+
+  if (error && !data) {
+    return (
+      <div
+        style={{
+          borderRadius: 'var(--radius-card)',
+          border: '1px solid #FECACA',
+          background: '#FEF2F2',
+          padding: '24px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          textAlign: 'center',
+          gap: '12px',
+        }}
+      >
+        <Icon name="warning" size={32} />
+        <div>
+          <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#991B1B', margin: 0 }}>
+            Unable to Load Dashboard
+          </h2>
+          <p style={{ fontSize: '13px', color: '#B91C1C', margin: '4px 0 0 0' }}>
+            {error}
+          </p>
+        </div>
+        <Button variant="primary" onClick={() => fetchDashboard(true)}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  if (!data) return null;
 
   const { kpis, reports, zones, recentActivity } = data;
 
@@ -67,9 +105,30 @@ export const AdminDashboardPage: React.FC = () => {
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', borderRadius: '999px', background: '#F0FDF4', padding: '4px 12px', fontSize: '12px', fontWeight: 600, color: '#166534', border: '1px solid #BBF7D0' }}>
-            <span style={{ height: '8px', width: '8px', borderRadius: '50%', background: '#16A34A', display: 'inline-block' }} />
-            Live Socket Sync
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              borderRadius: '999px',
+              background: socketConnected ? '#F0FDF4' : '#FEF2F2',
+              padding: '4px 12px',
+              fontSize: '12px',
+              fontWeight: 600,
+              color: socketConnected ? '#166534' : '#991B1B',
+              border: `1px solid ${socketConnected ? '#BBF7D0' : '#FECACA'}`,
+            }}
+          >
+            <span
+              style={{
+                height: '8px',
+                width: '8px',
+                borderRadius: '50%',
+                background: socketConnected ? '#16A34A' : '#DC2626',
+                display: 'inline-block',
+              }}
+            />
+            {socketConnected ? 'Live Socket Sync' : 'Socket Disconnected'}
           </span>
         </div>
       </div>

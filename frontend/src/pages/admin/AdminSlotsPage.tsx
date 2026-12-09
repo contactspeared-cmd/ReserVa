@@ -7,6 +7,7 @@ import { Modal } from '../../components/common/Modal';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Toast } from '../../components/common/Toast';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 
 export const AdminSlotsPage: React.FC = () => {
   const [slots, setSlots] = useState<Slot[]>([]);
@@ -24,6 +25,13 @@ export const AdminSlotsPage: React.FC = () => {
   const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [editSlot, setEditSlot] = useState<Slot | null>(null);
+  const [editSlotNumber, setEditSlotNumber] = useState('');
+  const [editVehicleType, setEditVehicleType] = useState<'car' | 'motorcycle' | 'pwd'>('car');
+  const [editLayoutRow, setEditLayoutRow] = useState('');
+  const [editLayoutCol, setEditLayoutCol] = useState('');
+  const [maintenanceTarget, setMaintenanceTarget] = useState<Slot | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Slot | null>(null);
+  const [isConfirmingAction, setIsConfirmingAction] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   
@@ -128,29 +136,80 @@ export const AdminSlotsPage: React.FC = () => {
     }
   };
 
-  const handleToggleMaintenance = async (slot: Slot) => {
-    const newStatus = slot.status === 'maintenance' ? 'available' : 'maintenance';
+  const openEditModal = (slot: Slot) => {
+    setEditSlot(slot);
+    setEditSlotNumber(slot.slotNumber);
+    setEditVehicleType(slot.vehicleType);
+    setEditLayoutRow(slot.layoutRow != null ? String(slot.layoutRow) : '');
+    setEditLayoutCol(slot.layoutCol != null ? String(slot.layoutCol) : '');
+  };
+
+  const handleSaveEditSlot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editSlot) return;
+    setIsSubmitting(true);
     try {
-      await api.updateSlot(slot.id, { status: newStatus });
+      const payload: {
+        slotNumber: string;
+        vehicleType: 'car' | 'motorcycle' | 'pwd';
+        layoutRow?: number;
+        layoutCol?: number;
+      } = {
+        slotNumber: editSlotNumber.toUpperCase().trim(),
+        vehicleType: editVehicleType,
+      };
+      if (editLayoutRow.trim() !== '' && !Number.isNaN(Number(editLayoutRow))) {
+        payload.layoutRow = parseInt(editLayoutRow, 10);
+      }
+      if (editLayoutCol.trim() !== '' && !Number.isNaN(Number(editLayoutCol))) {
+        payload.layoutCol = parseInt(editLayoutCol, 10);
+      }
+
+      await api.updateSlot(editSlot.id, payload);
       setToastType('success');
-      setToastMessage(`Slot ${slot.slotNumber} set to ${newStatus}.`);
+      setToastMessage(`Slot ${payload.slotNumber} updated.`);
+      setEditSlot(null);
       await fetchSlots();
     } catch (err: any) {
       setToastType('error');
       setToastMessage(err.message || 'Failed to update slot.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const handleDeleteSlot = async (slot: Slot) => {
-    if (!window.confirm(`Delete slot ${slot.slotNumber}?`)) return;
+  const confirmToggleMaintenance = async () => {
+    if (!maintenanceTarget) return;
+    const newStatus = maintenanceTarget.status === 'maintenance' ? 'available' : 'maintenance';
+    setIsConfirmingAction(true);
     try {
-      await api.deleteSlot(slot.id);
+      await api.updateSlot(maintenanceTarget.id, { status: newStatus });
       setToastType('success');
-      setToastMessage(`Slot ${slot.slotNumber} deleted.`);
+      setToastMessage(`Slot ${maintenanceTarget.slotNumber} set to ${newStatus}.`);
+      setMaintenanceTarget(null);
+      await fetchSlots();
+    } catch (err: any) {
+      setToastType('error');
+      setToastMessage(err.message || 'Failed to update slot.');
+    } finally {
+      setIsConfirmingAction(false);
+    }
+  };
+
+  const confirmDeleteSlot = async () => {
+    if (!deleteTarget) return;
+    setIsConfirmingAction(true);
+    try {
+      await api.deleteSlot(deleteTarget.id);
+      setToastType('success');
+      setToastMessage(`Slot ${deleteTarget.slotNumber} deleted.`);
+      setDeleteTarget(null);
       await fetchSlots();
     } catch (err: any) {
       setToastType('error');
       setToastMessage(err.message || 'Cannot delete slot.');
+    } finally {
+      setIsConfirmingAction(false);
     }
   };
 
@@ -240,9 +299,17 @@ export const AdminSlotsPage: React.FC = () => {
             render: (s) => (
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Button
+                  variant="outline"
+                  size="sm"
+                  icon="edit"
+                  onClick={() => openEditModal(s)}
+                >
+                  Edit
+                </Button>
+                <Button
                   variant={s.status === 'maintenance' ? 'primary' : 'outline'}
                   size="sm"
-                  onClick={() => handleToggleMaintenance(s)}
+                  onClick={() => setMaintenanceTarget(s)}
                 >
                   {s.status === 'maintenance' ? 'Reactivate' : 'Set Maintenance'}
                 </Button>
@@ -251,7 +318,7 @@ export const AdminSlotsPage: React.FC = () => {
                   size="sm"
                   icon="trash"
                   style={{ color: 'var(--color-primary)' }}
-                  onClick={() => handleDeleteSlot(s)}
+                  onClick={() => setDeleteTarget(s)}
                 >
                   Delete
                 </Button>
@@ -365,6 +432,88 @@ export const AdminSlotsPage: React.FC = () => {
       </Modal>
 
       
+      <Modal
+        isOpen={!!editSlot}
+        onClose={() => setEditSlot(null)}
+        title="Edit Parking Slot"
+        subtitle={editSlot ? `${editSlot.zone?.name || `Zone ${editSlot.zoneId}`} · ${editSlot.slotNumber}` : undefined}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEditSlot(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={handleSaveEditSlot} isLoading={isSubmitting}>
+              Save Changes
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleSaveEditSlot} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <Input
+            label="Slot Number *"
+            value={editSlotNumber}
+            onChange={(e) => setEditSlotNumber(e.target.value)}
+            required
+          />
+          <Select
+            label="Designated Vehicle Type"
+            value={editVehicleType}
+            onChange={(e) => setEditVehicleType(e.target.value as any)}
+            options={[
+              { value: 'car', label: 'Car (4-Wheel)' },
+              { value: 'motorcycle', label: 'Motorcycle' },
+              { value: 'pwd', label: 'PWD Designated' },
+            ]}
+          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <Input
+              label="Layout Row"
+              type="number"
+              placeholder="e.g. 1"
+              value={editLayoutRow}
+              onChange={(e) => setEditLayoutRow(e.target.value)}
+            />
+            <Input
+              label="Layout Column"
+              type="number"
+              placeholder="e.g. 1"
+              value={editLayoutCol}
+              onChange={(e) => setEditLayoutCol(e.target.value)}
+            />
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmModal
+        isOpen={!!maintenanceTarget}
+        onClose={() => setMaintenanceTarget(null)}
+        onConfirm={confirmToggleMaintenance}
+        title={maintenanceTarget?.status === 'maintenance' ? 'Reactivate Parking Slot' : 'Set Slot to Maintenance'}
+        message={
+          <>
+            Are you sure you want to {maintenanceTarget?.status === 'maintenance' ? 'reactivate' : 'set to maintenance'} slot <strong>{maintenanceTarget?.slotNumber}</strong>?
+          </>
+        }
+        confirmLabel={maintenanceTarget?.status === 'maintenance' ? 'Reactivate' : 'Set Maintenance'}
+        variant={maintenanceTarget?.status === 'maintenance' ? 'primary' : 'danger'}
+        isLoading={isConfirmingAction}
+      />
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteSlot}
+        title="Delete Parking Slot"
+        message={
+          <>
+            Are you sure you want to permanently delete slot <strong>{deleteTarget?.slotNumber}</strong>? This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete Slot"
+        variant="danger"
+        isLoading={isConfirmingAction}
+      />
+
       {toastMessage && (
         <Toast
           message={toastMessage}
