@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import L from 'leaflet';
 import { Slot, Zone } from '../../services/api';
 import { Icon } from './Icon';
+import { loadGoogleMaps } from '../../utils/googleMapsLoader';
 
 interface CarParkMapProps {
   slots: Slot[];
@@ -13,7 +13,41 @@ interface CarParkMapProps {
   searchQuery?: string;
 }
 
-type BaseMapType = 'satellite' | 'streets' | 'carto';
+type BaseMapType = 'satellite' | 'hybrid' | 'roadmap';
+
+const STATUS_COLORS: Record<
+  string,
+  { stroke: string; fill: string; label: string; badgeBg: string; badgeText: string }
+> = {
+  available: {
+    stroke: '#2E7D32',
+    fill: '#2E7D32',
+    label: 'Available',
+    badgeBg: '#DCFCE7',
+    badgeText: '#166534',
+  },
+  reserved: {
+    stroke: '#A6192E',
+    fill: '#A6192E',
+    label: 'Reserved',
+    badgeBg: 'var(--color-primary-tint)',
+    badgeText: 'var(--color-primary)',
+  },
+  occupied: {
+    stroke: '#52525B',
+    fill: '#52525B',
+    label: 'Occupied',
+    badgeBg: '#F4F4F5',
+    badgeText: '#27272A',
+  },
+  maintenance: {
+    stroke: '#F2A900',
+    fill: '#F2A900',
+    label: 'Maintenance',
+    badgeBg: '#FEF3C7',
+    badgeText: '#B45309',
+  },
+};
 
 export const CarParkMap: React.FC<CarParkMapProps> = ({
   slots,
@@ -25,21 +59,28 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
   searchQuery = '',
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<L.Map | null>(null);
-  const tileLayerRef = useRef<L.TileLayer | null>(null);
-  const slotsLayerGroupRef = useRef<L.LayerGroup | null>(null);
-  const facilityLayerGroupRef = useRef<L.LayerGroup | null>(null);
+  const mapsApiRef = useRef<typeof google.maps | null>(null);
+  const mapInstanceRef = useRef<google.maps.Map | null>(null);
+  const overlaysRef = useRef<Array<google.maps.Polygon | google.maps.Polyline | google.maps.Marker>>([]);
 
   const [activeCampusId, setActiveCampusId] = useState<number>(() => {
     return zones.length > 0 ? zones[0].id : 1;
   });
 
   const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
-  const [baseMap, setBaseMap] = useState<BaseMapType>('satellite');
-  const [tiltAngle, setTiltAngle] = useState<number>(46);
+  const [baseMap, setBaseMap] = useState<BaseMapType>('hybrid');
+  const [showOverlay, setShowOverlay] = useState<boolean>(true);
+  const [tiltAngle, setTiltAngle] = useState<number>(42);
   const [rotationAngle, setRotationAngle] = useState<number>(-8);
-  const [zoomFactor, setZoomFactor] = useState<number>(1);
   const [hoveredSlot, setHoveredSlot] = useState<Slot | null>(null);
+  const [mapReady, setMapReady] = useState<boolean>(false);
+  const [mapError, setMapError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (zones.length > 0 && !zones.some((z) => z.id === activeCampusId)) {
+      setActiveCampusId(zones[0].id);
+    }
+  }, [zones, activeCampusId]);
 
   const activeZone = useMemo(() => {
     return zones.find((z) => z.id === activeCampusId) || zones[0] || null;
@@ -68,87 +109,90 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
   const occupiedCount = zoneSlots.filter((s) => s.status === 'occupied').length;
   const maintenanceCount = zoneSlots.filter((s) => s.status === 'maintenance').length;
   const totalCount = zoneSlots.length;
-  const occupancyPct = totalCount > 0 ? Math.round(((totalCount - availableCount) / totalCount) * 100) : 0;
 
   const baseLat = activeZone?.latitude || (activeCampusId === 2 ? 6.9139 : 6.9135);
   const baseLng = activeZone?.longitude || (activeCampusId === 2 ? 122.0626 : 122.0608);
 
-  useEffect(() => {
-    if (!mapContainerRef.current) return;
+  const clearMapOverlays = () => {
+    overlaysRef.current.forEach((item) => item.setMap(null));
+    overlaysRef.current = [];
+  };
 
-    if (!mapInstanceRef.current) {
-      const map = L.map(mapContainerRef.current, {
-        center: [baseLat, baseLng],
-        zoom: 19,
-        maxZoom: 21,
-        minZoom: 16,
-        zoomControl: true,
-        attributionControl: true,
+  useEffect(() => {
+    let isCancelled = false;
+
+    loadGoogleMaps()
+      .then((maps) => {
+        if (isCancelled || !mapContainerRef.current) return;
+
+        mapsApiRef.current = maps;
+
+        if (!mapInstanceRef.current) {
+          const map = new maps.Map(mapContainerRef.current, {
+            center: { lat: baseLat, lng: baseLng },
+            zoom: 19,
+            maxZoom: 21,
+            minZoom: 16,
+            mapTypeId: baseMap,
+            mapTypeControl: false,
+            streetViewControl: false,
+            fullscreenControl: true,
+            zoomControl: true,
+            tilt: 0,
+          });
+          mapInstanceRef.current = map;
+          setMapReady(true);
+        }
+      })
+      .catch((err) => {
+        if (!isCancelled) {
+          setMapError(err instanceof Error ? err.message : 'Unable to load Google Maps');
+        }
       });
 
-      const slotsGroup = L.layerGroup().addTo(map);
-      const facilityGroup = L.layerGroup().addTo(map);
-
-      slotsLayerGroupRef.current = slotsGroup;
-      facilityLayerGroupRef.current = facilityGroup;
-      mapInstanceRef.current = map;
-    }
-
     return () => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
-        slotsLayerGroupRef.current = null;
-        facilityLayerGroupRef.current = null;
-        tileLayerRef.current = null;
-      }
+      isCancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearMapOverlays();
+      mapInstanceRef.current = null;
+      mapsApiRef.current = null;
     };
   }, []);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
-
-    if (tileLayerRef.current) {
-      map.removeLayer(tileLayerRef.current);
-    }
-
-    let url = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-    let attribution = '&copy; Esri &mdash; High-Resolution Satellite';
-
-    if (baseMap === 'streets') {
-      url = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-      attribution = '&copy; OpenStreetMap contributors';
-    } else if (baseMap === 'carto') {
-      url = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-      attribution = '&copy; OpenStreetMap &copy; CARTO';
-    }
-
-    const newLayer = L.tileLayer(url, {
-      maxZoom: 21,
-      maxNativeZoom: baseMap === 'satellite' ? 19 : 19,
-      attribution,
-    }).addTo(map);
-
-    tileLayerRef.current = newLayer;
-  }, [baseMap]);
+    map.setMapTypeId(baseMap);
+  }, [baseMap, mapReady]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
-    map.flyTo([baseLat, baseLng], 19, {
-      duration: 1.2,
-      easeLinearity: 0.25,
-    });
-  }, [baseLat, baseLng]);
+    map.panTo({ lat: baseLat, lng: baseLng });
+    map.setZoom(19);
+  }, [baseLat, baseLng, mapReady]);
 
   useEffect(() => {
-    const slotsGroup = slotsLayerGroupRef.current;
-    const facilityGroup = facilityLayerGroupRef.current;
-    if (!slotsGroup || !facilityGroup) return;
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    map.setTilt(viewMode === '3d' ? 45 : 0);
+  }, [viewMode, mapReady]);
 
-    slotsGroup.clearLayers();
-    facilityGroup.clearLayers();
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const maps = mapsApiRef.current;
+    if (!map || !maps || !mapReady) return;
+
+    clearMapOverlays();
+
+    if (!showOverlay) {
+      setHoveredSlot(null);
+      return;
+    }
 
     const isZoneA = activeCampusId === 1 || (activeZone && activeZone.name.includes('A'));
 
@@ -157,105 +201,35 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
     const aisleWidth = 0.000065;
     const colSpacing = 0.000045;
 
-    const totalGridRows = isZoneA ? 10 : 10;
+    const totalGridRows = 10;
     const totalGridCols = isZoneA ? 18 : 10;
 
-    const totalLotHeight = (totalGridRows - 1) * stallHeight + Math.floor((totalGridRows - 1) / 2) * aisleWidth;
-    const totalLotWidth = (totalGridCols - 1) * stallWidth + Math.floor((totalGridCols - 1) / 6) * colSpacing;
+    const totalLotHeight =
+      (totalGridRows - 1) * stallHeight + Math.floor((totalGridRows - 1) / 2) * aisleWidth;
+    const totalLotWidth =
+      (totalGridCols - 1) * stallWidth + Math.floor((totalGridCols - 1) / 6) * colSpacing;
 
     const startLat = baseLat + totalLotHeight * 0.45;
-    const startLng = baseLng - totalLotWidth * 0.50;
+    const startLng = baseLng - totalLotWidth * 0.5;
 
-    const pNorthWest: [number, number] = [startLat + 0.00008, startLng - 0.00006];
-    const pNorthEast: [number, number] = [startLat + 0.00008, startLng + totalLotWidth + 0.00006];
-    const pSouthEast: [number, number] = [startLat - totalLotHeight - 0.00008, startLng + totalLotWidth + 0.00006];
-    const pSouthWest: [number, number] = [startLat - totalLotHeight - 0.00008, startLng - 0.00006];
+    const perimeterCoords: google.maps.LatLngLiteral[] = [
+      { lat: startLat + 0.00008, lng: startLng - 0.00006 },
+      { lat: startLat + 0.00008, lng: startLng + totalLotWidth + 0.00006 },
+      { lat: startLat - totalLotHeight - 0.00008, lng: startLng + totalLotWidth + 0.00006 },
+      { lat: startLat - totalLotHeight - 0.00008, lng: startLng - 0.00006 },
+    ];
 
-    const perimeterPolygon = L.polygon([pNorthWest, pNorthEast, pSouthEast, pSouthWest], {
-      color: '#A6192E',
-      weight: 2,
-      dashArray: '6, 6',
+    const perimeterPolygon = new maps.Polygon({
+      paths: perimeterCoords,
+      strokeColor: '#A6192E',
+      strokeOpacity: 0.7,
+      strokeWeight: 2,
       fillColor: '#18181B',
-      fillOpacity: 0.25,
+      fillOpacity: 0.15,
+      clickable: false,
+      map,
     });
-    perimeterPolygon.bindTooltip(
-      `<b>${activeZone?.name || 'Campus Parking Ground'}</b><br/>Official WMSU Designated Parking Ground`,
-      { sticky: true }
-    );
-    facilityGroup.addLayer(perimeterPolygon);
-
-    const gateEntryIcon = L.divIcon({
-      html: `
-        <div style="background: #15803D; color: #fff; padding: 4px 8px; border-radius: 6px; font-weight: 800; font-size: 10px; display: flex; align-items: center; gap: 4px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); border: 1.5px solid #fff; white-space: nowrap;">
-          <span>🚪</span> Gate 1 Entry
-        </div>
-      `,
-      className: 'res-gate-marker',
-      iconSize: [110, 26],
-      iconAnchor: [55, 13],
-    });
-    const gateEntryMarker = L.marker([startLat + 0.00010, startLng + 0.00004], { icon: gateEntryIcon });
-    gateEntryMarker.bindPopup('<b>Gate 1 — Entry Point</b><br/>Campus Security Barrier & ID Scanner');
-    facilityGroup.addLayer(gateEntryMarker);
-
-    const gateExitIcon = L.divIcon({
-      html: `
-        <div style="background: #A6192E; color: #fff; padding: 4px 8px; border-radius: 6px; font-weight: 800; font-size: 10px; display: flex; align-items: center; gap: 4px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); border: 1.5px solid #fff; white-space: nowrap;">
-          <span>⛔</span> Gate 2 Exit
-        </div>
-      `,
-      className: 'res-gate-marker',
-      iconSize: [100, 26],
-      iconAnchor: [50, 13],
-    });
-    const gateExitMarker = L.marker([startLat + 0.00010, startLng + totalLotWidth - 0.00004], { icon: gateExitIcon });
-    gateExitMarker.bindPopup('<b>Gate 2 — Campus Exit</b><br/>One-way outbound lane to public road');
-    facilityGroup.addLayer(gateExitMarker);
-
-    const createLandmarkPin = (lat: number, lng: number, label: string) => {
-      const pinIcon = L.divIcon({
-        html: `
-          <div style="background: rgba(255,255,255,0.92); border: 1px solid #D4D4D8; color: #18181B; font-weight: 700; font-size: 9.5px; padding: 2px 6px; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.25); white-space: nowrap; pointer-events: none;">
-            ${label}
-          </div>
-        `,
-        className: 'res-landmark-marker',
-        iconSize: [110, 20],
-        iconAnchor: [55, 10],
-      });
-      return L.marker([lat, lng], { icon: pinIcon, interactive: false });
-    };
-
-    if (isZoneA) {
-      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight * 0.95, startLng + totalLotWidth * 0.90, '🏛️ WMSU Museum'));
-      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight * 0.50, startLng + totalLotWidth + 0.00018, '🎓 College of Education'));
-      facilityGroup.addLayer(createLandmarkPin(startLat + 0.00022, startLng - 0.00010, '⚖️ College of Law'));
-      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight * 0.50, startLng - 0.00018, '🅿️ University Parking Lot'));
-      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight - 0.00018, startLng + totalLotWidth * 0.60, '🛣️ Normal Road'));
-    } else {
-      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight * 0.50, startLng - 0.00022, '🔬 College of Science & Math'));
-      facilityGroup.addLayer(createLandmarkPin(startLat + 0.00022, startLng + totalLotWidth * 0.35, '🏫 Integrated Laboratory School'));
-      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight - 0.00016, startLng + totalLotWidth * 0.25, '🕌 College of Asian Islamic Studies'));
-      facilityGroup.addLayer(createLandmarkPin(startLat - totalLotHeight * 0.40, startLng + totalLotWidth + 0.00018, '🏢 MSA-WMSU'));
-      facilityGroup.addLayer(createLandmarkPin(startLat + 0.00025, startLng + totalLotWidth * 0.85, '🛣️ San Jose Road'));
-    }
-
-    for (let r = 2; r <= totalGridRows; r += 2) {
-      const aisleLat = startLat - ((r - 1) * stallHeight + Math.floor((r - 1) / 2) * aisleWidth - aisleWidth * 0.5);
-      const aisleLine = L.polyline(
-        [
-          [aisleLat, startLng],
-          [aisleLat, startLng + totalLotWidth],
-        ],
-        {
-          color: '#E4E4E7',
-          weight: 1.5,
-          dashArray: '4, 8',
-          opacity: 0.6,
-        }
-      );
-      facilityGroup.addLayer(aisleLine);
-    }
+    overlaysRef.current.push(perimeterPolygon);
 
     zoneSlots.forEach((slot) => {
       const row = slot.layoutRow || 1;
@@ -270,123 +244,91 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
       const halfH = stallHeight * 0.44;
       const halfW = stallWidth * 0.44;
 
-      const nw: [number, number] = [centerLat + halfH, centerLng - halfW];
-      const ne: [number, number] = [centerLat + halfH, centerLng + halfW];
-      const se: [number, number] = [centerLat - halfH, centerLng + halfW];
-      const sw: [number, number] = [centerLat - halfH, centerLng - halfW];
+      const stallCoords: google.maps.LatLngLiteral[] = [
+        { lat: centerLat + halfH, lng: centerLng - halfW },
+        { lat: centerLat + halfH, lng: centerLng + halfW },
+        { lat: centerLat - halfH, lng: centerLng + halfW },
+        { lat: centerLat - halfH, lng: centerLng - halfW },
+      ];
 
       const matchesFilter = isSlotMatchingFilter(slot);
       const isSelected = selectedSlot?.id === slot.id;
+      const statusMeta = STATUS_COLORS[slot.status] || STATUS_COLORS.available;
 
-      let strokeColor = '#2E7D32';
-      let fillColor = '#2E7D32';
-      let statusLabel = 'Available';
-
-      if (slot.status === 'reserved') {
-        strokeColor = '#A6192E';
-        fillColor = '#A6192E';
-        statusLabel = 'Reserved';
-      } else if (slot.status === 'occupied') {
-        strokeColor = '#52525B';
-        fillColor = '#52525B';
-        statusLabel = 'Occupied';
-      } else if (slot.status === 'maintenance') {
-        strokeColor = '#F2A900';
-        fillColor = '#F2A900';
-        statusLabel = 'Maintenance';
-      }
-
-      if (isSelected) {
-        strokeColor = '#EAB308';
-      }
-
-      const stallPolygon = L.polygon([nw, ne, se, sw], {
-        color: isSelected ? '#EAB308' : strokeColor,
-        weight: isSelected ? 3 : 1.5,
-        fillColor,
-        fillOpacity: matchesFilter ? (isSelected ? 0.75 : 0.45) : 0.1,
-        opacity: matchesFilter ? 1 : 0.2,
+      const stallPolygon = new maps.Polygon({
+        paths: stallCoords,
+        strokeColor: isSelected ? '#EAB308' : statusMeta.stroke,
+        strokeOpacity: matchesFilter ? 1 : 0.25,
+        strokeWeight: isSelected ? 3 : 1.5,
+        fillColor: statusMeta.fill,
+        fillOpacity: matchesFilter ? (isSelected ? 0.78 : 0.48) : 0.1,
+        clickable: true,
+        zIndex: isSelected ? 3 : 1,
+        map,
       });
 
-      stallPolygon.on('click', () => {
+      stallPolygon.addListener('click', () => {
         onSelectSlot(slot);
       });
-
-      stallPolygon.on('mouseover', () => {
+      stallPolygon.addListener('mouseover', () => {
         setHoveredSlot(slot);
       });
-
-      stallPolygon.on('mouseout', () => {
-        setHoveredSlot(null);
+      stallPolygon.addListener('mouseout', () => {
+        setHoveredSlot((prev) => (prev?.id === slot.id ? null : prev));
       });
 
-      stallPolygon.bindTooltip(
-        `
-        <div style="font-family: inherit; font-size: 11px; padding: 2px;">
-          <strong style="color: ${strokeColor}; font-size: 13px;">Slot ${slot.slotNumber}</strong><br/>
-          <span>Type: <b>${slot.vehicleType.toUpperCase()}</b></span><br/>
-          <span>Status: <b>${statusLabel}</b></span><br/>
-          <span style="color: #6B7280; font-size: 10px;">Click to view / reserve</span>
-        </div>
-        `,
-        { direction: 'top', offset: [0, -6], sticky: true }
-      );
+      overlaysRef.current.push(stallPolygon);
 
-      slotsGroup.addLayer(stallPolygon);
-
-      const typeSymbol = slot.vehicleType === 'pwd' ? '♿' : slot.vehicleType === 'motorcycle' ? '🏍️' : '🚗';
-
-      const labelHtml = `
-        <div class="res-map-slot-label ${isSelected ? 'res-map-slot-label--selected' : ''}" style="
-          background: ${matchesFilter ? (isSelected ? '#EAB308' : strokeColor) : '#71717A'};
-          color: #ffffff;
-          font-weight: 800;
-          font-size: 9px;
-          border-radius: 4px;
-          padding: 1px 3px;
-          text-align: center;
-          white-space: nowrap;
-          box-shadow: ${isSelected ? '0 0 10px #EAB308' : '0 1px 4px rgba(0,0,0,0.6)'};
-          border: 1px solid rgba(255,255,255,0.8);
-          opacity: ${matchesFilter ? 1 : 0.25};
-          cursor: pointer;
-          pointer-events: auto;
-          transform: translate(-50%, -50%);
-          line-height: 1.1;
-        ">
-          <div>${slot.slotNumber.split('-')[1] || slot.slotNumber}</div>
-          <div style="font-size: 7px; opacity: 0.9;">${typeSymbol}</div>
-        </div>
-      `;
-
-      const labelIcon = L.divIcon({
-        html: labelHtml,
-        className: 'res-slot-div-icon',
-        iconSize: [26, 18],
-        iconAnchor: [13, 9],
+      const shortLabel = slot.slotNumber.split('-')[1] || slot.slotNumber;
+      const labelMarker = new maps.Marker({
+        position: { lat: centerLat, lng: centerLng },
+        map,
+        clickable: true,
+        zIndex: isSelected ? 4 : 2,
+        icon: {
+          path: maps.SymbolPath.CIRCLE,
+          scale: 0,
+        },
+        label: {
+          text: shortLabel,
+          color: matchesFilter ? '#ffffff' : 'rgba(255,255,255,0.4)',
+          fontSize: '9px',
+          fontWeight: '700',
+        },
       });
 
-      const labelMarker = L.marker([centerLat, centerLng], { icon: labelIcon });
-      labelMarker.on('click', () => {
+      labelMarker.addListener('click', () => {
         onSelectSlot(slot);
       });
-      labelMarker.on('mouseover', () => {
+      labelMarker.addListener('mouseover', () => {
         setHoveredSlot(slot);
       });
-      labelMarker.on('mouseout', () => {
-        setHoveredSlot(null);
+      labelMarker.addListener('mouseout', () => {
+        setHoveredSlot((prev) => (prev?.id === slot.id ? null : prev));
       });
 
-      slotsGroup.addLayer(labelMarker);
+      overlaysRef.current.push(labelMarker);
     });
-  }, [activeZone, zoneSlots, selectedSlot, filterVehicleType, filterStatus, searchQuery, activeCampusId]);
+  }, [
+    activeZone,
+    zoneSlots,
+    selectedSlot,
+    filterVehicleType,
+    filterStatus,
+    searchQuery,
+    activeCampusId,
+    showOverlay,
+    mapReady,
+    baseLat,
+    baseLng,
+  ]);
 
   const handleResetCamera = () => {
-    setTiltAngle(46);
+    setTiltAngle(42);
     setRotationAngle(-8);
-    setZoomFactor(1);
     if (mapInstanceRef.current) {
-      mapInstanceRef.current.setView([baseLat, baseLng], 19);
+      mapInstanceRef.current.panTo({ lat: baseLat, lng: baseLng });
+      mapInstanceRef.current.setZoom(19);
     }
   };
 
@@ -407,7 +349,15 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
         }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-text-muted)', letterSpacing: '0.05em' }}>
+          <span
+            style={{
+              fontSize: '11px',
+              fontWeight: 800,
+              textTransform: 'uppercase',
+              color: 'var(--color-text-muted)',
+              letterSpacing: '0.05em',
+            }}
+          >
             Campus Grounds:
           </span>
           {zones.map((zone) => {
@@ -415,6 +365,7 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
             return (
               <button
                 key={zone.id}
+                type="button"
                 onClick={() => setActiveCampusId(zone.id)}
                 style={{
                   display: 'flex',
@@ -451,6 +402,29 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            aria-pressed={showOverlay}
+            onClick={() => setShowOverlay((prev) => !prev)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '8px',
+              fontSize: '11px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              border: showOverlay ? '1px solid var(--color-primary)' : '1px solid var(--color-border)',
+              background: showOverlay ? 'var(--color-primary-tint)' : '#fff',
+              color: showOverlay ? 'var(--color-primary)' : 'var(--color-text)',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            <Icon name="eye" size={13} />
+            <span>{showOverlay ? 'Hide Overlay' : 'Show Overlay'}</span>
+          </button>
+
           <div
             style={{
               display: 'flex',
@@ -462,6 +436,7 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
             }}
           >
             <button
+              type="button"
               onClick={() => setViewMode('2d')}
               style={{
                 display: 'flex',
@@ -479,9 +454,10 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
               }}
             >
               <Icon name="grid" size={13} />
-              <span>2D Top-Down</span>
+              <span>2D</span>
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('3d')}
               style={{
                 display: 'flex',
@@ -499,7 +475,7 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
               }}
             >
               <Icon name="car" size={13} />
-              <span>3D Isometric</span>
+              <span>3D</span>
             </button>
           </div>
 
@@ -513,60 +489,39 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
               border: '1px solid var(--color-border)',
             }}
           >
-            <button
-              onClick={() => setBaseMap('satellite')}
-              style={{
-                padding: '4px 8px',
-                borderRadius: '6px',
-                fontSize: '11px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                border: 'none',
-                background: baseMap === 'satellite' ? '#fff' : 'transparent',
-                color: baseMap === 'satellite' ? 'var(--color-text)' : 'var(--color-text-muted)',
-                boxShadow: baseMap === 'satellite' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-              }}
-            >
-              Satellite
-            </button>
-            <button
-              onClick={() => setBaseMap('streets')}
-              style={{
-                padding: '4px 8px',
-                borderRadius: '6px',
-                fontSize: '11px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                border: 'none',
-                background: baseMap === 'streets' ? '#fff' : 'transparent',
-                color: baseMap === 'streets' ? 'var(--color-text)' : 'var(--color-text-muted)',
-                boxShadow: baseMap === 'streets' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-              }}
-            >
-              Street Map
-            </button>
-            <button
-              onClick={() => setBaseMap('carto')}
-              style={{
-                padding: '4px 8px',
-                borderRadius: '6px',
-                fontSize: '11px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                border: 'none',
-                background: baseMap === 'carto' ? '#fff' : 'transparent',
-                color: baseMap === 'carto' ? 'var(--color-text)' : 'var(--color-text-muted)',
-                boxShadow: baseMap === 'carto' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-              }}
-            >
-              Clean
-            </button>
+            {(
+              [
+                { id: 'hybrid', label: 'Hybrid' },
+                { id: 'satellite', label: 'Satellite' },
+                { id: 'roadmap', label: 'Street' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setBaseMap(item.id)}
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: '6px',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  border: 'none',
+                  background: baseMap === item.id ? '#fff' : 'transparent',
+                  color: baseMap === item.id ? 'var(--color-text)' : 'var(--color-text-muted)',
+                  boxShadow: baseMap === item.id ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
 
           {viewMode === '3d' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <button
-                onClick={() => setTiltAngle((prev) => Math.min(65, prev + 6))}
+                type="button"
+                onClick={() => setTiltAngle((prev) => Math.min(60, prev + 6))}
                 title="Tilt Camera Down"
                 style={{
                   padding: '4px 8px',
@@ -581,7 +536,8 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
                 Tilt +
               </button>
               <button
-                onClick={() => setTiltAngle((prev) => Math.max(20, prev - 6))}
+                type="button"
+                onClick={() => setTiltAngle((prev) => Math.max(18, prev - 6))}
                 title="Tilt Camera Up"
                 style={{
                   padding: '4px 8px',
@@ -596,6 +552,7 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
                 Tilt -
               </button>
               <button
+                type="button"
                 onClick={() => setRotationAngle((prev) => prev - 15)}
                 title="Rotate Left"
                 style={{
@@ -608,9 +565,10 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                ↺ 15°
+                ↺
               </button>
               <button
+                type="button"
                 onClick={() => setRotationAngle((prev) => prev + 15)}
                 title="Rotate Right"
                 style={{
@@ -623,9 +581,10 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                ↻ 15°
+                ↻
               </button>
               <button
+                type="button"
                 onClick={handleResetCamera}
                 title="Reset Camera"
                 style={{
@@ -647,58 +606,6 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
 
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-          gap: '8px',
-          background: '#fff',
-          padding: '10px 16px',
-          borderRadius: 'var(--radius-card)',
-          border: '1px solid var(--color-border)',
-          boxShadow: 'var(--shadow-card)',
-        }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: 'var(--color-text-muted)' }}>
-            Total Facility Slots
-          </span>
-          <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-text)' }}>{totalCount}</span>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: '#2E7D32' }}>
-            ● Available Now
-          </span>
-          <span style={{ fontSize: '16px', fontWeight: 800, color: '#2E7D32' }}>{availableCount}</span>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: 'var(--color-primary)' }}>
-            ● Reserved
-          </span>
-          <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary)' }}>{reservedCount}</span>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: '#52525B' }}>
-            ● Occupied
-          </span>
-          <span style={{ fontSize: '16px', fontWeight: 800, color: '#52525B' }}>{occupiedCount}</span>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: '#D97706' }}>
-            ● Maintenance
-          </span>
-          <span style={{ fontSize: '16px', fontWeight: 800, color: '#D97706' }}>{maintenanceCount}</span>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: 'var(--color-text-muted)' }}>
-            Occupancy Rate
-          </span>
-          <span style={{ fontSize: '16px', fontWeight: 800, color: occupancyPct > 80 ? 'var(--color-primary)' : 'var(--color-text)' }}>
-            {occupancyPct}%
-          </span>
-        </div>
-      </div>
-
-      <div
-        style={{
           position: 'relative',
           width: '100%',
           height: '620px',
@@ -711,170 +618,151 @@ export const CarParkMap: React.FC<CarParkMapProps> = ({
           perspectiveOrigin: '50% 65%',
         }}
       >
-        <div
-          ref={mapContainerRef}
-          style={{
-            width: '100%',
-            height: '100%',
-            transform:
-              viewMode === '3d'
-                ? `rotateX(${tiltAngle}deg) rotateZ(${rotationAngle}deg) scale(${zoomFactor})`
-                : 'none',
-            transformStyle: 'preserve-3d',
-            transition: 'transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1)',
-            zIndex: 1,
-          }}
-        />
-
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '16px',
-            left: '16px',
-            zIndex: 1000,
-            background: 'rgba(255, 255, 255, 0.95)',
-            backdropFilter: 'blur(8px)',
-            borderRadius: '10px',
-            padding: '8px 12px',
-            border: '1px solid var(--color-border)',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-            fontSize: '11px',
-            color: 'var(--color-text)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '4px',
-            maxWidth: '300px',
-            pointerEvents: 'none',
-          }}
-        >
-          <div style={{ fontWeight: 800, fontSize: '12px', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Icon name="map" size={13} />
-            <span>{activeZone?.name || 'WMSU Parking Facility'}</span>
-          </div>
-          <div style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>
-            {activeZone?.location || 'Zamboanga City, Philippines'}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '2px', fontSize: '10px' }}>
-            <span>🕒 {activeZone?.operatingHours || 'Mon-Sat 05:30 - 21:00'}</span>
-            <span>🚗 {activeZone?.allowedVehicleType || 'mixed'}</span>
-          </div>
-        </div>
-
-        {hoveredSlot && (
+        {mapError ? (
           <div
             style={{
+              width: '100%',
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#E4E4E7',
+              fontSize: '13px',
+              padding: '24px',
+              textAlign: 'center',
+              gap: '8px',
+            }}
+          >
+            <Icon name="warning" size={24} />
+            <span>{mapError}</span>
+          </div>
+        ) : (
+          <div
+            ref={mapContainerRef}
+            style={{
+              width: '100%',
+              height: '100%',
+              transform:
+                viewMode === '3d'
+                  ? `rotateX(${tiltAngle}deg) rotateZ(${rotationAngle}deg)`
+                  : 'none',
+              transformStyle: 'preserve-3d',
+              transition: 'transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1)',
+              zIndex: 1,
+            }}
+          />
+        )}
+
+        {showOverlay && (
+          <div
+            data-testid="slots-availability-overlay"
+            style={{
               position: 'absolute',
-              top: '16px',
-              right: '16px',
-              zIndex: 1000,
-              background: 'rgba(255, 255, 255, 0.96)',
+              bottom: '16px',
+              left: '16px',
+              zIndex: 10,
+              background: 'rgba(255, 255, 255, 0.94)',
               backdropFilter: 'blur(8px)',
               borderRadius: '10px',
               padding: '10px 14px',
-              border: '1.5px solid var(--color-primary)',
-              boxShadow: '0 6px 16px rgba(0,0,0,0.2)',
+              border: '1px solid var(--color-border)',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.14)',
               fontSize: '12px',
               color: 'var(--color-text)',
               display: 'flex',
-              flexDirection: 'column',
-              gap: '4px',
-              minWidth: '180px',
-              pointerEvents: 'none',
-              animation: 'res-fade-in 0.15s ease',
+              alignItems: 'center',
+              gap: '14px',
+              flexWrap: 'wrap',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--color-border)', paddingBottom: '4px' }}>
-              <span style={{ fontWeight: 800, fontSize: '14px', color: 'var(--color-primary)' }}>
-                Slot {hoveredSlot.slotNumber}
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span
                 style={{
-                  fontSize: '10px',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  padding: '2px 6px',
-                  borderRadius: '9999px',
-                  background:
-                    hoveredSlot.status === 'available'
-                      ? '#DCFCE7'
-                      : hoveredSlot.status === 'reserved'
-                      ? 'var(--color-primary-tint)'
-                      : hoveredSlot.status === 'occupied'
-                      ? '#F4F4F5'
-                      : '#FEF3C7',
-                  color:
-                    hoveredSlot.status === 'available'
-                      ? '#166534'
-                      : hoveredSlot.status === 'reserved'
-                      ? 'var(--color-primary)'
-                      : hoveredSlot.status === 'occupied'
-                      ? '#27272A'
-                      : '#B45309',
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: availableCount > 0 ? '#2E7D32' : '#A6192E',
+                  display: 'inline-block',
                 }}
-              >
-                {hoveredSlot.status}
+              />
+              <span style={{ fontWeight: 800, fontSize: '13px', color: '#2E7D32' }}>
+                {availableCount}
+              </span>
+              <span style={{ color: 'var(--color-text-muted)', fontWeight: 600 }}>
+                / {totalCount} available
               </span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginTop: '2px' }}>
-              <span style={{ color: 'var(--color-text-muted)' }}>Vehicle Type:</span>
-              <span style={{ fontWeight: 600, textTransform: 'capitalize' }}>
-                {hoveredSlot.vehicleType === 'pwd' ? 'Car (PWD ♿)' : hoveredSlot.vehicleType}
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                fontSize: '11px',
+                color: 'var(--color-text-muted)',
+                borderLeft: '1px solid var(--color-border)',
+                paddingLeft: '12px',
+              }}
+            >
+              <span>
+                Reserved: <strong style={{ color: 'var(--color-primary)' }}>{reservedCount}</strong>
               </span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
-              <span style={{ color: 'var(--color-text-muted)' }}>Location:</span>
-              <span style={{ fontWeight: 600 }}>Row {hoveredSlot.layoutRow}, Col {hoveredSlot.layoutCol}</span>
-            </div>
-            <div style={{ fontSize: '10px', color: 'var(--color-primary)', fontWeight: 700, marginTop: '2px', textAlign: 'center' }}>
-              👉 Click slot to reserve
+              <span>
+                Occupied: <strong style={{ color: '#3F3F46' }}>{occupiedCount}</strong>
+              </span>
+              {maintenanceCount > 0 && (
+                <span>
+                  Maint: <strong style={{ color: '#B45309' }}>{maintenanceCount}</strong>
+                </span>
+              )}
             </div>
           </div>
         )}
-      </div>
 
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          background: '#fff',
-          padding: '10px 16px',
-          borderRadius: 'var(--radius-card)',
-          border: '1px solid var(--color-border)',
-          fontSize: '11px',
-          color: 'var(--color-text-muted)',
-        }}
-      >
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px' }}>
-          <span style={{ fontWeight: 800, textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.05em' }}>
-            Map Legend:
-          </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ width: 12, height: 12, borderRadius: 3, background: '#2E7D32', display: 'inline-block' }} />
-            <span style={{ color: 'var(--color-text)', fontWeight: 600 }}>Available (Green)</span>
+        {showOverlay && hoveredSlot && (
+          <div
+            data-testid="hovered-slot-overlay"
+            style={{
+              position: 'absolute',
+              top: '16px',
+              left: '16px',
+              zIndex: 10,
+              background: 'rgba(255, 255, 255, 0.96)',
+              backdropFilter: 'blur(8px)',
+              borderRadius: '10px',
+              padding: '8px 12px',
+              border: '1px solid var(--color-primary)',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.16)',
+              fontSize: '12px',
+              color: 'var(--color-text)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              pointerEvents: 'none',
+            }}
+          >
+            <span style={{ fontWeight: 800, color: 'var(--color-primary)' }}>
+              Slot {hoveredSlot.slotNumber}
+            </span>
+            <span
+              style={{
+                fontSize: '10px',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                padding: '2px 7px',
+                borderRadius: '9999px',
+                background: (STATUS_COLORS[hoveredSlot.status] || STATUS_COLORS.available).badgeBg,
+                color: (STATUS_COLORS[hoveredSlot.status] || STATUS_COLORS.available).badgeText,
+              }}
+            >
+              {hoveredSlot.status}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'capitalize' }}>
+              {hoveredSlot.vehicleType === 'pwd' ? 'PWD' : hoveredSlot.vehicleType}
+            </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ width: 12, height: 12, borderRadius: 3, background: '#A6192E', display: 'inline-block' }} />
-            <span style={{ color: 'var(--color-text)', fontWeight: 600 }}>Reserved (WMSU Crimson)</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ width: 12, height: 12, borderRadius: 3, background: '#52525B', display: 'inline-block' }} />
-            <span style={{ color: 'var(--color-text)', fontWeight: 600 }}>Occupied (Charcoal)</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ width: 12, height: 12, borderRadius: 3, background: '#F2A900', display: 'inline-block' }} />
-            <span style={{ color: 'var(--color-text)', fontWeight: 600 }}>Maintenance (Amber)</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ width: 12, height: 12, borderRadius: 3, border: '2px solid #EAB308', background: 'transparent', display: 'inline-block' }} />
-            <span style={{ color: 'var(--color-text)', fontWeight: 600 }}>Selected Stall</span>
-          </div>
-        </div>
-        <div style={{ fontSize: '10px' }}>
-          Tip: Click any stall or label on the map to inspect availability and begin reservation.
-        </div>
+        )}
       </div>
     </div>
   );

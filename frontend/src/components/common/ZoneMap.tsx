@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import L from 'leaflet';
+import React, { useEffect, useRef, useState } from 'react';
+import { loadGoogleMaps } from '../../utils/googleMapsLoader';
 
 interface ZoneMapProps {
   latitude: number;
@@ -19,51 +19,123 @@ export const ZoneMap: React.FC<ZoneMapProps> = ({
   height = 180,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<L.Map | null>(null);
+  const mapInstanceRef = useRef<google.maps.Map | null>(null);
+  const markerRef = useRef<google.maps.Marker | null>(null);
+  const infoWindowRef = useRef<google.maps.InfoWindow | null>(null);
+  const [mapError, setMapError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!mapContainerRef.current) return;
+    let isCancelled = false;
 
-    if (!mapInstanceRef.current) {
-      const map = L.map(mapContainerRef.current, {
-        center: [latitude, longitude],
-        zoom: 16,
-        zoomControl: false,
-        attributionControl: false,
+    loadGoogleMaps()
+      .then((maps) => {
+        if (isCancelled || !mapContainerRef.current) return;
+
+        const position = { lat: latitude, lng: longitude };
+
+        if (!mapInstanceRef.current) {
+          const map = new maps.Map(mapContainerRef.current, {
+            center: position,
+            zoom: 17,
+            disableDefaultUI: true,
+            gestureHandling: 'cooperative',
+            mapTypeId: 'roadmap',
+          });
+          mapInstanceRef.current = map;
+        } else {
+          mapInstanceRef.current.setCenter(position);
+        }
+
+        if (markerRef.current) {
+          markerRef.current.setMap(null);
+        }
+
+        const marker = new maps.Marker({
+          position,
+          map: mapInstanceRef.current,
+          title: zoneName,
+          label: {
+            text: 'P',
+            color: '#ffffff',
+            fontWeight: '800',
+            fontSize: '12px',
+          },
+          icon: {
+            path: maps.SymbolPath.CIRCLE,
+            scale: 14,
+            fillColor: '#A6192E',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 2,
+          },
+        });
+
+        const infoWindow = new maps.InfoWindow({
+          content: `
+            <div style="font-family: inherit; font-size: 12px; color: #18181B; padding: 2px 4px;">
+              <strong>${zoneName}</strong><br/>
+              <span>${availableSlots} of ${totalSlots} slots free</span>
+            </div>
+          `,
+        });
+
+        marker.addListener('click', () => {
+          if (mapInstanceRef.current) {
+            infoWindow.open({ anchor: marker, map: mapInstanceRef.current });
+          }
+        });
+
+        markerRef.current = marker;
+        infoWindowRef.current = infoWindow;
+      })
+      .catch((err) => {
+        if (!isCancelled) {
+          setMapError(err instanceof Error ? err.message : 'Unable to load Google Maps');
+        }
       });
-
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-      }).addTo(map);
-
-      const markerHtml = `
-        <div style="background: #A6192E; color: #fff; border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11px; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.3);">
-          P
-        </div>
-      `;
-
-      const customIcon = L.divIcon({
-        html: markerHtml,
-        className: 'res-custom-map-pin',
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
-      });
-
-      const marker = L.marker([latitude, longitude], { icon: customIcon }).addTo(map);
-      marker.bindPopup(`<b>${zoneName}</b><br/>${availableSlots} of ${totalSlots} slots free`);
-
-      mapInstanceRef.current = map;
-    } else {
-      mapInstanceRef.current.setView([latitude, longitude], 16);
-    }
 
     return () => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
-      }
+      isCancelled = true;
     };
   }, [latitude, longitude, zoneName, availableSlots, totalSlots]);
+
+  useEffect(() => {
+    return () => {
+      if (infoWindowRef.current) {
+        infoWindowRef.current.close();
+        infoWindowRef.current = null;
+      }
+      if (markerRef.current) {
+        markerRef.current.setMap(null);
+        markerRef.current = null;
+      }
+      mapInstanceRef.current = null;
+    };
+  }, []);
+
+  if (mapError) {
+    return (
+      <div
+        style={{
+          height: `${height}px`,
+          width: '100%',
+          borderRadius: '12px',
+          border: '1px solid var(--color-border)',
+          marginTop: '16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: '#FAFAFA',
+          color: 'var(--color-text-muted)',
+          fontSize: '12px',
+          padding: '12px',
+          textAlign: 'center',
+        }}
+      >
+        {mapError}
+      </div>
+    );
+  }
 
   return (
     <div
