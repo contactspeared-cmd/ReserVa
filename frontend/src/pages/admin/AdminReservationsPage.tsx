@@ -95,6 +95,69 @@ export const AdminReservationsPage: React.FC = () => {
     }
   };
 
+  const handleExportCsv = () => {
+    if (reservations.length === 0) {
+      setToastType('error');
+      setToastMessage('No reservations to export.');
+      return;
+    }
+
+    const escapeCsv = (val: unknown) => {
+      const str = val == null ? '' : String(val);
+      if (/[",\n\r]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const headers = [
+      'Reference Code',
+      'User Name',
+      'Email',
+      'Member Type',
+      'Zone',
+      'Slot Number',
+      'Vehicle Plate',
+      'Vehicle Model',
+      'Start Time',
+      'End Time',
+      'Status',
+      'Created At',
+    ];
+
+    const rows = reservations.map((r) => [
+      r.referenceCode || `RSV-${String(r.id).padStart(5, '0')}`,
+      r.user?.fullName || '',
+      r.user?.email || '',
+      r.user?.memberType || '',
+      r.slot?.zone?.name || '',
+      r.slot?.slotNumber || '',
+      r.vehicle?.plateNumber || '',
+      r.vehicle?.model || '',
+      new Date(r.startTime).toISOString(),
+      new Date(r.endTime).toISOString(),
+      r.status,
+      new Date(r.createdAt).toISOString(),
+    ]);
+
+    const csvContent = [headers, ...rows]
+      .map((row) => row.map(escapeCsv).join(','))
+      .join('\r\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `reservations-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setToastType('success');
+    setToastMessage(`Exported ${reservations.length} reservation(s) to CSV.`);
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
@@ -106,6 +169,14 @@ export const AdminReservationsPage: React.FC = () => {
             Monitor all campus parking bookings, time windows, and manually update status
           </p>
         </div>
+        <Button
+          variant="outline"
+          icon="download"
+          onClick={handleExportCsv}
+          disabled={isLoading || reservations.length === 0}
+        >
+          Export CSV
+        </Button>
       </div>
 
       <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '16px', boxShadow: 'var(--shadow-card)' }}>

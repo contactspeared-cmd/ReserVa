@@ -8,6 +8,7 @@ import { Modal } from '../../components/common/Modal';
 import { Input } from '../../components/common/Input';
 import { Toast } from '../../components/common/Toast';
 import { Icon } from '../../components/common/Icon';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 
 export const AdminVehiclesPage: React.FC = () => {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -17,6 +18,11 @@ export const AdminVehiclesPage: React.FC = () => {
 
   
   const [viewDocVehicle, setViewDocVehicle] = useState<Vehicle | null>(null);
+  const [docBlobUrl, setDocBlobUrl] = useState<string | null>(null);
+  const [docMimeType, setDocMimeType] = useState<string>('');
+  const [isLoadingDoc, setIsLoadingDoc] = useState(false);
+  const [docError, setDocError] = useState<string | null>(null);
+  const [approveVehicle, setApproveVehicle] = useState<Vehicle | null>(null);
   const [rejectVehicle, setRejectVehicle] = useState<Vehicle | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,12 +51,61 @@ export const AdminVehiclesPage: React.FC = () => {
     fetchVehicles();
   }, [activeTab]);
 
+  useEffect(() => {
+    if (!viewDocVehicle) {
+      setDocBlobUrl(null);
+      setDocMimeType('');
+      setDocError(null);
+      return;
+    }
+
+    let active = true;
+    let objectUrl: string | null = null;
+
+    const loadDocument = async () => {
+      setIsLoadingDoc(true);
+      setDocError(null);
+      try {
+        const token = localStorage.getItem('reserva_token');
+        const response = await fetch(api.getVehicleDocumentUrl(viewDocVehicle.id), {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!response.ok) {
+          throw new Error(`Failed to load document (HTTP ${response.status})`);
+        }
+        const blob = await response.blob();
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setDocBlobUrl(objectUrl);
+        setDocMimeType(blob.type || '');
+      } catch (err: any) {
+        if (active) {
+          setDocError(err.message || 'Unable to load document preview.');
+        }
+      } finally {
+        if (active) {
+          setIsLoadingDoc(false);
+        }
+      }
+    };
+
+    loadDocument();
+
+    return () => {
+      active = false;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [viewDocVehicle]);
+
   const handleApprove = async (v: Vehicle) => {
     setIsSubmitting(true);
     try {
       await api.verifyVehicle(v.id, 'approve');
       setToastType('success');
       setToastMessage(`Vehicle ${v.plateNumber} verified and approved.`);
+      setApproveVehicle(null);
       await fetchVehicles();
     } catch (err: any) {
       setToastType('error');
@@ -202,7 +257,7 @@ export const AdminVehiclesPage: React.FC = () => {
                     variant="primary"
                     size="sm"
                     icon="check"
-                    onClick={() => handleApprove(v)}
+                    onClick={() => setApproveVehicle(v)}
                     disabled={isSubmitting}
                   >
                     Approve
@@ -236,34 +291,72 @@ export const AdminVehiclesPage: React.FC = () => {
           onClose={() => setViewDocVehicle(null)}
           title="LTO OR/CR Document Viewer"
           subtitle={`Plate: ${viewDocVehicle.plateNumber} · Owner: ${viewDocVehicle.user?.fullName}`}
+          maxWidth="lg"
           footer={
             <Button variant="secondary" onClick={() => setViewDocVehicle(null)}>
               Close Document
             </Button>
           }
         >
-          <div style={{ borderRadius: '12px', border: '1px solid var(--color-border)', background: '#FAFAFA', padding: '24px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'center', color: 'var(--color-primary)' }}>
-              <Icon name="file" size={48} />
-            </div>
-            <h4 style={{ fontWeight: 700, fontSize: '14px', color: 'var(--color-text)', margin: 0 }}>{viewDocVehicle.orCrDocument}</h4>
-            <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', margin: 0 }}>
-              Official Land Transportation Office (LTO) Certificate of Registration & Official Receipt on file.
-            </p>
-            <div style={{ paddingTop: '8px' }}>
-              <a
-                href={`http://localhost:5000/uploads/${viewDocVehicle.orCrDocument}`}
-                target="_blank"
-                rel="noreferrer"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--color-primary)', textDecoration: 'none' }}
-              >
-                <span>Open Raw Document in New Tab</span>
-                <Icon name="arrow" size={12} />
-              </a>
-            </div>
+          <div style={{ borderRadius: '12px', border: '1px solid var(--color-border)', background: '#FAFAFA', padding: '16px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {isLoadingDoc ? (
+              <div style={{ padding: '48px 16px', fontSize: '13px', color: 'var(--color-text-muted)' }}>
+                Loading document preview...
+              </div>
+            ) : docError ? (
+              <div style={{ padding: '32px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                <Icon name="warning" size={32} />
+                <p style={{ fontSize: '13px', color: 'var(--color-primary-dark)', margin: 0 }}>{docError}</p>
+              </div>
+            ) : docBlobUrl ? (
+              <>
+                {docMimeType.includes('pdf') || viewDocVehicle.orCrDocument?.toLowerCase().endsWith('.pdf') ? (
+                  <iframe
+                    src={docBlobUrl}
+                    title={`OR/CR Document for ${viewDocVehicle.plateNumber}`}
+                    style={{ width: '100%', height: '460px', border: '1px solid var(--color-border)', borderRadius: '8px', background: '#fff' }}
+                  />
+                ) : (
+                  <img
+                    src={docBlobUrl}
+                    alt={`OR/CR Document for ${viewDocVehicle.plateNumber}`}
+                    style={{ maxWidth: '100%', maxHeight: '460px', objectFit: 'contain', borderRadius: '8px', border: '1px solid var(--color-border)', margin: '0 auto', display: 'block', background: '#fff' }}
+                  />
+                )}
+                <div style={{ paddingTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>
+                    {viewDocVehicle.orCrDocument}
+                  </span>
+                  <a
+                    href={docBlobUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--color-primary)', textDecoration: 'none' }}
+                  >
+                    <span>Open in New Tab</span>
+                    <Icon name="arrow" size={12} />
+                  </a>
+                </div>
+              </>
+            ) : null}
           </div>
         </Modal>
       )}
+
+      <ConfirmModal
+        isOpen={!!approveVehicle}
+        onClose={() => setApproveVehicle(null)}
+        onConfirm={() => approveVehicle && handleApprove(approveVehicle)}
+        title="Approve Vehicle"
+        message={
+          <>
+            Are you sure you want to verify and approve vehicle <strong>{approveVehicle?.plateNumber}</strong> for <strong>{approveVehicle?.user?.fullName}</strong>?
+          </>
+        }
+        confirmLabel="Approve Vehicle"
+        variant="primary"
+        isLoading={isSubmitting}
+      />
 
       {rejectVehicle && (
         <Modal

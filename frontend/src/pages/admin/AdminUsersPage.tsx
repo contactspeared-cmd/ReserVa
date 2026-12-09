@@ -6,6 +6,8 @@ import { Badge } from '../../components/common/Badge';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Toast } from '../../components/common/Toast';
+import { Modal } from '../../components/common/Modal';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 
 export const AdminUsersPage: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
@@ -13,6 +15,10 @@ export const AdminUsersPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [memberType, setMemberType] = useState('all');
   const [status, setStatus] = useState('all');
+
+  const [statusTarget, setStatusTarget] = useState<User | null>(null);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [detailUser, setDetailUser] = useState<User | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
@@ -39,22 +45,25 @@ export const AdminUsersPage: React.FC = () => {
     fetchUsers();
   }, [memberType, status]);
 
-  const handleToggleStatus = async (user: User) => {
-    const nextStatus = user.status === 'active' ? 'suspended' : 'active';
-    const actionWord = nextStatus === 'suspended' ? 'suspend' : 'reactivate';
-
-    if (!window.confirm(`Are you sure you want to ${actionWord} account for ${user.fullName}?`)) {
-      return;
-    }
+  const confirmToggleStatus = async () => {
+    if (!statusTarget) return;
+    const nextStatus = statusTarget.status === 'active' ? 'suspended' : 'active';
+    setIsUpdatingStatus(true);
 
     try {
-      const res = await api.updateUserStatus(user.id, nextStatus);
+      const res = await api.updateUserStatus(statusTarget.id, nextStatus);
       setToastType('success');
       setToastMessage(res.message);
+      setStatusTarget(null);
+      if (detailUser?.id === statusTarget.id) {
+        setDetailUser(res.user);
+      }
       await fetchUsers();
     } catch (err: any) {
       setToastType('error');
       setToastMessage(err.message || 'Failed to update user status.');
+    } finally {
+      setIsUpdatingStatus(false);
     }
   };
 
@@ -156,12 +165,20 @@ export const AdminUsersPage: React.FC = () => {
             key: 'actions',
             header: 'Access Control',
             render: (u) => (
-              <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon="eye"
+                  onClick={() => setDetailUser(u)}
+                >
+                  Details
+                </Button>
                 {u.role !== 'admin' && (
                   <Button
                     variant={u.status === 'active' ? 'danger' : 'primary'}
                     size="sm"
-                    onClick={() => handleToggleStatus(u)}
+                    onClick={() => setStatusTarget(u)}
                   >
                     {u.status === 'active' ? 'Suspend' : 'Reactivate'}
                   </Button>
@@ -175,6 +192,84 @@ export const AdminUsersPage: React.FC = () => {
       />
 
       
+      {detailUser && (
+        <Modal
+          isOpen={!!detailUser}
+          onClose={() => setDetailUser(null)}
+          title="User Account Details"
+          subtitle={detailUser.email}
+          footer={
+            <>
+              {detailUser.role !== 'admin' && (
+                <Button
+                  variant={detailUser.status === 'active' ? 'danger' : 'primary'}
+                  onClick={() => setStatusTarget(detailUser)}
+                >
+                  {detailUser.status === 'active' ? 'Suspend Account' : 'Reactivate Account'}
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => setDetailUser(null)}>
+                Close
+              </Button>
+            </>
+          }
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', fontSize: '13px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', borderRadius: '12px', background: '#FAFAFA', border: '1px solid #F4F4F5' }}>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '16px', color: 'var(--color-text)' }}>{detailUser.fullName}</div>
+                <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{detailUser.email}</div>
+              </div>
+              <Badge status={detailUser.status === 'active' ? 'Verified' : 'Rejected'} />
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div>
+                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Member Type</span>
+                <span style={{ fontWeight: 600, textTransform: 'capitalize', color: 'var(--color-text)' }}>{detailUser.memberType}</span>
+              </div>
+              <div>
+                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>System Role</span>
+                <span style={{ fontWeight: 600, textTransform: 'uppercase', color: detailUser.role === 'admin' ? 'var(--color-primary)' : 'var(--color-text)' }}>{detailUser.role}</span>
+              </div>
+              <div>
+                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>ID Number</span>
+                <span style={{ fontWeight: 600, fontFamily: 'monospace', color: 'var(--color-text)' }}>{detailUser.idNumber || '—'}</span>
+              </div>
+              <div>
+                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>College / Unit</span>
+                <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>{detailUser.college || '—'}</span>
+              </div>
+              <div>
+                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Phone Number</span>
+                <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>{detailUser.phone || '—'}</span>
+              </div>
+              <div>
+                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Registered</span>
+                <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>
+                  {detailUser.createdAt ? new Date(detailUser.createdAt).toLocaleDateString() : '—'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      <ConfirmModal
+        isOpen={!!statusTarget}
+        onClose={() => setStatusTarget(null)}
+        onConfirm={confirmToggleStatus}
+        title={statusTarget?.status === 'active' ? 'Suspend User Account' : 'Reactivate User Account'}
+        message={
+          <>
+            Are you sure you want to {statusTarget?.status === 'active' ? 'suspend' : 'reactivate'} the account for <strong>{statusTarget?.fullName}</strong> ({statusTarget?.email})?
+          </>
+        }
+        confirmLabel={statusTarget?.status === 'active' ? 'Suspend Account' : 'Reactivate Account'}
+        variant={statusTarget?.status === 'active' ? 'danger' : 'primary'}
+        isLoading={isUpdatingStatus}
+      />
+
       {toastMessage && (
         <Toast
           message={toastMessage}
