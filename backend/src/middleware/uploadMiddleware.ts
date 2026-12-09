@@ -7,7 +7,7 @@ import { BUSINESS_RULES } from '../config/constants.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const uploadsDir = path.resolve(__dirname, '../../storage/uploads');
+export const uploadsDir = path.resolve(__dirname, '../../storage/uploads');
 
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
@@ -33,7 +33,9 @@ export const uploadOrCr = multer({
     if (BUSINESS_RULES.ALLOWED_MIME_TYPES.includes(file.mimetype as any)) {
       cb(null, true);
     } else {
-      cb(new Error('Invalid file format. Only PDF, JPG, and PNG files are accepted.'));
+      const err: any = new Error('Invalid file format. Only PDF, JPG, and PNG files are accepted.');
+      err.statusCode = 400;
+      cb(err);
     }
   },
 });

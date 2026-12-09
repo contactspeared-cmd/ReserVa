@@ -20,6 +20,10 @@ declare global {
 
 const JWT_SECRET = process.env.JWT_SECRET || 'wmsu_reserva_jwt_super_secret_dev_key_2026';
 
+export function verifyToken(token: string): AuthUser {
+  return jwt.verify(token, JWT_SECRET) as AuthUser;
+}
+
 export function signToken(user: { id: number; email: string; role: string; fullName: string; memberType: string }): string {
   return jwt.sign(
     {

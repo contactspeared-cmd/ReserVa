@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import prisma from '../prisma.js';
+import { parsePositiveIntId } from '../middleware/validate.js';
 
 export const updateUserStatusSchema = z.object({
   status: z.enum(['active', 'suspended']),
@@ -156,7 +157,11 @@ export async function getUsersAdmin(req: Request, res: Response, next: NextFunct
 
 export async function updateUserStatusAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const targetUserId = parseInt(String(req.params.id), 10);
+    const targetUserId = parsePositiveIntId(req.params.id);
+    if (!targetUserId) {
+      res.status(400).json({ success: false, message: 'Invalid user ID.' });
+      return;
+    }
     const { status } = req.body;
     const adminId = req.user!.id;
 

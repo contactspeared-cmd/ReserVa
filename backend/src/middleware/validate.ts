@@ -46,3 +46,15 @@ export function validateQuery(schema: ZodSchema) {
     }
   };
 }
+
+export function parsePositiveIntId(raw: unknown): number | null {
+  const str = String(raw ?? '').trim();
+  if (!/^\d+$/.test(str)) {
+    return null;
+  }
+  const id = Number(str);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return null;
+  }
+  return id;
+}
