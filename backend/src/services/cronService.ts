@@ -3,9 +3,8 @@ import prisma from '../prisma.js';
 import { BUSINESS_RULES } from '../config/constants.js';
 import { emitSlotUpdate, emitReservationChange } from './socketService.js';
 
-export function startAutoExpiryCron() {
-  
-  cron.schedule('* * * * *', async () => {
+export function startAutoExpiryCron(): cron.ScheduledTask {
+  const task = cron.schedule('* * * * *', async () => {
     try {
       const now = new Date();
       const gracePeriodMs = BUSINESS_RULES.GRACE_PERIOD_MINUTES * 60 * 1000;
@@ -82,4 +81,5 @@ export function startAutoExpiryCron() {
   });
 
   console.log('[CRON] 1-minute reservation auto-expiry job started.');
+  return task;
 }

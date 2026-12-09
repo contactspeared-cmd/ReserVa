@@ -1,7 +1,24 @@
 import { Request, Response, NextFunction } from 'express';
+import fs from 'fs';
+import path from 'path';
 import { z } from 'zod';
 import prisma from '../prisma.js';
 import { BUSINESS_RULES } from '../config/constants.js';
+import { uploadsDir } from '../middleware/uploadMiddleware.js';
+import { parsePositiveIntId } from '../middleware/validate.js';
+
+function unlinkUploadFile(filename: string | null | undefined): void {
+  if (!filename) return;
+  const safeName = path.basename(filename);
+  const filePath = path.join(uploadsDir, safeName);
+  try {
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+  } catch {
+    // Ignore cleanup errors for missing/locked files
+  }
+}
 
 export const addVehicleSchema = z.object({
   plateNumber: z.string().min(3, 'Plate number must be at least 3 characters').transform((v) => v.toUpperCase().trim()),
@@ -44,6 +61,7 @@ export async function addVehicle(req: Request, res: Response, next: NextFunction
     
     const existingCount = await prisma.vehicle.count({ where: { userId } });
     if (existingCount >= BUSINESS_RULES.MAX_VEHICLES_PER_USER) {
+      unlinkUploadFile(req.file?.filename);
       res.status(400).json({
         success: false,
         message: `Vehicle limit reached. You can register at most ${BUSINESS_RULES.MAX_VEHICLES_PER_USER} vehicles.`,
@@ -56,6 +74,7 @@ export async function addVehicle(req: Request, res: Response, next: NextFunction
       where: { plateNumber },
     });
     if (existingPlate) {
+      unlinkUploadFile(req.file?.filename);
       res.status(409).json({
         success: false,
         message: `A vehicle with plate number "${plateNumber}" is already registered.`,
@@ -91,7 +110,12 @@ export async function addVehicle(req: Request, res: Response, next: NextFunction
 export async function updateVehicle(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;
-    const vehicleId = parseInt(String(req.params.id), 10);
+    const vehicleId = parsePositiveIntId(req.params.id);
+    if (!vehicleId) {
+      unlinkUploadFile(req.file?.filename);
+      res.status(400).json({ success: false, message: 'Invalid vehicle ID.' });
+      return;
+    }
     const { make, model, color } = req.body;
 
     const vehicle = await prisma.vehicle.findFirst({
@@ -99,6 +123,7 @@ export async function updateVehicle(req: Request, res: Response, next: NextFunct
     });
 
     if (!vehicle) {
+      unlinkUploadFile(req.file?.filename);
       res.status(404).json({ success: false, message: 'Vehicle not found or unauthorized.' });
       return;
     }
@@ -109,8 +134,13 @@ export async function updateVehicle(req: Request, res: Response, next: NextFunct
         ...(make !== undefined && { make }),
         ...(model !== undefined && { model }),
         ...(color !== undefined && { color }),
+        ...(req.file && { orCrDocument: req.file.filename }),
       },
     });
+
+    if (req.file && vehicle.orCrDocument && vehicle.orCrDocument !== req.file.filename) {
+      unlinkUploadFile(vehicle.orCrDocument);
+    }
 
     res.json({
       success: true,
@@ -125,7 +155,11 @@ export async function updateVehicle(req: Request, res: Response, next: NextFunct
 export async function deleteVehicle(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;
-    const vehicleId = parseInt(String(req.params.id), 10);
+    const vehicleId = parsePositiveIntId(req.params.id);
+    if (!vehicleId) {
+      res.status(400).json({ success: false, message: 'Invalid vehicle ID.' });
+      return;
+    }
 
     const vehicle = await prisma.vehicle.findFirst({
       where: { id: vehicleId, userId },
@@ -153,8 +187,50 @@ export async function deleteVehicle(req: Request, res: Response, next: NextFunct
     }
 
     await prisma.vehicle.delete({ where: { id: vehicleId } });
+    unlinkUploadFile(vehicle.orCrDocument);
 
     res.json({ success: true, message: 'Vehicle removed from your account.' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getVehicleDocument(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const vehicleId = parsePositiveIntId(req.params.id);
+    if (!vehicleId) {
+      res.status(400).json({ success: false, message: 'Invalid vehicle ID.' });
+      return;
+    }
+
+    const vehicle = await prisma.vehicle.findUnique({
+      where: { id: vehicleId },
+      select: { id: true, userId: true, orCrDocument: true },
+    });
+
+    if (!vehicle) {
+      res.status(404).json({ success: false, message: 'Vehicle not found.' });
+      return;
+    }
+
+    if (vehicle.userId !== req.user!.id && req.user!.role !== 'admin') {
+      res.status(403).json({ success: false, message: 'Access denied to this vehicle document.' });
+      return;
+    }
+
+    if (!vehicle.orCrDocument) {
+      res.status(404).json({ success: false, message: 'No OR/CR document uploaded for this vehicle.' });
+      return;
+    }
+
+    const safeName = path.basename(vehicle.orCrDocument);
+    const filePath = path.join(uploadsDir, safeName);
+    if (!fs.existsSync(filePath)) {
+      res.status(404).json({ success: false, message: 'Document file not found on server.' });
+      return;
+    }
+
+    res.sendFile(filePath);
   } catch (err) {
     next(err);
   }
@@ -197,7 +273,11 @@ export async function getVehiclesAdmin(req: Request, res: Response, next: NextFu
 
 export async function verifyVehicle(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const vehicleId = parseInt(String(req.params.id), 10);
+    const vehicleId = parsePositiveIntId(req.params.id);
+    if (!vehicleId) {
+      res.status(400).json({ success: false, message: 'Invalid vehicle ID.' });
+      return;
+    }
     const { action, rejectionReason } = req.body;
     const adminId = req.user!.id;
 

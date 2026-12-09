@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import prisma from '../prisma.js';
+import { parsePositiveIntId } from '../middleware/validate.js';
 
 export const createZoneSchema = z.object({
   name: z.string().min(2, 'Zone name is required'),
@@ -66,7 +67,11 @@ export async function getZones(_req: Request, res: Response, next: NextFunction)
 
 export async function getZoneById(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const zoneId = parseInt(String(req.params.id), 10);
+    const zoneId = parsePositiveIntId(req.params.id);
+    if (!zoneId) {
+      res.status(400).json({ success: false, message: 'Invalid zone ID.' });
+      return;
+    }
 
     const zone = await prisma.zone.findUnique({
       where: { id: zoneId },
@@ -124,7 +129,11 @@ export async function createZone(req: Request, res: Response, next: NextFunction
 
 export async function updateZone(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const zoneId = parseInt(String(req.params.id), 10);
+    const zoneId = parsePositiveIntId(req.params.id);
+    if (!zoneId) {
+      res.status(400).json({ success: false, message: 'Invalid zone ID.' });
+      return;
+    }
     const data = req.body;
 
     const existing = await prisma.zone.findUnique({ where: { id: zoneId } });
@@ -146,7 +155,11 @@ export async function updateZone(req: Request, res: Response, next: NextFunction
 
 export async function deleteZone(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const zoneId = parseInt(String(req.params.id), 10);
+    const zoneId = parsePositiveIntId(req.params.id);
+    if (!zoneId) {
+      res.status(400).json({ success: false, message: 'Invalid zone ID.' });
+      return;
+    }
 
     
     const activeRes = await prisma.reservation.findFirst({

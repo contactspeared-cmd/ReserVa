@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import prisma from '../prisma.js';
 import { emitSlotUpdate } from '../services/socketService.js';
+import { parsePositiveIntId } from '../middleware/validate.js';
 
 export const querySlotsSchema = z.object({
   q: z.string().optional(),
@@ -232,7 +233,11 @@ export async function bulkCreateSlots(req: Request, res: Response, next: NextFun
 
 export async function updateSlot(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const slotId = parseInt(String(req.params.id), 10);
+    const slotId = parsePositiveIntId(req.params.id);
+    if (!slotId) {
+      res.status(400).json({ success: false, message: 'Invalid slot ID.' });
+      return;
+    }
     const { vehicleType, status, layoutRow, layoutCol } = req.body;
 
     const slot = await prisma.slot.findUnique({ where: { id: slotId } });
@@ -263,7 +268,11 @@ export async function updateSlot(req: Request, res: Response, next: NextFunction
 
 export async function deleteSlot(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const slotId = parseInt(String(req.params.id), 10);
+    const slotId = parsePositiveIntId(req.params.id);
+    if (!slotId) {
+      res.status(400).json({ success: false, message: 'Invalid slot ID.' });
+      return;
+    }
 
     
     const activeRes = await prisma.reservation.findFirst({

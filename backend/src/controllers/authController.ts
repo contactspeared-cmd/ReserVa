@@ -25,6 +25,11 @@ export const updateProfileSchema = z.object({
   college: z.string().optional(),
 });
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  newPassword: z.string().min(6, 'New password must be at least 6 characters'),
+});
+
 export async function register(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { fullName, email, password, memberType, idNumber, college, phone } = req.body;
@@ -211,4 +216,38 @@ export async function updateMe(req: Request, res: Response, next: NextFunction):
 
 export async function logout(_req: Request, res: Response): Promise<void> {
   res.json({ success: true, message: 'Logged out successfully.' });
+}
+
+export async function changePassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const userId = req.user!.id;
+    const { currentPassword, newPassword } = req.body;
+
+    if (currentPassword === newPassword) {
+      res.status(400).json({ success: false, message: 'New password must be different from your current password.' });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      res.status(404).json({ success: false, message: 'User not found.' });
+      return;
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!isMatch) {
+      res.status(401).json({ success: false, message: 'Current password is incorrect.' });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+
+    res.json({ success: true, message: 'Password changed successfully.' });
+  } catch (err) {
+    next(err);
+  }
 }
