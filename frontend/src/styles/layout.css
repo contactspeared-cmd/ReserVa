@@ -1,3 +1,24 @@
+.res-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 3000;
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  border-radius: var(--radius-input);
+  text-decoration: none;
+}
+
+.res-skip-link:focus {
+  left: var(--space-4);
+  top: var(--space-4);
+  outline: 2px solid var(--color-primary-dark);
+  outline-offset: 2px;
+}
+
 .res-app-container {
   display: flex;
   flex-direction: column;

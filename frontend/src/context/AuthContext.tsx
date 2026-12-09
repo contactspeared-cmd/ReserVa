@@ -13,6 +13,7 @@ interface AuthContextType {
   logout: () => void;
   refreshUser: () => Promise<void>;
   socket: Socket | null;
+  socketConnected: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -24,20 +25,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('reserva_token'));
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [socket, setSocket] = useState<Socket | null>(null);
+  const [socketConnected, setSocketConnected] = useState<boolean>(false);
 
-  
   useEffect(() => {
+    if (!token) {
+      setSocket(null);
+      setSocketConnected(false);
+      return;
+    }
+
     const s = io(SOCKET_SERVER_URL, {
       transports: ['websocket', 'polling'],
       autoConnect: true,
+      auth: { token },
     });
 
+    const handleConnect = () => setSocketConnected(true);
+    const handleDisconnect = () => setSocketConnected(false);
+
+    s.on('connect', handleConnect);
+    s.on('disconnect', handleDisconnect);
+    setSocketConnected(s.connected);
     setSocket(s);
 
     return () => {
+      s.off('connect', handleConnect);
+      s.off('disconnect', handleDisconnect);
       s.disconnect();
+      setSocket(null);
+      setSocketConnected(false);
     };
-  }, []);
+  }, [token]);
 
   
   useEffect(() => {
@@ -81,6 +99,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    api.logout().catch(() => {});
+    if (socket) {
+      socket.disconnect();
+      setSocket(null);
+    }
+    setSocketConnected(false);
     localStorage.removeItem('reserva_token');
     setToken(null);
     setUser(null);
@@ -108,6 +132,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         refreshUser,
         socket,
+        socketConnected,
       }}
     >
       {children}

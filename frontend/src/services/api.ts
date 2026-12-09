@@ -189,6 +189,10 @@ export const api = {
     body: JSON.stringify(payload),
   }),
   logout: () => request<{ success: boolean }>('/auth/logout', { method: 'POST' }),
+  changePassword: (currentPassword: string, newPassword: string) => request<{ success: boolean; message: string }>('/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  }),
 
   
   getMyVehicles: () => request<{ success: boolean; vehicles: Vehicle[] }>('/vehicles'),
@@ -203,6 +207,7 @@ export const api = {
   deleteVehicle: (id: number) => request<{ success: boolean; message: string }>(`/vehicles/${id}`, {
     method: 'DELETE',
   }),
+  getVehicleDocumentUrl: (id: number) => `${API_BASE_URL}/vehicles/${id}/document`,
 
   
   getAdminVehicles: (params?: { status?: string; search?: string }) => {
@@ -263,6 +268,16 @@ export const api = {
   getMyReservations: () => request<{ success: boolean; count: number; reservations: Reservation[] }>('/reservations/mine'),
   cancelReservation: (id: number) => request<{ success: boolean; message: string }>(`/reservations/${id}/cancel`, {
     method: 'PATCH',
+  }),
+  checkInReservation: (id: number) => request<{ success: boolean; message: string; reservation?: Reservation }>(`/reservations/${id}/check-in`, {
+    method: 'POST',
+  }),
+  checkOutReservation: (id: number) => request<{ success: boolean; message: string; reservation?: Reservation }>(`/reservations/${id}/check-out`, {
+    method: 'POST',
+  }),
+  extendReservation: (id: number, minutes: number) => request<{ success: boolean; message: string; reservation?: Reservation }>(`/reservations/${id}/extend`, {
+    method: 'POST',
+    body: JSON.stringify({ minutes }),
   }),
 
   

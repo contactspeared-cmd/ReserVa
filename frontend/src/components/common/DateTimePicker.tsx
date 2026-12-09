@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Icon } from './Icon';
 
 export interface DateTimePickerProps {
@@ -26,6 +26,10 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   operatingHours = { open: '05:30', close: '21:00' },
   error,
 }) => {
+  const baseId = useId();
+  const dateId = `${baseId}-date`;
+  const startTimeId = `${baseId}-start-time`;
+  const durationId = `${baseId}-duration`;
   const dateOptions = Array.from({ length: maxDaysAhead + 1 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
@@ -67,9 +71,10 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
       )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
         <div className="res-form-group" style={{ margin: 0 }}>
-          <label className="res-label" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Date</label>
+          <label htmlFor={dateId} className="res-label" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Date</label>
           <div style={{ position: 'relative' }}>
             <select
+              id={dateId}
               value={selectedDate}
               onChange={(e) => onDateChange(e.target.value)}
               className="res-select-field"
@@ -84,9 +89,10 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         </div>
 
         <div className="res-form-group" style={{ margin: 0 }}>
-          <label className="res-label" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Start Time</label>
+          <label htmlFor={startTimeId} className="res-label" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Start Time</label>
           <div style={{ position: 'relative' }}>
             <select
+              id={startTimeId}
               value={startTime}
               onChange={(e) => onStartTimeChange(e.target.value)}
               className="res-select-field"
@@ -101,9 +107,10 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         </div>
 
         <div className="res-form-group" style={{ margin: 0 }}>
-          <label className="res-label" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Duration</label>
+          <label htmlFor={durationId} className="res-label" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Duration</label>
           <div style={{ position: 'relative' }}>
             <select
+              id={durationId}
               value={durationHours}
               onChange={(e) => onDurationChange(Number(e.target.value))}
               className="res-select-field"

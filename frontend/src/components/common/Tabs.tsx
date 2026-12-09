@@ -20,12 +20,14 @@ export const Tabs: React.FC<TabsProps> = ({
   tabs,
   activeTab,
   onChange,
+  variant = 'underline',
   className = '',
 }) => {
   return (
-    <div className={`res-tabs ${className}`} role="tablist">
+    <div className={`res-tabs res-tabs--${variant} ${className}`.trim()} role="tablist">
       {tabs.map((tab) => {
         const isActive = tab.id === activeTab;
+        const isPillActive = variant === 'pill' && isActive;
         return (
           <button
             key={tab.id}
@@ -33,7 +35,7 @@ export const Tabs: React.FC<TabsProps> = ({
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(tab.id)}
-            className={`res-tab ${isActive ? 'res-tab--active' : ''}`}
+            className={`res-tab res-tab--${variant} ${isActive ? 'res-tab--active' : ''}`.trim()}
           >
             {tab.icon && <Icon name={tab.icon} size={14} />}
             <span>{tab.label}</span>
@@ -46,8 +48,16 @@ export const Tabs: React.FC<TabsProps> = ({
                   borderRadius: '9999px',
                   fontSize: '11px',
                   fontWeight: 600,
-                  backgroundColor: isActive ? 'var(--color-primary-tint)' : 'var(--color-border)',
-                  color: isActive ? 'var(--color-primary)' : 'var(--color-text-muted)'
+                  backgroundColor: isPillActive
+                    ? 'rgba(255, 255, 255, 0.2)'
+                    : isActive
+                    ? 'var(--color-primary-tint)'
+                    : 'var(--color-border)',
+                  color: isPillActive
+                    ? '#FFFFFF'
+                    : isActive
+                    ? 'var(--color-primary)'
+                    : 'var(--color-text-muted)',
                 }}
               >
                 {tab.count}

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { Icon } from './Icon';
 
 export interface ModalProps {
@@ -20,17 +20,26 @@ export const Modal: React.FC<ModalProps> = ({
   footer,
   maxWidth = 'md',
 }) => {
+  const titleId = useId();
+  const modalRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     if (isOpen) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
       document.body.style.overflow = 'hidden';
       window.addEventListener('keydown', handleEsc);
+      modalRef.current?.focus();
     }
     return () => {
       document.body.style.overflow = 'unset';
       window.removeEventListener('keydown', handleEsc);
+      if (isOpen && previousFocusRef.current) {
+        previousFocusRef.current.focus();
+      }
     };
   }, [isOpen, onClose]);
 
@@ -47,17 +56,20 @@ export const Modal: React.FC<ModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
       className="res-modal-backdrop"
       onClick={onClose}
     >
       <div
+        ref={modalRef}
+        tabIndex={-1}
         className="res-modal"
-        style={{ maxWidth: maxW }}
+        style={{ maxWidth: maxW, outline: 'none' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="res-modal__header">
           <div>
-            <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>
+            <h3 id={titleId} style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>
               {title}
             </h3>
             {subtitle && (

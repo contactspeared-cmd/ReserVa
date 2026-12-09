@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 
 import { UserLayout } from './components/layout/UserLayout';
@@ -34,11 +35,18 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Routes>
-          
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/design-system" element={<DesignSystemPage />} />
+        <ErrorBoundary>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route
+              path="/design-system"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <DesignSystemPage />
+                </ProtectedRoute>
+              }
+            />
 
           
           <Route
@@ -76,7 +84,8 @@ export default function App() {
           
           <Route path="/" element={<Navigate to="/zones" replace />} />
           <Route path="*" element={<Navigate to="/zones" replace />} />
-        </Routes>
+          </Routes>
+        </ErrorBoundary>
       </BrowserRouter>
     </AuthProvider>
   );

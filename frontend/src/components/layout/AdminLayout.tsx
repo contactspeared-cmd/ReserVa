@@ -6,6 +6,9 @@ import { Icon } from '../common/Icon';
 export const AdminLayout: React.FC = () => {
   return (
     <div className="res-admin-layout">
+      <a href="#main-content" className="res-skip-link">
+        Skip to main content
+      </a>
       <Sidebar />
 
       <div className="res-admin-body">
@@ -25,7 +28,7 @@ export const AdminLayout: React.FC = () => {
           </div>
         </header>
 
-        <main className="res-admin-main">
+        <main id="main-content" tabIndex={-1} className="res-admin-main">
           <Outlet />
         </main>
       </div>

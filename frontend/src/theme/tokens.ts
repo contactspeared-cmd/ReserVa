@@ -1,4 +1,8 @@
 export const WMSU_COLORS = {
+  primary: '#A6192E',
+  primaryHover: '#8E1527',
+  primaryActive: '#7A1020',
+  primaryDark: '#6B1217',
   crimson: '#A6192E',
   crimsonHover: '#8B1527',
   maroon: '#7A1020',
@@ -6,8 +10,8 @@ export const WMSU_COLORS = {
   surface: '#FFFFFF',
   background: '#F7F7F8',
   border: '#E4E4E7',
-  textPrimary: '#18181B',
-  textSecondary: '#71717A',
+  textPrimary: '#1A1A1A',
+  textSecondary: '#6B6B73',
   textMuted: '#A1A1AA',
 } as const;
 

@@ -16,9 +16,12 @@ export const UserLayout: React.FC = () => {
 
   return (
     <div className="res-app-container">
+      <a href="#main-content" className="res-skip-link">
+        Skip to main content
+      </a>
       <Navbar />
 
-      <main className="res-main-content">
+      <main id="main-content" tabIndex={-1} className="res-main-content">
         <Outlet />
       </main>
 
