@@ -124,6 +124,10 @@ export async function getUsersAdmin(req, res, next) {
       select: {
         id: true,
         fullName: true,
+        firstName: true,
+        lastName: true,
+        middleInitial: true,
+        suffix: true,
         email: true,
         role: true,
         memberType: true,

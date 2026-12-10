@@ -3,10 +3,12 @@ import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { Card } from '../../components/common/Card';
 import { Input } from '../../components/common/Input';
+import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
 import { Toast } from '../../components/common/Toast';
 import { Icon } from '../../components/common/Icon';
+import { WMSU_COLLEGES, WMSU_COLLEGE_OPTIONS, PH_MOBILE_REGEX } from '../../constants/wmsu';
 
 export const ProfilePage = () => {
   const { user, refreshUser } = useAuth();
@@ -15,15 +17,30 @@ export const ProfilePage = () => {
   const [college, setCollege] = useState(user?.college || '');
   const [isUpdating, setIsUpdating] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
+  const [toastType, setToastType] = useState('success');
+
+  const collegeOptions =
+    user?.college && !WMSU_COLLEGES.includes(user.college)
+      ? [...WMSU_COLLEGE_OPTIONS, { value: user.college, label: user.college }]
+      : WMSU_COLLEGE_OPTIONS;
 
   const handleUpdate = async (e) => {
     e.preventDefault();
+
+    if (phone && !PH_MOBILE_REGEX.test(phone)) {
+      setToastType('error');
+      setToastMessage('Phone number must be 11 digits starting with 09 (e.g. 09171234567).');
+      return;
+    }
+
     setIsUpdating(true);
     try {
       await api.updateMe({ phone, college });
       await refreshUser();
+      setToastType('success');
       setToastMessage('Profile updated successfully.');
     } catch (err) {
+      setToastType('error');
       setToastMessage(err.message || 'Failed to update profile.');
     } finally {
       setIsUpdating(false);
@@ -65,18 +82,22 @@ export const ProfilePage = () => {
           </div>
 
           <form onSubmit={handleUpdate} style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '8px' }}>
-            <Input
+            <Select
               label="College / Department"
-              placeholder="e.g. College of Nursing"
               value={college}
               onChange={(e) => setCollege(e.target.value)}
+              options={collegeOptions}
             />
 
             <Input
               label="Contact Phone"
+              type="tel"
+              inputMode="numeric"
+              maxLength={11}
               placeholder="e.g. 09171234567"
+              helperText="11 digits starting with 09"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 11))}
             />
 
             <div style={{ paddingTop: '8px' }}>
@@ -99,6 +120,7 @@ export const ProfilePage = () => {
       {toastMessage && (
         <Toast
           message={toastMessage}
+          type={toastType}
           onClose={() => setToastMessage(null)}
         />
       )}

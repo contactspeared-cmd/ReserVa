@@ -1,0 +1,120 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { RegisterPage } from './RegisterPage';
+
+const mockRegister = vi.fn();
+const mockNavigate = vi.fn();
+
+vi.mock('../../context/AuthContext', () => ({
+  useAuth: () => ({
+    register: mockRegister,
+  }),
+}));
+
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual('react-router-dom');
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  };
+});
+
+function renderRegisterPage() {
+  return render(
+    <MemoryRouter>
+      <RegisterPage />
+    </MemoryRouter>
+  );
+}
+
+describe('RegisterPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('renders split name fields, WMSU email, college dropdown, and omits Member Type', () => {
+    renderRegisterPage();
+
+    expect(screen.getByLabelText(/First Name/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Last Name/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Middle Initial/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Suffix/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/WMSU Email \(@wmsu\.edu\.ph\)/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/College \/ Department/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Password \*/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Confirm Password/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Member Type/i)).not.toBeInTheDocument();
+  });
+
+  it('enforces input limitations on Middle Initial, Phone Number, and Student / Employee ID', () => {
+    renderRegisterPage();
+
+    const miInput = screen.getByLabelText(/Middle Initial/i);
+    fireEvent.change(miInput, { target: { value: 'c1d2e' } });
+    expect(miInput.value).toBe('CD');
+
+    const phoneInput = screen.getByLabelText(/Phone Number/i);
+    fireEvent.change(phoneInput, { target: { value: '0917abc1234567' } });
+    expect(phoneInput.value).toBe('09171234567');
+
+    const idInput = screen.getByLabelText(/Student \/ Employee ID/i);
+    fireEvent.change(idInput, { target: { value: '2022-@01458!_EXTRA123456' } });
+    expect(idInput.value).toBe('2022-01458EXTRA12345');
+  });
+
+  it('validates WMSU email, strong password, and confirm password before calling register', async () => {
+    renderRegisterPage();
+
+    fireEvent.change(screen.getByLabelText(/First Name/i), { target: { value: 'Maria' } });
+    fireEvent.change(screen.getByLabelText(/Last Name/i), { target: { value: 'Santos' } });
+    fireEvent.change(screen.getByLabelText(/WMSU Email/i), { target: { value: 'maria@gmail.com' } });
+    fireEvent.change(screen.getByLabelText(/^Password \*/i), { target: { value: 'Strong@123' } });
+    fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Strong@123' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/@wmsu\.edu\.ph/i);
+    expect(mockRegister).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/WMSU Email/i), { target: { value: 'maria@wmsu.edu.ph' } });
+    fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Mismatch@123' } });
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/do not match/i);
+    expect(mockRegister).not.toHaveBeenCalled();
+  });
+
+  it('submits valid registration payload without memberType and navigates to /zones', async () => {
+    mockRegister.mockResolvedValueOnce({ id: 1, role: 'user' });
+    renderRegisterPage();
+
+    fireEvent.change(screen.getByLabelText(/First Name/i), { target: { value: 'Maria' } });
+    fireEvent.change(screen.getByLabelText(/Last Name/i), { target: { value: 'Santos' } });
+    fireEvent.change(screen.getByLabelText(/Middle Initial/i), { target: { value: 'c' } });
+    fireEvent.change(screen.getByLabelText(/Suffix/i), { target: { value: 'Jr.' } });
+    fireEvent.change(screen.getByLabelText(/WMSU Email/i), { target: { value: 'maria@wmsu.edu.ph' } });
+    fireEvent.change(screen.getByLabelText(/Student \/ Employee ID/i), { target: { value: '2022-01458' } });
+    fireEvent.change(screen.getByLabelText(/Phone Number/i), { target: { value: '09171234567' } });
+    fireEvent.change(screen.getByLabelText(/College \/ Department/i), { target: { value: 'College of Engineering' } });
+    fireEvent.change(screen.getByLabelText(/^Password \*/i), { target: { value: 'Strong@123' } });
+    fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Strong@123' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+    await waitFor(() => {
+      expect(mockRegister).toHaveBeenCalledWith({
+        firstName: 'Maria',
+        lastName: 'Santos',
+        middleInitial: 'C',
+        suffix: 'Jr.',
+        email: 'maria@wmsu.edu.ph',
+        password: 'Strong@123',
+        confirmPassword: 'Strong@123',
+        idNumber: '2022-01458',
+        college: 'College of Engineering',
+        phone: '09171234567',
+      });
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('/zones');
+  });
+});

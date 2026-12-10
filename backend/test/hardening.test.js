@@ -7,6 +7,11 @@ import { parsePositiveIntId } from '../src/middleware/validate.js';
 import { createRateLimiter } from '../src/middleware/rateLimit.js';
 import { signToken } from '../src/middleware/authGuard.js';
 import { initSocket, closeSocket } from '../src/services/socketService.js';
+import {
+  registerSchema,
+  changePasswordSchema,
+  composeFullName,
+} from '../src/controllers/authController.js';
 
 test('Backend Hardening Suite', async (t) => {
   let server;
@@ -115,9 +120,99 @@ test('Backend Hardening Suite', async (t) => {
       email: 'test@wmsu.edu.ph',
       role: 'user',
       fullName: 'Test User',
-      memberType: 'student',
+      memberType: 'user',
     });
     assert.equal(typeof token, 'string');
     assert.equal(token.split('.').length, 3);
+  });
+
+  await t.test('composeFullName formats structured name parts cleanly', () => {
+    assert.equal(
+      composeFullName({
+        firstName: 'Maria',
+        middleInitial: 'C',
+        lastName: 'Santos',
+        suffix: 'Jr.',
+      }),
+      'Maria C. Santos Jr.'
+    );
+    assert.equal(
+      composeFullName({
+        firstName: 'Juan',
+        middleInitial: '',
+        lastName: 'Dela Cruz',
+        suffix: '',
+      }),
+      'Juan Dela Cruz'
+    );
+  });
+
+  await t.test('registerSchema enforces @wmsu.edu.ph email, strong password, confirmPassword, and field rules', () => {
+    const valid = registerSchema.safeParse({
+      firstName: 'Maria',
+      lastName: 'Santos',
+      middleInitial: 'C',
+      suffix: 'Jr.',
+      email: 'Maria.Santos@WMSU.EDU.PH',
+      password: 'Password1!',
+      confirmPassword: 'Password1!',
+      phone: '09171234567',
+      college: 'CCS',
+    });
+    assert.equal(valid.success, true);
+
+    const badEmail = registerSchema.safeParse({
+      firstName: 'Maria',
+      lastName: 'Santos',
+      email: 'maria@gmail.com',
+      password: 'Password1!',
+    });
+    assert.equal(badEmail.success, false);
+
+    const weakPassword = registerSchema.safeParse({
+      firstName: 'Maria',
+      lastName: 'Santos',
+      email: 'maria@wmsu.edu.ph',
+      password: 'password123',
+    });
+    assert.equal(weakPassword.success, false);
+
+    const mismatch = registerSchema.safeParse({
+      firstName: 'Maria',
+      lastName: 'Santos',
+      email: 'maria@wmsu.edu.ph',
+      password: 'Password1!',
+      confirmPassword: 'Password2!',
+    });
+    assert.equal(mismatch.success, false);
+
+    const badPhone = registerSchema.safeParse({
+      firstName: 'Maria',
+      lastName: 'Santos',
+      email: 'maria@wmsu.edu.ph',
+      password: 'Password1!',
+      phone: '0917-abc-123',
+    });
+    assert.equal(badPhone.success, false);
+
+    const emptyCollege = registerSchema.safeParse({
+      firstName: 'Maria',
+      lastName: 'Santos',
+      email: 'maria@wmsu.edu.ph',
+      password: 'Password1!',
+      college: '   ',
+    });
+    assert.equal(emptyCollege.success, false);
+  });
+
+  await t.test('changePasswordSchema enforces strong password requirements', () => {
+    assert.equal(
+      changePasswordSchema.safeParse({ currentPassword: 'Old1!', newPassword: 'weak' }).success,
+      false
+    );
+    assert.equal(
+      changePasswordSchema.safeParse({ currentPassword: 'Old1!', newPassword: 'StrongPass1!' }).success,
+      true
+    );
   });
 });

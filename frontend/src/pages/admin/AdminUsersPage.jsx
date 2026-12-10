@@ -73,7 +73,7 @@ export const AdminUsersPage = () => {
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>User Management</h1>
           <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-            Registered students, faculty, and staff campus accounts and access control
+            Registered user and admin campus accounts and access control
           </p>
         </div>
       </div>
@@ -96,9 +96,9 @@ export const AdminUsersPage = () => {
             value={memberType}
             onChange={(e) => setMemberType(e.target.value)}
             options={[
-              { value: 'all', label: 'All Member Types' },
-              { value: 'student', label: 'Students' },
-              { value: 'staff', label: 'Faculty / Staff' },
+              { value: 'all', label: 'All Tiers' },
+              { value: 'user', label: 'Users' },
+              { value: 'admin', label: 'Admins' },
             ]}
           />
           <Select
@@ -128,7 +128,7 @@ export const AdminUsersPage = () => {
           },
           {
             key: 'memberType',
-            header: 'Member Type',
+            header: 'Account Tier',
             render: (u) => (
               <span style={{ display: 'inline-block', borderRadius: '6px', background: '#F4F4F5', padding: '2px 8px', fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#3F3F46' }}>
                 {u.memberType}
@@ -224,7 +224,7 @@ export const AdminUsersPage = () => {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div>
-                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Member Type</span>
+                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Account Tier</span>
                 <span style={{ fontWeight: 600, textTransform: 'capitalize', color: 'var(--color-text)' }}>{detailUser.memberType}</span>
               </div>
               <div>

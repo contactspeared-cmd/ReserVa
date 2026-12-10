@@ -34,6 +34,7 @@ export async function bootstrapAdmin() {
       where: { id: existingUser.id },
       data: {
         role: 'admin',
+        memberType: 'admin',
         status: 'active',
         passwordHash: await bcrypt.hash(password, 10),
         fullName: existingUser.fullName || fullName,
@@ -49,7 +50,7 @@ export async function bootstrapAdmin() {
       email,
       passwordHash: await bcrypt.hash(password, 10),
       role: 'admin',
-      memberType: 'staff',
+      memberType: 'admin',
       status: 'active',
     },
   });

@@ -8,13 +8,17 @@ datasource db {
 }
 
 model User {
-  id           Int           @id @default(autoincrement())
-  fullName     String
-  email        String        @unique
-  passwordHash String
-  role         String        @default("user")
-  memberType   String        @default("student")
-  idNumber     String?
+  id            Int           @id @default(autoincrement())
+  fullName      String
+  firstName     String?
+  lastName      String?
+  middleInitial String?
+  suffix        String?
+  email         String        @unique
+  passwordHash  String
+  role          String        @default("user")
+  memberType    String        @default("user")
+  idNumber      String?
   college      String?
   phone        String?
   status       String        @default("active")
