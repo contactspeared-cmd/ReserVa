@@ -22,6 +22,8 @@ export const Select = ({
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         <select
           id={selectId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error && selectId ? `${selectId}-error` : undefined}
           className={`res-select-field ${error ? 'res-input-field--error' : ''} ${className}`}
           {...props}
         >
@@ -35,7 +37,7 @@ export const Select = ({
           <Icon name="chevronDown" size={16} />
         </div>
       </div>
-      {error && <p className="res-error-text">{error}</p>}
+      {error && <p id={selectId ? `${selectId}-error` : undefined} className="res-error-text">{error}</p>}
       {helperText && !error && <p className="res-helper-text">{helperText}</p>}
     </div>
   );

@@ -14,6 +14,20 @@ import {
   isStrongPassword,
 } from '../../constants/wmsu';
 
+// Order of fields on screen, used to focus the first one with an error.
+const FIELD_ORDER = [
+  'firstName',
+  'lastName',
+  'middleInitial',
+  'suffix',
+  'email',
+  'idNumber',
+  'phone',
+  'college',
+  'password',
+  'confirmPassword',
+];
+
 export const RegisterPage = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -32,42 +46,70 @@ export const RegisterPage = () => {
   });
 
   const [error, setError] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
 
   const passwordChecks = getPasswordChecks(formData.password);
 
+  // Updates one field and clears its error so the red state goes away as the user fixes it.
+  const updateField = (name, value) => {
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setFieldErrors((prev) => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+  };
+
+  // Checks every field and returns { fieldName: message } for each one that is invalid.
   const validateForm = () => {
+    const errors = {};
     if (!formData.firstName.trim()) {
-      return 'First name is required.';
+      errors.firstName = 'First name is required.';
     }
     if (!formData.lastName.trim()) {
-      return 'Last name is required.';
+      errors.lastName = 'Last name is required.';
     }
     if (formData.middleInitial && !/^[A-Z]{1,2}$/.test(formData.middleInitial)) {
-      return 'Middle initial must be 1 to 2 letters only.';
+      errors.middleInitial = 'Middle initial must be 1 to 2 letters only.';
     }
-    if (!WMSU_EMAIL_REGEX.test(formData.email.trim())) {
-      return 'Please enter a valid WMSU email address ending with @wmsu.edu.ph.';
+    if (!formData.email.trim()) {
+      errors.email = 'WMSU email is required.';
+    } else if (!WMSU_EMAIL_REGEX.test(formData.email.trim())) {
+      errors.email = 'Please enter a valid WMSU email address ending with @wmsu.edu.ph.';
     }
     if (formData.phone && !PH_MOBILE_REGEX.test(formData.phone)) {
-      return 'Phone number must be 11 digits starting with 09 (e.g. 09171234567).';
+      errors.phone = 'Phone number must be 11 digits starting with 09 (e.g. 09171234567).';
     }
-    if (!isStrongPassword(formData.password)) {
-      return 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.';
+    if (!formData.password) {
+      errors.password = 'Password is required.';
+    } else if (!isStrongPassword(formData.password)) {
+      errors.password = 'Password does not meet all the requirements below.';
     }
-    if (formData.password !== formData.confirmPassword) {
-      return 'Passwords do not match.';
+    if (!formData.confirmPassword) {
+      errors.confirmPassword = 'Please confirm your password.';
+    } else if (formData.password !== formData.confirmPassword) {
+      errors.confirmPassword = 'Passwords do not match.';
     }
-    return null;
+    return errors;
+  };
+
+  const focusFirstInvalid = (errors) => {
+    const firstField = FIELD_ORDER.find((name) => errors[name]);
+    if (firstField) {
+      document.getElementById(`register-${firstField}`)?.focus();
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
 
-    const validationError = validateForm();
-    if (validationError) {
-      setError(validationError);
+    const errors = validateForm();
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      focusFirstInvalid(errors);
       return;
     }
 
@@ -89,7 +131,23 @@ export const RegisterPage = () => {
         state: { message: 'Account created successfully! Please sign in with your new account.' },
       });
     } catch (err) {
-      setError(err.message || 'Registration failed. Please check your information.');
+      // Put server-side errors on the field they belong to when we can tell which one it is.
+      const serverErrors = {};
+      for (const { field, message } of err.fieldErrors || []) {
+        if (FIELD_ORDER.includes(field) && !serverErrors[field]) {
+          serverErrors[field] = message;
+        }
+      }
+      if (err.status === 409) {
+        serverErrors.email = err.message;
+      }
+
+      if (Object.keys(serverErrors).length > 0) {
+        setFieldErrors(serverErrors);
+        focusFirstInvalid(serverErrors);
+      } else {
+        setError(err.message || 'Registration failed. Please check your information.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -121,16 +179,20 @@ export const RegisterPage = () => {
                 label="First Name *"
                 placeholder="e.g. Maria Clara"
                 required
+                id="register-firstName"
+                error={fieldErrors.firstName}
                 value={formData.firstName}
-                onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                onChange={(e) => updateField('firstName', e.target.value)}
               />
 
               <Input
                 label="Last Name *"
                 placeholder="e.g. Santos"
                 required
+                id="register-lastName"
+                error={fieldErrors.lastName}
                 value={formData.lastName}
-                onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                onChange={(e) => updateField('lastName', e.target.value)}
               />
             </div>
 
@@ -140,19 +202,20 @@ export const RegisterPage = () => {
                 placeholder="e.g. C"
                 maxLength={2}
                 helperText="Optional · Letters only (max 2)"
+                id="register-middleInitial"
+                error={fieldErrors.middleInitial}
                 value={formData.middleInitial}
                 onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    middleInitial: e.target.value.replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase(),
-                  })
+                  updateField('middleInitial', e.target.value.replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase())
                 }
               />
 
               <Select
                 label="Suffix"
+                id="register-suffix"
+                error={fieldErrors.suffix}
                 value={formData.suffix}
-                onChange={(e) => setFormData({ ...formData, suffix: e.target.value })}
+                onChange={(e) => updateField('suffix', e.target.value)}
                 options={NAME_SUFFIX_OPTIONS}
               />
             </div>
@@ -163,8 +226,10 @@ export const RegisterPage = () => {
               placeholder="name@wmsu.edu.ph"
               helperText="Must be an official @wmsu.edu.ph email address"
               required
+              id="register-email"
+              error={fieldErrors.email}
               value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              onChange={(e) => updateField('email', e.target.value)}
             />
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
@@ -173,13 +238,10 @@ export const RegisterPage = () => {
                 placeholder="e.g. 2022-01458"
                 maxLength={20}
                 helperText="Letters, numbers, and hyphens only"
+                id="register-idNumber"
+                error={fieldErrors.idNumber}
                 value={formData.idNumber}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    idNumber: e.target.value.replace(/[^a-zA-Z0-9-]/g, '').slice(0, 20),
-                  })
-                }
+                onChange={(e) => updateField('idNumber', e.target.value.replace(/[^a-zA-Z0-9-]/g, '').slice(0, 20))}
               />
 
               <Input
@@ -189,20 +251,19 @@ export const RegisterPage = () => {
                 maxLength={11}
                 placeholder="e.g. 09171234567"
                 helperText="11 digits starting with 09"
+                id="register-phone"
+                error={fieldErrors.phone}
                 value={formData.phone}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    phone: e.target.value.replace(/\D/g, '').slice(0, 11),
-                  })
-                }
+                onChange={(e) => updateField('phone', e.target.value.replace(/\D/g, '').slice(0, 11))}
               />
             </div>
 
             <Select
               label="College / Department"
+              id="register-college"
+              error={fieldErrors.college}
               value={formData.college}
-              onChange={(e) => setFormData({ ...formData, college: e.target.value })}
+              onChange={(e) => updateField('college', e.target.value)}
               options={WMSU_COLLEGE_OPTIONS}
             />
 
@@ -212,8 +273,10 @@ export const RegisterPage = () => {
                 type="password"
                 placeholder="Create a strong password"
                 required
+                id="register-password"
+                error={fieldErrors.password}
                 value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                onChange={(e) => updateField('password', e.target.value)}
               />
 
               <ul
@@ -254,8 +317,10 @@ export const RegisterPage = () => {
               type="password"
               placeholder="Re-enter your password"
               required
+              id="register-confirmPassword"
+              error={fieldErrors.confirmPassword}
               value={formData.confirmPassword}
-              onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+              onChange={(e) => updateField('confirmPassword', e.target.value)}
             />
 
             <Button type="submit" variant="primary" style={{ width: '100%', marginTop: '12px' }} isLoading={isLoading}>

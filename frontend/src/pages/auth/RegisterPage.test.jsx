@@ -74,14 +74,54 @@ describe('RegisterPage', () => {
     fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Strong@123' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/@wmsu\.edu\.ph/i);
+    const emailInput = screen.getByLabelText(/WMSU Email/i);
+    expect(emailInput).toHaveAttribute('aria-invalid', 'true');
+    expect(emailInput).toHaveClass('res-input-field--error');
+    expect(emailInput).toHaveAccessibleDescription(/valid WMSU email/i);
+    expect(screen.getByLabelText(/First Name/i)).not.toHaveAttribute('aria-invalid');
     expect(mockRegister).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText(/WMSU Email/i), { target: { value: 'maria@wmsu.edu.ph' } });
+    fireEvent.change(emailInput, { target: { value: 'maria@wmsu.edu.ph' } });
+    expect(emailInput).not.toHaveAttribute('aria-invalid');
+    expect(emailInput).not.toHaveClass('res-input-field--error');
+
     fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Mismatch@123' } });
     fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/do not match/i);
+    const confirmInput = screen.getByLabelText(/Confirm Password/i);
+    expect(confirmInput).toHaveAttribute('aria-invalid', 'true');
+    expect(confirmInput).toHaveAccessibleDescription(/do not match/i);
     expect(mockRegister).not.toHaveBeenCalled();
+  });
+
+  it('marks every empty required field red when submitting a blank form', () => {
+    renderRegisterPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+    for (const label of [/First Name/i, /Last Name/i, /WMSU Email/i, /^Password \*/i, /Confirm Password/i]) {
+      expect(screen.getByLabelText(label)).toHaveClass('res-input-field--error');
+    }
+    expect(screen.getByLabelText(/Phone Number/i)).not.toHaveClass('res-input-field--error');
+    expect(screen.getByLabelText(/First Name/i)).toHaveFocus();
+  });
+
+  it('puts a duplicate-email server error on the email field', async () => {
+    mockRegister.mockRejectedValueOnce(
+      Object.assign(new Error('An account with this email already exists.'), { status: 409, fieldErrors: [] })
+    );
+    renderRegisterPage();
+
+    fireEvent.change(screen.getByLabelText(/First Name/i), { target: { value: 'Maria' } });
+    fireEvent.change(screen.getByLabelText(/Last Name/i), { target: { value: 'Santos' } });
+    fireEvent.change(screen.getByLabelText(/WMSU Email/i), { target: { value: 'maria@wmsu.edu.ph' } });
+    fireEvent.change(screen.getByLabelText(/^Password \*/i), { target: { value: 'Strong@123' } });
+    fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Strong@123' } });
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/WMSU Email/i)).toHaveAccessibleDescription(/already exists/i);
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('submits valid registration payload without memberType and redirects to login for manual sign-in', async () => {

@@ -28,6 +28,8 @@ export const Input = ({
         )}
         <input
           id={inputId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error && inputId ? `${inputId}-error` : undefined}
           className={`res-input-field ${error ? 'res-input-field--error' : ''} ${className}`}
           style={{
             paddingLeft: leftIcon ? '36px' : undefined,
@@ -41,7 +43,7 @@ export const Input = ({
           </div>
         )}
       </div>
-      {error && <p className="res-error-text">{error}</p>}
+      {error && <p id={inputId ? `${inputId}-error` : undefined} className="res-error-text">{error}</p>}
       {helperText && !error && <p className="res-helper-text">{helperText}</p>}
     </div>
   );
