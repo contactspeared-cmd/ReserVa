@@ -84,7 +84,7 @@ describe('RegisterPage', () => {
     expect(mockRegister).not.toHaveBeenCalled();
   });
 
-  it('submits valid registration payload without memberType and navigates to /zones', async () => {
+  it('submits valid registration payload without memberType and redirects to login for manual sign-in', async () => {
     mockRegister.mockResolvedValueOnce({ id: 1, role: 'user' });
     renderRegisterPage();
 
@@ -115,6 +115,8 @@ describe('RegisterPage', () => {
         phone: '09171234567',
       });
     });
-    expect(mockNavigate).toHaveBeenCalledWith('/zones');
+    expect(mockNavigate).toHaveBeenCalledWith('/login', {
+      state: { message: 'Account created successfully! Please sign in with your new account.' },
+    });
   });
 });

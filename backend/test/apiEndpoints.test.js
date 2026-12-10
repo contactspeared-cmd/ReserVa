@@ -66,6 +66,21 @@ test('WMSU ReserVa Express REST API Endpoints', async (t) => {
     assert.equal(res.status, 401);
   });
 
+  await t.test('Waitlist and notification endpoints reject unauthenticated requests', async () => {
+    const notificationsRes = await fetch(`${baseUrl}/api/notifications`);
+    assert.equal(notificationsRes.status, 401);
+
+    const preBookingsRes = await fetch(`${baseUrl}/api/prebookings/mine`);
+    assert.equal(preBookingsRes.status, 401);
+
+    const createPreBookingRes = await fetch(`${baseUrl}/api/prebookings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(createPreBookingRes.status, 401);
+  });
+
   await t.test('Admin dashboard rejects unauthenticated request with 401', async () => {
     const res = await fetch(`${baseUrl}/api/admin/dashboard`);
     assert.equal(res.status, 401);

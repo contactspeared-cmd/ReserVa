@@ -120,6 +120,12 @@
   font-weight: 500;
 }
 
+.res-auth-alert--success {
+  background-color: var(--color-status-available-bg);
+  border-color: var(--color-status-available-border);
+  color: var(--color-status-available);
+}
+
 .res-user-nav {
   background-color: var(--color-surface);
   border-bottom: 1px solid var(--color-border);

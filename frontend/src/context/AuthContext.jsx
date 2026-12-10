@@ -78,9 +78,6 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (payload) => {
     const res = await api.register(payload);
-    localStorage.setItem('reserva_token', res.token);
-    setToken(res.token);
-    setUser(res.user);
     return res.user;
   };
 

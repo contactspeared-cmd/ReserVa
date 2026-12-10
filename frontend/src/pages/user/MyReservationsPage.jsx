@@ -9,11 +9,16 @@ import { Tabs } from '../../components/common/Tabs';
 import { Modal } from '../../components/common/Modal';
 import { Toast } from '../../components/common/Toast';
 import { Icon } from '../../components/common/Icon';
+import { DateFilter, DEFAULT_DATE_FILTER, matchesDateFilter } from '../../components/common/DateFilter';
 
 export const MyReservationsPage = () => {
   const [reservations, setReservations] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [zoneFilter, setZoneFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState(DEFAULT_DATE_FILTER);
   const [cancelModalId, setCancelModalId] = useState(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
@@ -24,10 +29,11 @@ export const MyReservationsPage = () => {
   const fetchReservations = async () => {
     try {
       setIsLoading(true);
+      setLoadError(null);
       const res = await api.getMyReservations();
       setReservations(res.reservations);
     } catch (err) {
-      console.error(err);
+      setLoadError(err.message || 'Failed to load your reservations. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -70,13 +76,50 @@ export const MyReservationsPage = () => {
 
   const now = new Date();
 
+  const zoneNames = [...new Set(reservations.map((r) => r.slot?.zone?.name).filter(Boolean))];
+  const yearOptions = [
+    ...new Set(
+      reservations
+        .map((r) => new Date(r.startTime).getFullYear())
+        .filter((y) => !Number.isNaN(y))
+    ),
+  ].sort((a, b) => b - a);
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const hasActiveFilters = normalizedQuery !== '' || zoneFilter !== 'all' || dateFilter.preset !== 'all';
+
+  const matchesSearch = (r) => {
+    if (!normalizedQuery) return true;
+    const haystack = [
+      r.referenceCode,
+      `RSV-${String(r.id).padStart(5, '0')}`,
+      r.slot?.zone?.name,
+      r.slot?.slotNumber,
+      r.vehicle?.plateNumber,
+      r.vehicle?.make,
+      r.vehicle?.model,
+      r.vehicle?.type,
+      r.status,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(normalizedQuery);
+  };
+
   const filteredReservations = reservations.filter((r) => {
-    if (activeTab === 'all') return true;
-    if (activeTab === 'active') return r.status === 'occupied' || (r.status === 'reserved' && new Date(r.startTime) <= now && new Date(r.endTime) > now);
-    if (activeTab === 'upcoming') return r.status === 'reserved' && new Date(r.startTime) > now;
-    if (activeTab === 'past') return r.status === 'expired' || r.status === 'cancelled';
-    return true;
+    if (activeTab === 'active' && !(r.status === 'occupied' || (r.status === 'reserved' && new Date(r.startTime) <= now && new Date(r.endTime) > now))) return false;
+    if (activeTab === 'upcoming' && !(r.status === 'reserved' && new Date(r.startTime) > now)) return false;
+    if (activeTab === 'past' && !(r.status === 'expired' || r.status === 'cancelled')) return false;
+    if (zoneFilter !== 'all' && r.slot?.zone?.name !== zoneFilter) return false;
+    if (!matchesDateFilter(r.startTime, dateFilter)) return false;
+    return matchesSearch(r);
   });
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setZoneFilter('all');
+    setDateFilter(DEFAULT_DATE_FILTER);
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -95,6 +138,21 @@ export const MyReservationsPage = () => {
           Book New Slot
         </Button>
       </div>
+
+      {loadError && (
+        <div
+          role="alert"
+          style={{ borderRadius: '12px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '12px 16px', fontSize: '12px', color: 'var(--color-primary-dark)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}
+        >
+          <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Icon name="warning" size={16} />
+            <span>{loadError}</span>
+          </span>
+          <Button variant="outline" size="sm" onClick={fetchReservations}>
+            Retry
+          </Button>
+        </div>
+      )}
 
       <Tabs
         tabs={[
@@ -119,30 +177,100 @@ export const MyReservationsPage = () => {
         onChange={setActiveTab}
       />
 
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '1 1 260px', minWidth: '220px' }}>
+          <div style={{ position: 'absolute', left: '12px', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}>
+            <Icon name="search" size={16} />
+          </div>
+          <input
+            type="search"
+            className="res-input-field"
+            placeholder="Search by reference code, plate, slot, zone, or status..."
+            aria-label="Search my reservations"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{ paddingLeft: '36px' }}
+          />
+        </div>
+
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '0 1 220px', minWidth: '180px' }}>
+          <select
+            className="res-select-field"
+            aria-label="Filter reservations by zone"
+            value={zoneFilter}
+            onChange={(e) => setZoneFilter(e.target.value)}
+          >
+            <option value="all">All Zones</option>
+            {zoneNames.map((zoneName) => (
+              <option key={zoneName} value={zoneName}>
+                {zoneName}
+              </option>
+            ))}
+          </select>
+          <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
+            <Icon name="chevronDown" size={16} />
+          </div>
+        </div>
+
+        <DateFilter
+          value={dateFilter}
+          onChange={setDateFilter}
+          yearOptions={yearOptions}
+          ariaLabel="Filter reservations by date"
+          monthAriaLabel="Select reservation month"
+          yearAriaLabel="Select reservation year"
+        />
+
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" icon="close" onClick={clearFilters}>
+            Clear Filters
+          </Button>
+        )}
+
+        <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginLeft: 'auto' }}>
+          Showing {filteredReservations.length} of {reservations.length} bookings
+        </span>
+      </div>
+
       {isLoading ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {[1, 2].map((n) => (
             <div key={n} style={{ height: '160px', borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', animation: 'res-pulse 1.5s ease-in-out infinite' }} />
           ))}
         </div>
-      ) : filteredReservations.length === 0 ? (
+      ) : filteredReservations.length === 0 && !loadError ? (
         <div style={{ borderRadius: 'var(--radius-card)', border: '1px dashed var(--color-border)', background: '#fff', padding: '48px', textAlign: 'center' }}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px', color: 'var(--color-border)' }}>
-            <Icon name="ticket" size={40} />
+            <Icon name={reservations.length === 0 ? 'ticket' : 'search'} size={40} />
           </div>
-          <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#27272A', margin: 0 }}>No reservations in this category</h3>
+          <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#27272A', margin: 0 }}>
+            {reservations.length === 0 ? 'No reservations in this category' : 'No bookings match your filters'}
+          </h3>
           <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '4px', maxWidth: '380px', marginInline: 'auto' }}>
-            Book an available slot at Campus A or Campus B parking grounds.
+            {reservations.length === 0
+              ? 'Book an available slot at Campus A or Campus B parking grounds.'
+              : 'Try a different search term, zone, or status tab.'}
           </p>
-          <Button
-            variant="primary"
-            icon="plus"
-            size="sm"
-            style={{ marginTop: '16px' }}
-            onClick={() => navigate('/reserve')}
-          >
-            Reserve a Slot
-          </Button>
+          {reservations.length === 0 ? (
+            <Button
+              variant="primary"
+              icon="plus"
+              size="sm"
+              style={{ marginTop: '16px' }}
+              onClick={() => navigate('/reserve')}
+            >
+              Reserve a Slot
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              style={{ marginTop: '16px' }}
+              onClick={clearFilters}
+            >
+              Clear Filters
+            </Button>
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

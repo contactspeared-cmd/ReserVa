@@ -79,3 +79,9 @@ export function emitReservationChange(action, reservation) {
     io.emit('reservation:changed', { action, reservation, timestamp: new Date().toISOString() });
   }
 }
+
+export function emitNotification(userId, notification) {
+  if (io && userId) {
+    io.to(`user:${userId}`).emit('notification:new', notification);
+  }
+}

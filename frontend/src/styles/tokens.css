@@ -85,3 +85,76 @@
 
   --touch-target-min: 44px;
 }
+
+[data-theme='dark'] {
+  --color-primary: #D6455D;
+  --color-primary-hover: #E05970;
+  --color-primary-active: #B92E45;
+  --color-primary-maroon: #E05970;
+  --color-primary-dark: #F2A0AD;
+  --color-primary-tint: #3A1820;
+  --color-primary-tint-hover: #4A1F29;
+
+  --color-surface: #1C1C22;
+  --color-background: #121216;
+  --color-text: #EDEDF0;
+  --color-text-muted: #A1A1AA;
+  --color-border: #34343C;
+  --color-border-light: #26262D;
+
+  --color-status-available: #4ADE80;
+  --color-status-available-bg: #12351F;
+  --color-status-available-border: #1D5B33;
+
+  --color-status-reserved: #F2A0AD;
+  --color-status-reserved-bg: #3A1820;
+  --color-status-reserved-border: #6B2A38;
+
+  --color-status-occupied: #C4C4CC;
+  --color-status-occupied-bg: #2A2A31;
+  --color-status-occupied-border: #3F3F49;
+
+  --color-status-expired: #8B8B95;
+  --color-status-expired-bg: #24242B;
+  --color-status-expired-border: #34343C;
+
+  --color-status-maintenance: #FBBF24;
+  --color-status-maintenance-bg: #3B2E0B;
+  --color-status-maintenance-border: #6B5410;
+
+  --color-status-cancelled: #A1A1AA;
+  --color-status-cancelled-bg: #24242B;
+  --color-status-cancelled-border: #34343C;
+
+  --color-status-pending: #FBBF24;
+  --color-status-pending-bg: #3B2E0B;
+  --color-status-pending-border: #6B5410;
+
+  --color-status-verified: #4ADE80;
+  --color-status-verified-bg: #12351F;
+  --color-status-verified-border: #1D5B33;
+
+  --color-status-rejected: #F87171;
+  --color-status-rejected-bg: #3B1414;
+  --color-status-rejected-border: #6B2525;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme='dark'] body {
+  background-color: var(--color-background);
+  color: var(--color-text);
+}
+
+[data-theme='dark'] .res-user-nav,
+[data-theme='dark'] .res-card,
+[data-theme='dark'] .res-modal,
+[data-theme='dark'] .res-table,
+[data-theme='dark'] .res-slot-cell {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}

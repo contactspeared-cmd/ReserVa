@@ -1,80 +1,152 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { DateTimePicker } from '../components/common/DateTimePicker';
 
+const formatIsoDate = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const todayIso = () => formatIsoDate(new Date());
+
+const tomorrowIso = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return formatIsoDate(d);
+};
+
+function renderPicker(props = {}) {
+  const defaults = {
+    selectedDate: tomorrowIso(),
+    startTime: '08:00',
+    durationHours: 2,
+    onDateChange: vi.fn(),
+    onStartTimeChange: vi.fn(),
+    onDurationChange: vi.fn(),
+  };
+  return render(<DateTimePicker {...defaults} {...props} />);
+}
+
 describe('DateTimePicker Component - Booking Granularity & Rules', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('renders date, start time, and duration selectors', () => {
-    render(
-      <DateTimePicker
-        selectedDate="2026-11-30"
-        startTime="08:00"
-        durationHours={2}
-        onDateChange={vi.fn()}
-        onStartTimeChange={vi.fn()}
-        onDurationChange={vi.fn()}
-      />
-    );
+    renderPicker();
 
     expect(screen.getByText('Date')).toBeInTheDocument();
-    expect(screen.getByText('Start Time')).toBeInTheDocument();
-    expect(screen.getByText('Duration')).toBeInTheDocument();
+    expect(screen.getByLabelText('Date')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Start Time')).toHaveAttribute('type', 'time');
+    expect(screen.getByLabelText('Duration')).toBeInTheDocument();
+  });
+
+  it('only allows dates from today up to the booking window', () => {
+    const maxDaysAhead = 3;
+    renderPicker({ maxDaysAhead });
+
+    const dateInput = screen.getByLabelText('Date');
+    const maxDate = new Date();
+    maxDate.setDate(maxDate.getDate() + maxDaysAhead);
+
+    expect(dateInput).toHaveAttribute('min', todayIso());
+    expect(dateInput).toHaveAttribute('max', formatIsoDate(maxDate));
+  });
+
+  it('clamps a manually entered past date back to today', () => {
+    const handleDateChange = vi.fn();
+    renderPicker({ onDateChange: handleDateChange });
+
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2020-01-01' } });
+
+    expect(handleDateChange).toHaveBeenCalledWith(todayIso());
   });
 
   it('triggers onDurationChange when user selects different duration', () => {
     const handleDurationChange = vi.fn();
-    render(
-      <DateTimePicker
-        selectedDate="2026-11-30"
-        startTime="08:00"
-        durationHours={2}
-        onDateChange={vi.fn()}
-        onStartTimeChange={vi.fn()}
-        onDurationChange={handleDurationChange}
-      />
-    );
+    renderPicker({ onDurationChange: handleDurationChange });
 
-    const selects = screen.getAllByRole('combobox');
-    const durationSelect = selects[2]; 
-    fireEvent.change(durationSelect, { target: { value: '4' } });
+    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '4' } });
 
     expect(handleDurationChange).toHaveBeenCalledWith(4);
   });
 
   it('renders validation error when error prop is provided', () => {
-    render(
-      <DateTimePicker
-        selectedDate="2026-11-30"
-        startTime="08:00"
-        durationHours={2}
-        onDateChange={vi.fn()}
-        onStartTimeChange={vi.fn()}
-        onDurationChange={vi.fn()}
-        error="Selected time is outside operating hours"
-      />
-    );
+    renderPicker({ error: 'Selected time is outside operating hours' });
 
     expect(screen.getByText('Selected time is outside operating hours')).toBeInTheDocument();
   });
 
-  it('caps available start times so bookings cannot extend beyond 4:00 PM', () => {
-    render(
-      <DateTimePicker
-        selectedDate="2026-12-10"
-        startTime="08:00"
-        durationHours={2}
-        operatingHours={{ open: '05:30', close: '21:00' }}
-        onDateChange={vi.fn()}
-        onStartTimeChange={vi.fn()}
-        onDurationChange={vi.fn()}
-      />
-    );
+  it('caps the start time so bookings cannot extend beyond 4:00 PM', () => {
+    renderPicker({ operatingHours: { open: '05:30', close: '21:00' }, durationHours: 2 });
 
-    const selects = screen.getAllByRole('combobox');
-    const startTimeSelect = selects[1];
-    const options = Array.from(startTimeSelect.querySelectorAll('option')).map((o) => o.value);
-    expect(options).toContain('14:00');
-    expect(options).not.toContain('14:15');
-    expect(options).not.toContain('16:00');
+    expect(screen.getByLabelText('Start Time')).toHaveAttribute('max', '14:00');
+  });
+
+  it('flags a start time before the zone opens', () => {
+    renderPicker({
+      selectedDate: tomorrowIso(),
+      startTime: '05:00',
+      operatingHours: { open: '06:00', close: '21:00' },
+    });
+
+    expect(screen.getByText(/can't be earlier than the zone opening time/i)).toBeInTheDocument();
+  });
+
+  it('flags a booking that would extend past operating hours', () => {
+    renderPicker({
+      selectedDate: tomorrowIso(),
+      startTime: '15:30',
+      durationHours: 2,
+      operatingHours: { open: '05:30', close: '21:00' },
+    });
+
+    expect(screen.getByText(/must start by 2:00 PM/i)).toBeInTheDocument();
+  });
+
+  it('caps same-day duration to the remaining time from the current time', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 10, 14, 30, 0));
+
+    const handleDurationChange = vi.fn();
+    renderPicker({
+      selectedDate: todayIso(),
+      durationHours: 2,
+      operatingHours: { open: '05:30', close: '21:00' },
+      onDurationChange: handleDurationChange,
+    });
+
+    // Only 90 minutes remain until 4:00 PM, so 1 hour is the longest duration.
+    const durationOptions = Array.from(
+      screen.getByLabelText('Duration').querySelectorAll('option')
+    ).map((o) => Number(o.value));
+    expect(durationOptions).toEqual([1]);
+    expect(handleDurationChange).toHaveBeenCalledWith(1);
+  });
+
+  it('disallows same-day start times before the current time', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 10, 14, 30, 0));
+
+    renderPicker({
+      selectedDate: todayIso(),
+      startTime: '08:00',
+      durationHours: 1,
+      operatingHours: { open: '05:30', close: '21:00' },
+    });
+
+    const startInput = screen.getByLabelText('Start Time');
+    expect(startInput).toHaveAttribute('min', '14:45');
+    expect(screen.getByText(/can't be earlier than 2:45 PM \(current time\)/i)).toBeInTheDocument();
+  });
+
+  it('shows a notice when no parking time remains today', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 10, 16, 30, 0));
+
+    renderPicker({ selectedDate: todayIso(), operatingHours: { open: '05:30', close: '21:00' } });
+
+    expect(screen.getByText(/No remaining parking time today/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Start Time')).toBeDisabled();
+    expect(screen.getByLabelText('Duration')).toBeDisabled();
   });
 });

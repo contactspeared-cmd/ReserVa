@@ -10,6 +10,8 @@ import vehicleRoutes from './routes/vehicles.js';
 import zoneRoutes from './routes/zones.js';
 import slotRoutes from './routes/slots.js';
 import reservationRoutes from './routes/reservations.js';
+import preBookingRoutes from './routes/prebookings.js';
+import notificationRoutes from './routes/notifications.js';
 import adminRoutes from './routes/admin.js';
 
 const app = express();
@@ -41,6 +43,8 @@ app.use('/api/vehicles', vehicleRoutes);
 app.use('/api/zones', zoneRoutes);
 app.use('/api/slots', slotRoutes);
 app.use('/api/reservations', reservationRoutes);
+app.use('/api/prebookings', preBookingRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.get('/api/health', async (_req, res) => {

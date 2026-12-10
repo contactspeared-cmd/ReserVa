@@ -85,7 +85,9 @@ export const RegisterPage = () => {
         college: formData.college,
         phone: formData.phone.trim(),
       });
-      navigate('/zones');
+      navigate('/login', {
+        state: { message: 'Account created successfully! Please sign in with your new account.' },
+      });
     } catch (err) {
       setError(err.message || 'Registration failed. Please check your information.');
     } finally {

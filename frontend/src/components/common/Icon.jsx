@@ -114,6 +114,7 @@ export const Icon = ({ name, className = '', size = 20 }) => {
         <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2" />
       </>
     ),
+    moon: <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />,
     file: (
       <>
         <path d="M14 2H5v20h14V7Zm0 0v6h5M8 13h8m-8 4h6" />

@@ -2,6 +2,7 @@ import cron from 'node-cron';
 import prisma from '../prisma.js';
 import { BUSINESS_RULES } from '../config/constants.js';
 import { emitSlotUpdate, emitReservationChange } from './socketService.js';
+import { offerWaitlistForSlot } from './waitlistService.js';
 
 export function startAutoExpiryCron() {
   const task = cron.schedule('* * * * *', async () => {
@@ -36,6 +37,10 @@ export function startAutoExpiryCron() {
 
         emitSlotUpdate(res.slotId, 'available', res.slot.zoneId);
         emitReservationChange('expired', { id: res.id, reason: '15_min_leeway_exceeded' });
+
+        await offerWaitlistForSlot(res.slotId).catch((err) =>
+          console.error('[Waitlist] Failed to offer slot:', err.message)
+        );
       }
 
       const endedReservations = await prisma.reservation.findMany({
@@ -63,6 +68,27 @@ export function startAutoExpiryCron() {
 
         emitSlotUpdate(res.slotId, 'available', res.slot.zoneId);
         emitReservationChange('expired', { id: res.id, reason: 'end_time_elapsed' });
+
+        await offerWaitlistForSlot(res.slotId).catch((err) =>
+          console.error('[Waitlist] Failed to offer slot:', err.message)
+        );
+      }
+
+      // Expire stale waitlist offers and pass the slot to the next person in line.
+      const staleOffers = await prisma.preBooking.findMany({
+        where: { status: 'notified', expiresAt: { lte: now } },
+      });
+
+      for (const offer of staleOffers) {
+        await prisma.preBooking.update({
+          where: { id: offer.id },
+          data: { status: 'expired' },
+        });
+        if (offer.slotId) {
+          await offerWaitlistForSlot(offer.slotId).catch((err) =>
+            console.error('[Waitlist] Failed to re-offer slot:', err.message)
+          );
+        }
       }
 
       if (noShowReservations.length > 0 || endedReservations.length > 0) {

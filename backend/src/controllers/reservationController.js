@@ -2,6 +2,7 @@ import { z } from 'zod';
 import prisma from '../prisma.js';
 import { BUSINESS_RULES } from '../config/constants.js';
 import { emitSlotUpdate, emitReservationChange } from '../services/socketService.js';
+import { offerWaitlistForSlot } from '../services/waitlistService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 
 export const createReservationSchema = z.object({
@@ -271,6 +272,18 @@ export async function createReservation(req, res, next) {
     emitSlotUpdate(slotId, 'reserved', slot.zoneId);
     emitReservationChange('created', reservation);
 
+    // Any pre-booking offer for this window has now been acted on.
+    await prisma.preBooking
+      .updateMany({
+        where: {
+          userId,
+          status: 'notified',
+          AND: [{ startTime: { lt: endTime } }, { endTime: { gt: startTime } }],
+        },
+        data: { status: 'fulfilled' },
+      })
+      .catch((err) => console.error('[Reservation] Failed to update pre-booking:', err.message));
+
     res.status(201).json({
       success: true,
       message: 'Parking slot reserved successfully!',
@@ -377,6 +390,10 @@ export async function cancelReservation(req, res, next) {
 
     emitSlotUpdate(reservation.slotId, 'available', reservation.slot.zoneId);
     emitReservationChange('cancelled', { id: reservationId });
+
+    await offerWaitlistForSlot(reservation.slotId).catch((err) =>
+      console.error('[Waitlist] Failed to offer slot:', err.message)
+    );
 
     res.json({
       success: true,
@@ -512,6 +529,10 @@ export async function checkOutReservation(req, res, next) {
 
     emitSlotUpdate(reservation.slotId, 'available', reservation.slot.zoneId);
     emitReservationChange('expired', { id: reservationId, status: 'expired', reason: 'checked_out' });
+
+    await offerWaitlistForSlot(reservation.slotId).catch((err) =>
+      console.error('[Waitlist] Failed to offer slot:', err.message)
+    );
 
     res.json({
       success: true,
@@ -712,6 +733,12 @@ export async function updateReservationStatusAdmin(req, res, next) {
     const newSlotStatus = status === 'occupied' ? 'occupied' : 'available';
     emitSlotUpdate(resRecord.slotId, newSlotStatus, resRecord.slot.zoneId);
     emitReservationChange(status, { id: reservationId, status });
+
+    if (status === 'expired' || status === 'cancelled') {
+      await offerWaitlistForSlot(resRecord.slotId).catch((err) =>
+        console.error('[Waitlist] Failed to offer slot:', err.message)
+      );
+    }
 
     res.json({
       success: true,

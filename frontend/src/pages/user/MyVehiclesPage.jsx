@@ -8,10 +8,16 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Toast } from '../../components/common/Toast';
 import { Icon } from '../../components/common/Icon';
+import { DateFilter, DEFAULT_DATE_FILTER, matchesDateFilter } from '../../components/common/DateFilter';
 
 export const MyVehiclesPage = () => {
   const [vehicles, setVehicles] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState(DEFAULT_DATE_FILTER);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
@@ -28,11 +34,11 @@ export const MyVehiclesPage = () => {
   const fetchVehicles = async () => {
     try {
       setIsLoading(true);
+      setLoadError(null);
       const res = await api.getMyVehicles();
       setVehicles(res.vehicles);
     } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to fetch vehicles.');
+      setLoadError(err.message || 'Failed to fetch vehicles. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -95,6 +101,35 @@ export const MyVehiclesPage = () => {
     }
   };
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const hasActiveFilters = normalizedQuery !== '' || statusFilter !== 'all' || typeFilter !== 'all' || dateFilter.preset !== 'all';
+  const yearOptions = [
+    ...new Set(
+      vehicles
+        .map((v) => new Date(v.createdAt).getFullYear())
+        .filter((y) => !Number.isNaN(y))
+    ),
+  ].sort((a, b) => b - a);
+
+  const filteredVehicles = vehicles.filter((v) => {
+    if (statusFilter !== 'all' && v.verificationStatus !== statusFilter) return false;
+    if (typeFilter !== 'all' && v.type !== typeFilter) return false;
+    if (!matchesDateFilter(v.createdAt, dateFilter)) return false;
+    if (!normalizedQuery) return true;
+    const haystack = [v.plateNumber, v.make, v.model, v.color, v.type]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(normalizedQuery);
+  });
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('all');
+    setTypeFilter('all');
+    setDateFilter(DEFAULT_DATE_FILTER);
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
@@ -129,6 +164,77 @@ export const MyVehiclesPage = () => {
         </div>
       </div>
 
+      {vehicles.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '1 1 240px', minWidth: '200px' }}>
+            <div style={{ position: 'absolute', left: '12px', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}>
+              <Icon name="search" size={16} />
+            </div>
+            <input
+              type="search"
+              className="res-input-field"
+              placeholder="Search by plate number, make, model, or color..."
+              aria-label="Search my vehicles"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ paddingLeft: '36px' }}
+            />
+          </div>
+
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '0 1 190px', minWidth: '160px' }}>
+            <select
+              className="res-select-field"
+              aria-label="Filter vehicles by verification status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="all">All Statuses</option>
+              <option value="verified">Verified</option>
+              <option value="pending">Pending</option>
+              <option value="rejected">Rejected</option>
+            </select>
+            <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
+              <Icon name="chevronDown" size={16} />
+            </div>
+          </div>
+
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '0 1 180px', minWidth: '150px' }}>
+            <select
+              className="res-select-field"
+              aria-label="Filter vehicles by type"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+            >
+              <option value="all">All Types</option>
+              <option value="car">Car</option>
+              <option value="motorcycle">Motorcycle</option>
+            </select>
+            <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
+              <Icon name="chevronDown" size={16} />
+            </div>
+          </div>
+
+          <DateFilter
+            value={dateFilter}
+            onChange={setDateFilter}
+            yearOptions={yearOptions}
+            ariaLabel="Filter vehicles by date added"
+            monthAriaLabel="Select vehicle month"
+            yearAriaLabel="Select vehicle year"
+          />
+
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" icon="close" onClick={clearFilters}>
+              Clear Filters
+            </Button>
+          )}
+
+          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginLeft: 'auto' }}>
+            Showing {filteredVehicles.length} of {vehicles.length} vehicles
+          </span>
+        </div>
+      )}
+
       {isLoading ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
           {[1, 2].map((n) => (
@@ -153,9 +259,22 @@ export const MyVehiclesPage = () => {
             Register Your Vehicle Now
           </Button>
         </div>
+      ) : filteredVehicles.length === 0 ? (
+        <div style={{ borderRadius: 'var(--radius-card)', border: '1px dashed var(--color-border)', background: '#fff', padding: '48px', textAlign: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px', color: 'var(--color-border)' }}>
+            <Icon name="search" size={40} />
+          </div>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#27272A', margin: 0 }}>No vehicles match your filters</h3>
+          <p style={{ marginTop: '4px', fontSize: '12px', color: 'var(--color-text-muted)', maxWidth: '380px', marginInline: 'auto' }}>
+            Try a different search term, verification status, or vehicle type.
+          </p>
+          <Button variant="secondary" size="sm" style={{ marginTop: '20px' }} onClick={clearFilters}>
+            Clear Filters
+          </Button>
+        </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-          {vehicles.map((v) => (
+          {filteredVehicles.map((v) => (
             <Card
               key={v.id}
               headerAction={

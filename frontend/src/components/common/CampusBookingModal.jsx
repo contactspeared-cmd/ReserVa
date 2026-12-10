@@ -7,15 +7,11 @@ import { DateTimePicker } from './DateTimePicker';
 import { SlotGridCell } from './SlotGridCell';
 import { Icon } from './Icon';
 import { getGoogleMapsDirectionsUrl } from './CarParkMap';
-
-function parseOperatingHours(hoursStr) {
-  if (!hoursStr) return { open: '05:30', close: '21:00' };
-  const parts = hoursStr.split('-').map((p) => p.trim());
-  if (parts.length === 2 && /^\d{2}:\d{2}$/.test(parts[0]) && /^\d{2}:\d{2}$/.test(parts[1])) {
-    return { open: parts[0], close: parts[1] };
-  }
-  return { open: '05:30', close: '21:00' };
-}
+import {
+  parseOperatingHours,
+  timeToMinutes,
+  RESERVATION_CLOSE_CAP_MINUTES,
+} from '../../utils/operatingHours';
 
 export const CampusBookingModal = ({
   isOpen,
@@ -154,8 +150,22 @@ export const CampusBookingModal = ({
     const [startH, startM] = selectedTime.split(':').map(Number);
     const startTotalMin = startH * 60 + startM;
     const endTotalMin = startTotalMin + durationHours * 60;
-    if (endTotalMin > 16 * 60 || startTotalMin >= 16 * 60) {
-      setError('Reservations cannot extend beyond 4:00 PM (16:00) or overnight.');
+    const openTotalMin = timeToMinutes(operatingHours.open);
+    const closeTotalMin = Math.min(timeToMinutes(operatingHours.close), RESERVATION_CLOSE_CAP_MINUTES);
+
+    if (startTotalMin < openTotalMin) {
+      setError(`Reservations can only start after the zone opens at ${operatingHours.open}.`);
+      return;
+    }
+    if (endTotalMin > closeTotalMin || startTotalMin >= closeTotalMin) {
+      setError(`Reservations must stay within the zone operating hours (${operatingHours.open}–${operatingHours.close}).`);
+      return;
+    }
+
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (selectedDate === todayStr && startTotalMin < now.getHours() * 60 + now.getMinutes()) {
+      setError('Start time cannot be in the past. Please choose a later time.');
       return;
     }
 

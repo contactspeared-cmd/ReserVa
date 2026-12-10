@@ -9,6 +9,13 @@ import { Badge } from '../../components/common/Badge';
 import { SlotGridCell } from '../../components/common/SlotGridCell';
 import { Icon } from '../../components/common/Icon';
 import { getGoogleMapsDirectionsUrl } from '../../components/common/CarParkMap';
+import {
+  parseOperatingHours,
+  timeToMinutes,
+  minutesToTime,
+  formatTimeLabel,
+  RESERVATION_CLOSE_CAP_MINUTES,
+} from '../../utils/operatingHours';
 
 export const ReserveFlowPage = () => {
   const [searchParams] = useSearchParams();
@@ -18,12 +25,23 @@ export const ReserveFlowPage = () => {
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [slotsError, setSlotsError] = useState(null);
+  const [slotsReloadKey, setSlotsReloadKey] = useState(0);
 
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const [selectedDate, setSelectedDate] = useState(todayStr);
-  const [selectedTime, setSelectedTime] = useState('08:00');
-  const [durationHours, setDurationHours] = useState(2);
+  const [selectedDate, setSelectedDate] = useState(searchParams.get('date') || todayStr);
+  const [selectedTime, setSelectedTime] = useState(searchParams.get('startTime') || '08:00');
+  const [durationHours, setDurationHours] = useState(() => {
+    const requested = Number(searchParams.get('duration'));
+    return Number.isFinite(requested) && requested >= 1 && requested <= 8 ? requested : 2;
+  });
+
+  const [preBookZoneId, setPreBookZoneId] = useState('any');
+  const [myPreBookings, setMyPreBookings] = useState([]);
+  const [isPreBooking, setIsPreBooking] = useState(false);
+  const [preBookMessage, setPreBookMessage] = useState(null);
+  const [preBookError, setPreBookError] = useState(null);
 
   const [vehicles, setVehicles] = useState([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState(null);
@@ -74,10 +92,18 @@ export const ReserveFlowPage = () => {
   }, []);
 
   useEffect(() => {
+    api
+      .getMyPreBookings()
+      .then((res) => setMyPreBookings(res.preBookings || []))
+      .catch((err) => console.warn('Failed to load pre-bookings:', err.message));
+  }, []);
+
+  useEffect(() => {
     async function loadSlots() {
-      if (!selectedZoneId) return;
+      if (!selectedZoneId || !selectedTime) return;
       try {
         setIsLoading(true);
+        setSlotsError(null);
         const [startH, startM] = selectedTime.split(':').map(Number);
         const endTotalMin = startH * 60 + startM + durationHours * 60;
         const endH = String(Math.floor(endTotalMin / 60)).padStart(2, '0');
@@ -106,7 +132,8 @@ export const ReserveFlowPage = () => {
           setSelectedSlotId(null);
         }
       } catch (err) {
-        console.error(err);
+        setAvailableSlots([]);
+        setSlotsError(err.message || 'Failed to load available slots. Please try again.');
       } finally {
         setIsLoading(false);
       }
@@ -115,17 +142,55 @@ export const ReserveFlowPage = () => {
     if (step >= 2) {
       loadSlots();
     }
-  }, [step, selectedZoneId, selectedVehicleId, selectedDate, selectedTime, durationHours]);
+  }, [step, selectedZoneId, selectedVehicleId, selectedDate, selectedTime, durationHours, slotsReloadKey]);
 
   const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId);
   const selectedZone = zones.find((z) => z.id === selectedZoneId);
   const selectedSlot = availableSlots.find((s) => s.id === selectedSlotId);
+  const zoneOperatingHours = parseOperatingHours(selectedZone?.operatingHours);
 
-  const [h, m] = selectedTime.split(':').map(Number);
-  const endMinTotal = h * 60 + m + durationHours * 60;
-  const endHour = String(Math.floor(endMinTotal / 60)).padStart(2, '0');
-  const endMinute = String(endMinTotal % 60).padStart(2, '0');
-  const computedEndTime = `${endHour}:${endMinute}`;
+  const [h, m] = (selectedTime || '').split(':').map(Number);
+  const hasValidTime = Number.isFinite(h) && Number.isFinite(m);
+  const computedEndTime = hasValidTime
+    ? minutesToTime(h * 60 + m + durationHours * 60)
+    : '--:--';
+
+  const handleContinueToVehicle = () => {
+    if (!selectedTime) {
+      setError('Please set a start time for your reservation.');
+      return;
+    }
+
+    const startTotalMin = h * 60 + m;
+    const openMin = timeToMinutes(zoneOperatingHours.open);
+    const closeMin = Math.min(
+      timeToMinutes(zoneOperatingHours.close),
+      RESERVATION_CLOSE_CAP_MINUTES
+    );
+
+    if (startTotalMin < openMin) {
+      setError(
+        `Reservations can only start after the zone opens at ${formatTimeLabel(zoneOperatingHours.open)}.`
+      );
+      return;
+    }
+    if (startTotalMin + durationHours * 60 > closeMin) {
+      setError(
+        `Reservations must end by ${formatTimeLabel(minutesToTime(closeMin))} within the zone operating hours (${zoneOperatingHours.open}–${zoneOperatingHours.close}).`
+      );
+      return;
+    }
+    if (selectedDate === todayStr) {
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      if (startTotalMin < nowMin) {
+        setError('Start time cannot be in the past. Please choose a later time.');
+        return;
+      }
+    }
+    setError(null);
+    setStep(2);
+  };
 
   const handleConfirmReservation = async () => {
     if (!selectedVehicleId || !selectedSlotId) return;
@@ -165,6 +230,55 @@ export const ReserveFlowPage = () => {
       setSelectedSlotId(availableSlots[0].id);
     }
   };
+
+  const handlePreBook = async () => {
+    setPreBookMessage(null);
+    setPreBookError(null);
+
+    if (!selectedVehicleId) {
+      setPreBookError('Select a verified vehicle first.');
+      return;
+    }
+    if (!selectedTime) {
+      setPreBookError('Set a start time first.');
+      return;
+    }
+
+    const start = new Date(`${selectedDate}T${selectedTime}:00+08:00`);
+    const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
+
+    setIsPreBooking(true);
+    try {
+      const res = await api.createPreBooking({
+        vehicleId: selectedVehicleId,
+        zoneId: preBookZoneId === 'any' ? null : Number(preBookZoneId),
+        startTime: start.toISOString(),
+        endTime: end.toISOString(),
+      });
+      setPreBookMessage(res.message);
+      if (res.preBooking) setMyPreBookings((prev) => [res.preBooking, ...prev]);
+    } catch (err) {
+      setPreBookError(err.message || 'Failed to create pre-booking.');
+    } finally {
+      setIsPreBooking(false);
+    }
+  };
+
+  const handleCancelPreBook = async (preBookingId) => {
+    setPreBookMessage(null);
+    setPreBookError(null);
+    try {
+      await api.cancelPreBooking(preBookingId);
+      setMyPreBookings((prev) =>
+        prev.map((pb) => (pb.id === preBookingId ? { ...pb, status: 'cancelled' } : pb))
+      );
+      setPreBookMessage('Pre-booking cancelled.');
+    } catch (err) {
+      setPreBookError(err.message || 'Failed to cancel pre-booking.');
+    }
+  };
+
+  const activePreBookings = myPreBookings.filter((pb) => ['waiting', 'notified'].includes(pb.status));
 
   return (
     <div style={{ maxWidth: '768px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -240,6 +354,7 @@ export const ReserveFlowPage = () => {
               selectedDate={selectedDate}
               startTime={selectedTime}
               durationHours={durationHours}
+              operatingHours={zoneOperatingHours}
               onDateChange={setSelectedDate}
               onStartTimeChange={setSelectedTime}
               onDurationChange={setDurationHours}
@@ -260,7 +375,7 @@ export const ReserveFlowPage = () => {
                 variant="primary"
                 icon="arrow"
                 iconPosition="right"
-                onClick={() => setStep(2)}
+                onClick={handleContinueToVehicle}
               >
                 Continue to Vehicle Selection
               </Button>
@@ -420,6 +535,22 @@ export const ReserveFlowPage = () => {
               </Button>
             </div>
 
+            {slotsError && (
+              <div role="alert" style={{ borderRadius: '12px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '12px', fontSize: '12px', color: 'var(--color-primary-dark)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Icon name="warning" size={16} />
+                  <span>{slotsError}</span>
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSlotsReloadKey((k) => k + 1)}
+                >
+                  Retry
+                </Button>
+              </div>
+            )}
+
             {isLoading ? (
               <div style={{ padding: '32px', textAlign: 'center' }}>
                 <span style={{ display: 'inline-block', width: 24, height: 24, border: '2px solid var(--color-border)', borderTopColor: 'var(--color-primary)', borderRadius: '50%', animation: 'res-spin 0.7s linear infinite' }} />
@@ -453,6 +584,82 @@ export const ReserveFlowPage = () => {
                 <Icon name="check" size={16} />
               </div>
             )}
+
+            <div style={{ borderRadius: '12px', border: '1px solid var(--color-border)', background: '#FAFAFA', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                <div style={{ color: 'var(--color-primary)', marginTop: '2px' }}>
+                  <Icon name="bell" size={18} />
+                </div>
+                <div>
+                  <span style={{ display: 'block', fontWeight: 800, fontSize: '13px', color: 'var(--color-text)' }}>
+                    All slots full? Pre-book the next one.
+                  </span>
+                  <span style={{ display: 'block', fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                    Join the waitlist for your chosen window and vehicle. We&apos;ll notify you when a matching slot opens up.
+                  </span>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                <select
+                  className="res-select-field"
+                  style={{ maxWidth: '220px' }}
+                  aria-label="Preferred zone for pre-booking"
+                  value={preBookZoneId}
+                  onChange={(e) => setPreBookZoneId(e.target.value)}
+                >
+                  <option value="any">Any Zone</option>
+                  {zones.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.name}
+                    </option>
+                  ))}
+                </select>
+                <Button variant="secondary" icon="bell" isLoading={isPreBooking} onClick={handlePreBook}>
+                  Pre-book Next Available Slot
+                </Button>
+              </div>
+
+              {preBookMessage && (
+                <div style={{ borderRadius: '8px', border: '1px solid var(--color-status-available-border)', background: 'var(--color-status-available-bg)', color: 'var(--color-status-available)', padding: '10px 12px', fontSize: '12px', fontWeight: 600 }}>
+                  {preBookMessage}
+                </div>
+              )}
+              {preBookError && (
+                <div role="alert" style={{ borderRadius: '8px', border: '1px solid var(--color-status-rejected-border)', background: 'var(--color-status-rejected-bg)', color: 'var(--color-status-rejected)', padding: '10px 12px', fontSize: '12px', fontWeight: 600 }}>
+                  {preBookError}
+                </div>
+              )}
+
+              {activePreBookings.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--color-text-muted)' }}>
+                    Active pre-bookings
+                  </span>
+                  {activePreBookings.map((pb) => (
+                    <div
+                      key={pb.id}
+                      style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', padding: '10px 12px', fontSize: '12px' }}
+                    >
+                      <span style={{ color: 'var(--color-text)' }}>
+                        <strong>{pb.vehicle?.plateNumber}</strong> · {pb.zone?.name || 'Any zone'} ·{' '}
+                        {new Date(pb.startTime).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        {' – '}
+                        {new Date(pb.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '10px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px', color: pb.status === 'notified' ? 'var(--color-status-available)' : 'var(--color-status-pending)' }}>
+                          {pb.status === 'notified' ? 'Slot available!' : 'Waiting'}
+                        </span>
+                        <Button variant="ghost" size="sm" onClick={() => handleCancelPreBook(pb.id)}>
+                          Cancel
+                        </Button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '16px', borderTop: '1px solid #F4F4F5' }}>
               <Button variant="secondary" onClick={() => setStep(2)}>

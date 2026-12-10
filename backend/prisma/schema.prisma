@@ -27,6 +27,8 @@ model User {
 
   vehicles     Vehicle[]
   reservations Reservation[]
+  preBookings  PreBooking[]
+  notifications Notification[]
   auditLogs    AuditLog[]
 
   @@map("users")
@@ -48,6 +50,7 @@ model Vehicle {
   updatedAt          DateTime      @updatedAt
 
   reservations       Reservation[]
+  preBookings        PreBooking[]
 
   @@index([userId])
   @@map("vehicles")
@@ -69,6 +72,7 @@ model Zone {
   updatedAt          DateTime @updatedAt
 
   slots              Slot[]
+  preBookings        PreBooking[]
 
   @@map("zones")
 }
@@ -86,6 +90,7 @@ model Slot {
   updatedAt    DateTime      @updatedAt
 
   reservations Reservation[]
+  preBookings  PreBooking[]
 
   @@unique([zoneId, slotNumber])
   @@index([zoneId])
@@ -124,4 +129,43 @@ model AuditLog {
   createdAt   DateTime @default(now())
 
   @@map("audit_logs")
+}
+
+model PreBooking {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId  Int
+  vehicle    Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  zoneId     Int?
+  zone       Zone?     @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  slotId     Int?
+  slot       Slot?     @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  startTime  DateTime
+  endTime    DateTime
+  status     String    @default("waiting")
+  notifiedAt DateTime?
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([slotId])
+  @@map("pre_bookings")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  message   String
+  data      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@map("notifications")
 }

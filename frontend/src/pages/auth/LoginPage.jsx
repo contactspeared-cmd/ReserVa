@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Logo } from '../../components/common/Logo';
 import { Input } from '../../components/common/Input';
@@ -8,6 +8,8 @@ import { Button } from '../../components/common/Button';
 export const LoginPage = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const successMessage = location.state?.message;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -46,6 +48,11 @@ export const LoginPage = () => {
         </div>
 
         <div className="res-card">
+          {successMessage && (
+            <div className="res-auth-alert res-auth-alert--success" role="status">
+              {successMessage}
+            </div>
+          )}
           {error && (
             <div className="res-auth-alert" role="alert">
               {error}

@@ -136,12 +136,9 @@ export async function register(req, res, next) {
       },
     });
 
-    const token = signToken(user);
-
     res.status(201).json({
       success: true,
-      message: 'Registration successful! Welcome to WMSU ReserVa.',
-      token,
+      message: 'Registration successful! Please log in with your new account.',
       user: {
         id: user.id,
         fullName: user.fullName,

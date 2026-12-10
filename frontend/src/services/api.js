@@ -130,6 +130,25 @@ export const api = {
   }),
 
   
+  createPreBooking: (payload) => request('/prebookings', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
+  getMyPreBookings: () => request('/prebookings/mine'),
+  cancelPreBooking: (id) => request(`/prebookings/${id}/cancel`, {
+    method: 'PATCH',
+  }),
+
+  
+  getNotifications: () => request('/notifications'),
+  markNotificationRead: (id) => request(`/notifications/${id}/read`, {
+    method: 'PATCH',
+  }),
+  markAllNotificationsRead: () => request('/notifications/read-all', {
+    method: 'PATCH',
+  }),
+
+  
   getAdminReservations: (params) => {
     const qs = new URLSearchParams(params || {}).toString();
     return request(`/admin/reservations${qs ? `?${qs}` : ''}`);
