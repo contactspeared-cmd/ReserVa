@@ -6,6 +6,7 @@ import { audit, actorName } from '../services/auditService.js';
 import { emitSlotUpdate } from '../services/socketService.js';
 import { countSlots } from '../utils/slotStats.js';
 import { relocateForZoneChange, relocationNote } from '../services/relocationService.js';
+import { resyncBayPositionsSoon } from '../services/bayLayoutService.js';
 import { operatingHoursSchema } from '../utils/operatingHours.js';
 
 const zoneFields = {
@@ -132,6 +133,9 @@ export async function updateZone(req, res, next) {
 
     // Bookings the change made impossible are moved to another bay (or cancelled with notice).
     const relocation = await relocateForZoneChange(existing, updated, req.user);
+    if (existing.name !== updated.name || existing.latitude !== updated.latitude || existing.longitude !== updated.longitude) {
+      resyncBayPositionsSoon(zoneId);
+    }
 
     res.json({ success: true, message: `Zone updated successfully.${relocationNote(relocation)}`, zone: updated, relocation });
   } catch (err) {

@@ -18,6 +18,9 @@ export const BUSINESS_RULES = {
   // Minutes after the end time before staff are alerted about a car that has not left.
   OVERSTAY_GRACE_MINUTES: parseInt(process.env.OVERSTAY_GRACE_MINUTES || '15', 10),
 
+  // Self check-in: the phone must report a position within this many metres of the bay.
+  CHECKIN_RADIUS_M: parseInt(process.env.CHECKIN_RADIUS_M || '30', 10),
+
   MAX_FILE_SIZE_BYTES: parseInt(process.env.MAX_FILE_SIZE_MB || '10', 10) * 1024 * 1024,
   ALLOWED_MIME_TYPES: ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'],
 };

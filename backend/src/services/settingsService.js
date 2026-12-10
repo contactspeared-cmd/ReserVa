@@ -15,6 +15,7 @@ export const SETTING_DEFINITIONS = [
   { key: 'DAILY_CUTOFF_MINUTES', label: 'Daily cut-off', unit: 'time', min: 6 * 60, max: 23 * 60 + 59, group: 'Bookings', help: 'Bookings must end by this time each day.' },
   { key: 'WAITLIST_OFFER_MINUTES', label: 'Waitlist offer hold', unit: 'minutes', min: 5, max: 120, group: 'Waitlist', help: 'How long a freed slot is held for the next driver on the waitlist.' },
   { key: 'OVERSTAY_GRACE_MINUTES', label: 'Overstay alert after', unit: 'minutes', min: 5, max: 120, group: 'Bookings', help: 'How long after a booking ends before staff are alerted that the car has not left.' },
+  { key: 'CHECKIN_RADIUS_M', label: 'Check-in distance', unit: 'metres', min: 10, max: 150, group: 'Bookings', help: 'How close to their bay a driver\'s phone must be to check in. Phone GPS is usually accurate to 5–20 m, worse under trees.' },
   { key: 'MAX_VEHICLES_PER_USER', label: 'Vehicles per driver', unit: 'vehicles', min: 1, max: 10, group: 'Accounts' },
 ];
 
@@ -57,6 +58,7 @@ export function publicRules() {
     dailyCutoffMinutes: BUSINESS_RULES.DAILY_CUTOFF_MINUTES,
     waitlistOfferMinutes: BUSINESS_RULES.WAITLIST_OFFER_MINUTES,
     maxVehiclesPerUser: BUSINESS_RULES.MAX_VEHICLES_PER_USER,
+    checkInRadiusM: BUSINESS_RULES.CHECKIN_RADIUS_M,
   };
 }
 

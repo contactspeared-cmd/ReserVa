@@ -217,6 +217,7 @@ export async function createSlot(req, res, next) {
       entityId: slot.id,
     });
 
+    resyncBayPositionsSoon(slot.zoneId);
     res.status(201).json({ success: true, message: 'Slot created successfully.', slot });
   } catch (err) {
     next(err);
@@ -355,6 +356,10 @@ export async function updateSlot(req, res, next) {
     if (layoutRow !== undefined || layoutCol !== undefined || vehicleType) resyncBayPositionsSoon(updated.zoneId);
     const relocation =
       nextStatus === 'maintenance' && slot.status !== 'maintenance' ? await relocateFromSlots([updated], req.user) : null;
+
+    if (layoutRow !== undefined || layoutCol !== undefined || (vehicleType && vehicleType !== slot.vehicleType)) {
+      resyncBayPositionsSoon(slot.zoneId);
+    }
 
     const changes = [];
     if (slotNumber && slotNumber !== slot.slotNumber) changes.push(`renamed ${slot.slotNumber} → ${slotNumber}`);

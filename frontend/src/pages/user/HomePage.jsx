@@ -6,9 +6,13 @@ import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { Card } from '../../components/common/Card';
 import { Badge } from '../../components/common/Badge';
 import { Callout } from '../../components/common/Callout';
+import { Modal } from '../../components/common/Modal';
+import { OccupancyDonutChart } from '../../components/common/Charts';
+import { ZoneMapPreview } from '../../components/common/ZoneMapPreview';
 import { ErrorState } from '../../components/common/EmptyState';
 import { SkeletonRows } from '../../components/common/Skeleton';
 import { formatCountdown, formatDay, formatTimeRange, formatRelative, referenceOf } from '../../utils/format';
+import { formatTimeLabel, parseOperatingHours } from '../../utils/operatingHours';
 import { zoneAvailabilityStatus } from './ParkingZonesPage';
 
 function greeting() {
@@ -20,6 +24,7 @@ export const HomePage = () => {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [zonePreview, setZonePreview] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -162,14 +167,20 @@ export const HomePage = () => {
             </div>
             <div className="res-options">
               {data.zones.map((z) => (
-                <Link key={z.id} to={`/zones/${z.id}`} className="res-option" style={{ textDecoration: 'none' }}>
+                <button
+                  key={z.id}
+                  type="button"
+                  className="res-option"
+                  onClick={() => setZonePreview(z)}
+                  aria-label={`Preview ${z.name}`}
+                >
                   <span className="res-option__title">{z.name}</span>
                   <span className="res-cluster">
                     <span className="res-option__figure res-nums">{z.status === 'closed' ? '—' : z.availableSlots}</span>
                     <span className="res-option__meta">{z.status === 'closed' ? 'closed' : `free of ${z.totalSlots}`}</span>
                   </span>
                   <Badge status={zoneAvailabilityStatus(z)} size="sm" />
-                </Link>
+                </button>
               ))}
             </div>
           </section>
@@ -190,6 +201,74 @@ export const HomePage = () => {
           )}
         </>
       )}
+
+      <Modal
+        isOpen={!!zonePreview}
+        onClose={() => setZonePreview(null)}
+        title={zonePreview?.name}
+        subtitle={zonePreview?.location}
+        maxWidth="md"
+        footer={
+          <>
+            <Link to={`/zones/${zonePreview?.id}`} className="res-btn res-btn--outline res-btn--md res-btn--pill" onClick={() => setZonePreview(null)}>
+              See slots
+            </Link>
+            {zonePreview?.status === 'closed' ? (
+              <span className="res-text-sm res-text-muted">Closed to new bookings</span>
+            ) : (
+              <Link to={`/reserve?zoneId=${zonePreview?.id}`} className="res-btn res-btn--primary res-btn--md res-btn--pill" onClick={() => setZonePreview(null)}>
+                Reserve here
+              </Link>
+            )}
+          </>
+        }
+      >
+        {zonePreview && (() => {
+          const hours = parseOperatingHours(zonePreview.operatingHours);
+          return (
+            <div className="res-stack">
+              <OccupancyDonutChart
+                size={190}
+                totalLabel="Total slots"
+                segments={[
+                  { label: 'Available', count: zonePreview.availableSlots || 0, color: '#16A34A' },
+                  { label: 'Occupied', count: zonePreview.occupiedSlots || 0, color: '#DC2626' },
+                  ...(zonePreview.reservedSlots
+                    ? [{ label: 'Reserved', count: zonePreview.reservedSlots, color: '#A6192E' }]
+                    : []),
+                  ...(zonePreview.maintenanceSlots
+                    ? [{ label: 'Maintenance', count: zonePreview.maintenanceSlots, color: '#F59E0B' }]
+                    : []),
+                ]}
+              />
+
+              <ZoneMapPreview
+                latitude={zonePreview.latitude}
+                longitude={zonePreview.longitude}
+                title={zonePreview.name}
+                height={190}
+              />
+
+              <dl className="res-dl">
+                <div className="res-dl__row">
+                  <dt>Open</dt>
+                  <dd>{formatTimeLabel(hours.open)} – {formatTimeLabel(hours.close)}</dd>
+                </div>
+                <div className="res-dl__row">
+                  <dt>Status</dt>
+                  <dd><Badge status={zoneAvailabilityStatus(zonePreview)} size="sm" /></dd>
+                </div>
+                <div className="res-dl__row">
+                  <dt>Slots</dt>
+                  <dd className="res-nums">
+                    {zonePreview.availableSlots} available · {zonePreview.occupiedSlots} occupied · {zonePreview.maintenanceSlots} maintenance
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          );
+        })()}
+      </Modal>
     </div>
   );
 };
