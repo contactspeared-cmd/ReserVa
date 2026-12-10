@@ -119,28 +119,28 @@ export async function getReports(req, res, next) {
       prisma.$queryRawUnsafe(
         `SELECT to_char(r."startTime" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD') AS day, r.status, COUNT(*)::int AS n
          FROM reservations r JOIN slots s ON s.id = r."slotId"
-         WHERE r."startTime" >= $1 AND r."startTime" < $2 ${zoneSql}
+         WHERE r."startTime" AT TIME ZONE 'UTC' >= $1 AND r."startTime" AT TIME ZONE 'UTC' < $2 ${zoneSql}
          GROUP BY 1, 2 ORDER BY 1`,
         ...params
       ),
       prisma.$queryRawUnsafe(
         `SELECT z.id, z.name, r.status, COUNT(*)::int AS n
          FROM reservations r JOIN slots s ON s.id = r."slotId" JOIN zones z ON z.id = s."zoneId"
-         WHERE r."startTime" >= $1 AND r."startTime" < $2 ${zoneSql}
+         WHERE r."startTime" AT TIME ZONE 'UTC' >= $1 AND r."startTime" AT TIME ZONE 'UTC' < $2 ${zoneSql}
          GROUP BY 1, 2, 3 ORDER BY 2`,
         ...params
       ),
       prisma.$queryRawUnsafe(
         `SELECT EXTRACT(HOUR FROM r."startTime" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Manila')::int AS hour, COUNT(*)::int AS n
          FROM reservations r JOIN slots s ON s.id = r."slotId"
-         WHERE r."startTime" >= $1 AND r."startTime" < $2 AND r.status <> 'cancelled' ${zoneSql}
+         WHERE r."startTime" AT TIME ZONE 'UTC' >= $1 AND r."startTime" AT TIME ZONE 'UTC' < $2 AND r.status <> 'cancelled' ${zoneSql}
          GROUP BY 1 ORDER BY 1`,
         ...params
       ),
       prisma.$queryRawUnsafe(
         `SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(r."checkedOutAt", r."endTime") - COALESCE(r."checkedInAt", r."startTime"))) / 60), 0)::float AS avg_minutes
          FROM reservations r JOIN slots s ON s.id = r."slotId"
-         WHERE r."startTime" >= $1 AND r."startTime" < $2 AND r.status = 'expired' AND r."checkOutMethod" IS DISTINCT FROM 'auto' ${zoneSql}`,
+         WHERE r."startTime" AT TIME ZONE 'UTC' >= $1 AND r."startTime" AT TIME ZONE 'UTC' < $2 AND r.status = 'expired' AND r."checkOutMethod" IS DISTINCT FROM 'auto' ${zoneSql}`,
         ...params
       ),
     ]);
