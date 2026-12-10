@@ -117,7 +117,7 @@ export async function getReports(req, res, next) {
 
     const [daily, byZone, byHour, durations] = await Promise.all([
       prisma.$queryRawUnsafe(
-        `SELECT to_char(r."startTime" AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD') AS day, r.status, COUNT(*)::int AS n
+        `SELECT to_char(r."startTime" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD') AS day, r.status, COUNT(*)::int AS n
          FROM reservations r JOIN slots s ON s.id = r."slotId"
          WHERE r."startTime" >= $1 AND r."startTime" < $2 ${zoneSql}
          GROUP BY 1, 2 ORDER BY 1`,
@@ -131,16 +131,16 @@ export async function getReports(req, res, next) {
         ...params
       ),
       prisma.$queryRawUnsafe(
-        `SELECT EXTRACT(HOUR FROM r."startTime" AT TIME ZONE 'Asia/Manila')::int AS hour, COUNT(*)::int AS n
+        `SELECT EXTRACT(HOUR FROM r."startTime" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Manila')::int AS hour, COUNT(*)::int AS n
          FROM reservations r JOIN slots s ON s.id = r."slotId"
          WHERE r."startTime" >= $1 AND r."startTime" < $2 AND r.status <> 'cancelled' ${zoneSql}
          GROUP BY 1 ORDER BY 1`,
         ...params
       ),
       prisma.$queryRawUnsafe(
-        `SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (r."endTime" - r."startTime")) / 60), 0)::float AS avg_minutes
+        `SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(r."checkedOutAt", r."endTime") - COALESCE(r."checkedInAt", r."startTime"))) / 60), 0)::float AS avg_minutes
          FROM reservations r JOIN slots s ON s.id = r."slotId"
-         WHERE r."startTime" >= $1 AND r."startTime" < $2 AND r.status = 'expired' ${zoneSql}`,
+         WHERE r."startTime" >= $1 AND r."startTime" < $2 AND r.status = 'expired' AND r."checkOutMethod" IS DISTINCT FROM 'auto' ${zoneSql}`,
         ...params
       ),
     ]);
@@ -150,8 +150,8 @@ export async function getReports(req, res, next) {
     for (let t = start.getTime(); t < end.getTime(); t += 86400000) {
       days.push(manilaTodayStr(new Date(t + 12 * 3600000)));
     }
-    const dayMap = Object.fromEntries(days.map((d) => [d, { day: d, total: 0, expired: 0, cancelled: 0, no_show: 0, reserved: 0, occupied: 0 }]));
-    const totals = { total: 0, expired: 0, cancelled: 0, no_show: 0, reserved: 0, occupied: 0 };
+    const dayMap = Object.fromEntries(days.map((d) => [d, { day: d, total: 0, expired: 0, cancelled: 0, no_show: 0, reserved: 0, occupied: 0, overstay: 0 }]));
+    const totals = { total: 0, expired: 0, cancelled: 0, no_show: 0, reserved: 0, occupied: 0, overstay: 0 };
     for (const row of daily) {
       const d = dayMap[row.day];
       if (!d) continue;

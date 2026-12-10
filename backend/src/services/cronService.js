@@ -6,7 +6,7 @@ import { changeReservationStatus, syncSlotStatus } from './reservationStatusServ
 import { relocateMatching } from './relocationService.js';
 import { emitSlotUpdate } from './socketService.js';
 import { getManilaDateTimeParts } from '../controllers/reservationController.js';
-import { notifyUser } from './notificationService.js';
+import { emailUser, notifyUser, notifyZoneStaff } from './notificationService.js';
 
 const REMINDER_LEAD_MINUTES = 15;
 
@@ -31,9 +31,24 @@ export async function runReservationSweep(now = new Date()) {
   let ended = 0;
   let reminders = 0;
 
+  // 0. A driver whose bay still has another car in it isn't late: keep their grace
+  //    period open until it clears, and let them off if it never does.
+  const anotherCar = { some: { status: { in: ['occupied', 'overstay'] } } };
+  const blocked = { status: 'reserved', startTime: { lte: now }, slot: { reservations: anotherCar } };
+  const neverFree = await prisma.reservation.findMany({ where: { ...blocked, endTime: { lte: now } }, select: { id: true } });
+  for (const r of neverFree) {
+    await safeTransition(r.id, 'cancelled', { reason: 'Another car stayed in your bay. This does not count as a no-show.' });
+  }
+  await prisma.reservation.updateMany({ where: blocked, data: { graceFrom: now } });
+
   // 1. Never checked in within the grace period → no-show (slot released, owner notified).
   const noShowReservations = await prisma.reservation.findMany({
-    where: { status: 'reserved', startTime: { lt: leewayThreshold } },
+    where: {
+      status: 'reserved',
+      startTime: { lt: leewayThreshold },
+      OR: [{ graceFrom: null }, { graceFrom: { lt: leewayThreshold } }],
+      slot: { reservations: { none: { status: { in: ['occupied', 'overstay'] } } } },
+    },
     select: { id: true },
   });
   for (const r of noShowReservations) {
@@ -61,19 +76,24 @@ export async function runReservationSweep(now = new Date()) {
   const today = getManilaDateTimeParts(now).dateStr;
   for (const r of overstays) {
     if (getManilaDateTimeParts(r.endTime).dateStr !== today) {
-      await safeTransition(r.id, 'expired', { reason: 'Auto-closed at the end of the day' });
+      if (await safeTransition(r.id, 'expired', { reason: 'Auto-closed at the end of the day' })) {
+        await notifyZoneStaff(r.slot.zoneId, {
+          type: 'staff_bay_check',
+          title: 'Check a bay',
+          message: `${r.vehicle.plateNumber} never checked out of slot ${r.slot.slotNumber} (${r.slot.zone.name}) yesterday. Make sure the bay is empty.`,
+          data: { reservationId: r.id, referenceCode: r.referenceCode, zoneId: r.slot.zoneId },
+        });
+      }
       continue;
     }
     const alertAt = r.endTime.getTime() + BUSINESS_RULES.OVERSTAY_GRACE_MINUTES * 60 * 1000;
-    if (!r.overstayAlertedAt && now.getTime() >= alertAt) {
+    // Give them a few minutes to pull out before anyone else is affected.
+    if (now.getTime() < alertAt) continue;
+    if (!r.overstayAlertedAt) {
       await prisma.reservation.update({ where: { id: r.id }, data: { overstayAlertedAt: now } });
-      const staff = await prisma.user.findMany({
-        where: { status: 'active', OR: [{ role: 'admin' }, { role: 'staff', assignedZoneId: r.slot.zoneId }] },
-        select: { id: true },
-      });
-      for (const u of staff) {
-        await notifyUser(u.id, {
-          type: 'reservation_overstay',
+      {
+        await notifyZoneStaff(r.slot.zoneId, {
+          type: 'staff_overstay',
           title: 'Car overstaying',
           message: `${r.vehicle.plateNumber} in slot ${r.slot.slotNumber} (${r.slot.zone.name}) has not checked out ${BUSINESS_RULES.OVERSTAY_GRACE_MINUTES}+ minutes after its booking ended (${r.referenceCode}).`,
           data: { reservationId: r.id, referenceCode: r.referenceCode },
@@ -83,7 +103,7 @@ export async function runReservationSweep(now = new Date()) {
     // The next booking on this bay starting within 30 minutes gets another bay.
     await relocateMatching(
       { slotId: r.slotId, startTime: { lte: new Date(now.getTime() + 30 * 60 * 1000) } },
-      { reason: `The driver before you has not left bay ${r.slot.slotNumber} yet.`, excludeSlotIds: [r.slotId] }
+      { reason: `The driver before you has not left bay ${r.slot.slotNumber} yet.`, excludeSlotIds: [r.slotId], cancelIfNone: false }
     );
   }
 
@@ -112,10 +132,13 @@ export async function runReservationSweep(now = new Date()) {
   for (const r of ending) {
     await prisma.reservation.update({ where: { id: r.id }, data: { reminderSentAt: now } });
     const mins = Math.max(1, Math.round((r.endTime.getTime() - now.getTime()) / 60000));
+    const title = 'Parking time ending soon';
+    const message = `Your reservation ${r.referenceCode} at slot ${r.slot.slotNumber} ends in about ${mins} minutes. Extend it or check out.`;
+    emailUser(r.userId, { title, message });
     await notifyUser(r.userId, {
       type: 'reservation_ending',
-      title: 'Parking time ending soon',
-      message: `Your reservation ${r.referenceCode} at slot ${r.slot.slotNumber} ends in about ${mins} minutes. Extend it or check out.`,
+      title,
+      message,
       data: { reservationId: r.id, referenceCode: r.referenceCode },
     });
     reminders += 1;
@@ -137,6 +160,15 @@ export async function runReservationSweep(now = new Date()) {
       data: { reservationId: r.id, referenceCode: r.referenceCode },
     });
     reminders += 1;
+  }
+
+  // 3c. Bays whose driver can no longer undo their check-out go to the waitlist.
+  const freed = await prisma.reservation.findMany({ where: { waitlistOfferAt: { lte: now } }, select: { id: true, slotId: true } });
+  for (const r of freed) {
+    const claimed = await prisma.reservation.updateMany({ where: { id: r.id, waitlistOfferAt: { lte: now } }, data: { waitlistOfferAt: null } });
+    if (claimed.count) {
+      await offerWaitlistForSlot(r.slotId).catch((err) => console.error('[Waitlist] Failed to offer slot:', err.message));
+    }
   }
 
   // 4. Expire stale waitlist offers and pass the slot to the next person in line.

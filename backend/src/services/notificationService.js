@@ -1,5 +1,6 @@
 import prisma from '../prisma.js';
 import { emitNotification } from './socketService.js';
+import { isMailConfigured, sendMail } from './mailService.js';
 
 /**
  * Creates an in-app notification and pushes it over the socket.
@@ -22,6 +23,26 @@ export async function notifyUser(userId, { type, title, message, data = null }) 
   } catch (err) {
     console.error(`[Notify] Failed to notify user ${userId} (${type}):`, err.message);
     return null;
+  }
+}
+
+/** Alerts everyone looking after a zone: its staff and all administrators. */
+export async function notifyZoneStaff(zoneId, payload) {
+  const staff = await prisma.user.findMany({
+    where: { status: 'active', OR: [{ role: 'admin' }, { role: 'staff', assignedZoneId: zoneId }] },
+    select: { id: true },
+  });
+  for (const u of staff) await notifyUser(u.id, payload);
+}
+
+/** Also emails a driver, for things they need to know with the app closed. Never throws. */
+export async function emailUser(userId, { title, message }) {
+  if (!isMailConfigured()) return;
+  try {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, status: true } });
+    if (user?.status === 'active') await sendMail({ to: user.email, subject: `ReserVa: ${title}`, text: message });
+  } catch (err) {
+    console.error(`[Notify] Failed to email user ${userId}:`, err.message);
   }
 }
 

@@ -3,8 +3,11 @@ import { HttpError } from '../utils/httpError.js';
 import { emitSlotUpdate, emitReservationChange } from './socketService.js';
 import { offerWaitlistForSlot } from './waitlistService.js';
 import { audit, actorName } from './auditService.js';
-import { notifyUser } from './notificationService.js';
+import { emailUser, notifyUser } from './notificationService.js';
 import { BUSINESS_RULES, ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
+
+/** How long a driver can take back a check-out. */
+export const UNDO_CHECKOUT_MS = 2 * 60 * 1000;
 
 export const RESERVATION_STATUSES = ['reserved', 'occupied', 'overstay', 'expired', 'cancelled', 'no_show'];
 export const ACTIVE_STATUSES = ACTIVE_RESERVATION_STATUSES;
@@ -14,7 +17,7 @@ export const ACTIVE_STATUSES = ACTIVE_RESERVATION_STATUSES;
  * overstay = the booking ended but the car has not checked out; the bay stays occupied.
  */
 export const TRANSITIONS = {
-  reserved: ['occupied', 'cancelled', 'expired', 'no_show'],
+  reserved: ['occupied', 'cancelled', 'no_show'],
   occupied: ['expired', 'overstay'],
   overstay: ['expired'],
   expired: [],
@@ -78,6 +81,8 @@ const minutes = (n) => n * 60 * 1000;
 export function timingError(reservation, to, now = new Date()) {
   const grace = minutes(BUSINESS_RULES.GRACE_PERIOD_MINUTES);
   const start = reservation.startTime.getTime();
+  // A driver kept waiting by another car gets the full grace period once the bay clears.
+  const graceStart = Math.max(start, reservation.graceFrom?.getTime() ?? 0);
   if (to === 'occupied') {
     if (now.getTime() < start - grace) {
       return { code: 'CHECKIN_TOO_EARLY', message: `Too early to check in. Check-in opens ${BUSINESS_RULES.GRACE_PERIOD_MINUTES} minutes before the start time.` };
@@ -85,11 +90,11 @@ export function timingError(reservation, to, now = new Date()) {
     if (now > reservation.endTime) {
       return { code: 'CHECKIN_TOO_LATE', message: 'Cannot check in: the reservation end time has already passed.' };
     }
-    if (now.getTime() > start + grace) {
+    if (now.getTime() > graceStart + grace) {
       return { code: 'CHECKIN_TOO_LATE', message: `Check-in closed ${BUSINESS_RULES.GRACE_PERIOD_MINUTES} minutes after the start time. Ask campus staff for help.` };
     }
   }
-  if (to === 'no_show' && now.getTime() < start + grace) {
+  if (to === 'no_show' && now.getTime() < graceStart + grace) {
     return { code: 'NO_SHOW_TOO_EARLY', message: 'A booking can only be marked as a no-show after its check-in grace period ends.' };
   }
   return null;
@@ -176,10 +181,13 @@ export async function changeReservationStatus({
   if (status === 'expired' && (from === 'occupied' || from === 'overstay')) {
     data.checkedOutAt = now;
     data.checkOutMethod = checkOutMethod || (!actor ? 'auto' : actor.id === reservation.userId ? 'self' : 'staff');
+    // Drivers can undo for a moment, so the waitlist waits until then.
+    if (data.checkOutMethod === 'self') data.waitlistOfferAt = new Date(now.getTime() + UNDO_CHECKOUT_MS);
     // Checking out early frees the slot from now on; keep what was booked.
     if (now < reservation.endTime) {
       data.bookedEndTime = reservation.endTime;
-      data.endTime = now;
+      // Never before the start: a driver can check in early and leave again before it.
+      data.endTime = now < reservation.startTime ? reservation.startTime : now;
     }
   }
   if (status === 'cancelled') data.cancelReason = reason || (actor?.id === reservation.userId ? 'Cancelled by driver' : null);
@@ -234,7 +242,7 @@ export async function changeReservationStatus({
 
   // A window was freed, even when the bay's status right now did not change
   // (e.g. tomorrow's booking was cancelled). Clashes are checked per candidate.
-  if (['cancelled', 'no_show', 'expired'].includes(status) && nextSlotStatus !== 'maintenance') {
+  if (['cancelled', 'no_show', 'expired'].includes(status) && nextSlotStatus !== 'maintenance' && !data.waitlistOfferAt) {
     await offerWaitlistForSlot(reservation.slotId).catch((err) =>
       console.error('[Waitlist] Failed to offer slot:', err.message)
     );
@@ -263,12 +271,13 @@ export async function changeReservationStatus({
       occupied: 'You are checked in',
     };
     const messages = {
-      expired: `Booking ${label} was closed by ${actor ? 'campus staff' : 'the system'}.${reason ? ` ${reason}.` : ''}`,
+      expired: `Booking ${label} was closed by ${!actor ? 'the system' : ['staff', 'admin'].includes(actor.role) ? 'campus staff' : 'the next driver'}.${reason ? ` ${reason}.` : ''}`,
       overstay: `Your booking ${label} ended. Check out as soon as you leave so the next driver can park.`,
       cancelled: `Your reservation ${label} was cancelled by ${actor ? 'campus staff' : 'the system'}.${reason ? ` Reason: ${reason}` : ''}`,
       no_show: `You did not check in for reservation ${label} within the grace period, so the slot was released.`,
       occupied: `You were checked in for reservation ${label}. Remember to check out when you leave.`,
     };
+    if (status === 'overstay') emailUser(reservation.userId, { title: titles.overstay, message: messages.overstay });
     await notifyUser(reservation.userId, {
       type: `reservation_${status}`,
       title: titles[status],

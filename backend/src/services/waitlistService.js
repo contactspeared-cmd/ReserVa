@@ -31,11 +31,11 @@ async function liveOfferFor(db, slotId, now = new Date()) {
 }
 
 /**
- * Whether a waiting driver can still use an offer: their window hasn't started,
+ * Whether a waiting driver can still use an offer: enough of their window is left,
  * their account is active and they aren't already holding another booking.
  */
 async function isEligibleCandidate(candidate, now = new Date()) {
-  if (candidate.startTime <= now) return false;
+  if (candidate.endTime - Math.max(now, candidate.startTime) < BUSINESS_RULES.MIN_DURATION_MINUTES * 60000) return false;
   if (candidate.user && candidate.user.status !== 'active') return false;
   const active = await prisma.reservation.findFirst({
     where: { userId: candidate.userId, status: { in: ACTIVE_RESERVATION_STATUSES } },
@@ -43,6 +43,9 @@ async function isEligibleCandidate(candidate, now = new Date()) {
   });
   return !active;
 }
+
+/** When an offered window begins: its start, or now if that has passed. */
+const usableFrom = (preBooking) => new Date(Math.max(Date.now(), preBooking.startTime));
 
 async function createOffer(preBooking, slot) {
   const expiresAt = new Date(Date.now() + BUSINESS_RULES.WAITLIST_OFFER_MINUTES * 60 * 1000);
@@ -54,7 +57,7 @@ async function createOffer(preBooking, slot) {
     zoneName: slot.zone?.name || null,
     vehicleId: preBooking.vehicleId,
     plateNumber: preBooking.vehicle?.plateNumber || null,
-    startTime: preBooking.startTime.toISOString(),
+    startTime: usableFrom(preBooking).toISOString(),
     endTime: preBooking.endTime.toISOString(),
   });
 
@@ -120,7 +123,7 @@ export async function offerWaitlistForSlot(slotId) {
   for (const candidate of candidates) {
     if (!isVehicleCompatibleWithSlot(candidate.vehicle, slot)) continue;
     if (!(await isEligibleCandidate(candidate, now))) continue;
-    if (await hasConflictingReservation(slot.id, candidate.startTime, candidate.endTime)) continue;
+    if (await hasConflictingReservation(slot.id, usableFrom(candidate), candidate.endTime)) continue;
     const offer = await createOffer(candidate, slot);
     if (offer) return offer;
   }
@@ -154,7 +157,7 @@ export async function offerWaitlistForPreBooking(preBookingId) {
   for (const slot of slots) {
     if (!isVehicleCompatibleWithSlot(preBooking.vehicle, slot)) continue;
     if (await liveOfferFor(prisma, slot.id)) continue;
-    if (await hasConflictingReservation(slot.id, preBooking.startTime, preBooking.endTime)) continue;
+    if (await hasConflictingReservation(slot.id, usableFrom(preBooking), preBooking.endTime)) continue;
     const offer = await createOffer(preBooking, slot);
     if (offer) return offer;
   }

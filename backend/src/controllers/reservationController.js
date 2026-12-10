@@ -7,7 +7,7 @@ import { haversineM, bearingDeg, compassWord } from '../utils/geo.js';
 import { audit, actorName } from '../services/auditService.js';
 import { relocateReservation } from '../services/relocationService.js';
 import { changeReservationStatus, syncSlotStatus } from '../services/reservationStatusService.js';
-import { notifyUser } from '../services/notificationService.js';
+import { notifyUser, notifyZoneStaff } from '../services/notificationService.js';
 import { manilaDayRange, isIsoDate } from '../utils/time.js';
 import { overlapWhere, blockingWhere } from '../utils/overlap.js';
 import { withReferenceCode } from '../utils/referenceCode.js';
@@ -120,7 +120,7 @@ export async function reportBayBlocked(req, res, next) {
     if (r.status !== 'reserved') throw new HttpError(400, 'Only a booking you haven’t checked in to can be moved.');
     const grace = BUSINESS_RULES.GRACE_PERIOD_MINUTES * 60000;
     const now = Date.now();
-    if (now < r.startTime.getTime() - grace || now > r.startTime.getTime() + grace) {
+    if (now < r.startTime.getTime() - grace || now > Math.max(r.startTime.getTime(), r.graceFrom?.getTime() ?? 0) + grace) {
       throw new HttpError(400, 'You can report a taken bay once check-in is open.');
     }
     const earlier = await prisma.auditLog.count({
@@ -132,18 +132,20 @@ export async function reportBayBlocked(req, res, next) {
       entityType: 'reservation',
       entityId: r.id,
     });
-    const staff = await prisma.user.findMany({
-      where: { status: 'active', OR: [{ role: 'admin' }, { role: 'staff', assignedZoneId: r.slot.zoneId }] },
-      select: { id: true },
+    // Most likely the last driver checked out without leaving: tell staff whose car to look for.
+    const last = await prisma.reservation.findFirst({
+      where: { slotId: r.slotId, id: { not: r.id }, checkedOutAt: { gte: new Date(now - 12 * 3600000) } },
+      orderBy: { checkedOutAt: 'desc' },
+      include: { vehicle: { select: { plateNumber: true } } },
     });
-    for (const u of staff) {
-      await notifyUser(u.id, {
-        type: 'bay_blocked',
-        title: 'Wrong car in a bay',
-        message: `A driver reports someone else is parked in slot ${r.slot.slotNumber} (${r.slot.zone.name}). Booking ${r.referenceCode}.`,
-        data: { reservationId: r.id, referenceCode: r.referenceCode },
-      });
-    }
+    await notifyZoneStaff(r.slot.zoneId, {
+      type: 'staff_bay_blocked',
+      title: 'Wrong car in a bay',
+      message:
+        `A driver reports someone else is parked in slot ${r.slot.slotNumber} (${r.slot.zone.name}). Booking ${r.referenceCode}.` +
+        (last ? ` The last car to check out of it was ${last.vehicle.plateNumber}.` : ''),
+      data: { reservationId: r.id, referenceCode: (last || r).referenceCode, zoneId: r.slot.zoneId },
+    });
 
     const { outcome, slot } = await relocateReservation(r.id, {
       reason: `Another car was in bay ${r.slot.slotNumber}.`,
@@ -688,10 +690,12 @@ export async function extendReservation(req, res, next) {
         throw new Error('RESERVATION_NOT_FOUND');
       }
 
-      if (!['reserved', 'occupied'].includes(reservation.status)) {
+      if (!ACTIVE_RESERVATION_STATUSES.includes(reservation.status)) {
         throw new Error(`INVALID_STATUS:${reservation.status}`);
       }
-      if (reservation.endTime <= new Date()) {
+      // Someone still parked past their time may stay longer if nobody needs the bay.
+      const parked = reservation.status !== 'reserved';
+      if (!parked && reservation.endTime <= new Date()) {
         throw new Error('ALREADY_ENDED');
       }
       if (reservation.slot.zone.status === 'closed') {
@@ -699,6 +703,9 @@ export async function extendReservation(req, res, next) {
       }
 
       const newEndTime = new Date(reservation.endTime.getTime() + extendMinutes * 60 * 1000);
+      if (newEndTime <= new Date()) {
+        throw new HttpError(400, 'You’re already past that time. Choose a longer extension.');
+      }
       const totalDurationMin = (newEndTime.getTime() - reservation.startTime.getTime()) / (1000 * 60);
       if (totalDurationMin > BUSINESS_RULES.MAX_DURATION_HOURS * 60) {
         throw new Error('MAX_DURATION_EXCEEDED');
@@ -723,7 +730,8 @@ export async function extendReservation(req, res, next) {
 
       return tx.reservation.update({
         where: { id: reservationId },
-        data: { endTime: newEndTime },
+        // A new end time needs its own reminder (and overstay alert).
+        data: { endTime: newEndTime, reminderSentAt: null, overstayAlertedAt: null, ...(parked && { status: 'occupied' }) },
         include: { slot: { include: { zone: true } }, vehicle: true },
       });
     });

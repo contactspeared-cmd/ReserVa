@@ -52,6 +52,10 @@ export async function confirmExit(req, res, next) {
     if (!r) throw new HttpError(404, 'Reservation not found in your assigned zone.');
     if (r.exitedAt) throw new HttpError(409, 'This vehicle has already left.', 'ALREADY_EXITED');
 
+    if (r.checkedOutAt && Date.now() - r.checkedOutAt.getTime() > 12 * 3600000) {
+      throw new HttpError(400, 'This booking ended too long ago to record an exit.');
+    }
+
     const parked = r.status === 'occupied' || r.status === 'overstay';
     if (!parked && !(r.status === 'expired' && r.checkedOutAt)) {
       throw new HttpError(400, 'This driver hasn’t checked in, so there is no exit to confirm.');

@@ -89,7 +89,7 @@ export async function relocateReservation(reservationId, { reason, actor = null,
     // The driver may have checked in or cancelled meanwhile: only move what we read.
     const moved = await tx.reservation.updateMany({
       where: { id: r.id, status: 'reserved', slotId: r.slotId },
-      data: { slotId: target.id },
+      data: { slotId: target.id, ...(r.startTime <= now && { graceFrom: now }) },
     });
     if (moved.count === 0) return { stale: true };
     const oldSync = await syncSlotStatus(tx, r.slotId, now);

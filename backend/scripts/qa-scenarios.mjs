@@ -51,7 +51,7 @@ let r2=await R(1,0,'reserved',10,70);x=await call(d[1],'POST',`/reservations/${r
 // bay blocked
 x=await call(d[1],'POST',`/reservations/${r2.id}/bay-blocked`);ok(x.s===200&&(await get(r2.id)).slotId!==s0.id,'bay blocked moves',x);
 ok((await S(0)).status==='occupied','still occupied after move');
-ok(await prisma.notification.count({where:{type:'bay_blocked',userId:staff.id}})===1,'staff told');
+ok(await prisma.notification.count({where:{type:'staff_bay_blocked',userId:staff.id}})===1,'staff told');
 x=await call(d[0],'POST',`/reservations/${r2.id}/bay-blocked`);ok(x.s===404,'bay-blocked idor',x);
 // --- check out
 x=await call(d[1],'POST',`/reservations/${r.id}/check-out`);ok(x.s===404,'checkout idor',x);
@@ -74,7 +74,7 @@ ok(await prisma.notification.count({where:{userId:d[0].id,type:'reservation_expi
 // overstay
 await clear(); r=await R(0,0,'occupied',-60,-20);await prisma.slot.update({where:{id:s0.id},data:{status:'occupied'}}); r2=await R(1,0,'reserved',5,60);
 await runReservationSweep();g=await get(r.id);ok(['overstay','expired'].includes(g.status),'overstay',g.status);
-if(g.status==='overstay'){ok((await S(0)).status==='occupied','overstay holds bay');ok((await get(r2.id)).slotId!==s0.id,'next moved');ok(await prisma.notification.count({where:{userId:staff.id,type:'reservation_overstay'}})===1,'staff alerted');
+if(g.status==='overstay'){ok((await S(0)).status==='occupied','overstay holds bay');ok((await get(r2.id)).slotId!==s0.id,'next moved');ok(await prisma.notification.count({where:{userId:staff.id,type:'staff_overstay'}})===1,'staff alerted');
 x=await call(d[0],'POST',`/reservations/${r.id}/extend`,{extendMinutes:15});ok(x.s===400,'no extend overstay',x);
 x=await call(staff,'GET',`/staff/reservations/lookup?q=QA0`);ok(x.reservations[0].status==='overstay','lookup first',x);}
 await runReservationSweep();
@@ -112,6 +112,58 @@ x=await call(staff,'POST','/staff/bays/scan',{});ok(x.s===400,'bay scan empty',x
 for(const p of ['/reservations/999999','/reservations/abc','/slots?search[]=1','/zones/abc']){x=await call(d[1],'GET',p);ok(x.s<500,'5xx '+p,x)}
 x=await call(d[1],'POST','/reservations',{});ok(x.s===400,'empty',x);
 x=await call(admin,'PATCH','/admin/settings',{CHECKIN_RADIUS_M:40});ok(x.s===200,'settings',x);
+// ===== leaving: forgotten, mistaken and early check-outs
+const park=(i,a,b,st='occupied',o={})=>R(i,0,st,a,b,{checkedInAt:T(a),...o});
+const taken=()=>prisma.slot.update({where:{id:s0.id},data:{status:'occupied'}});
+await prisma.user.updateMany({data:{status:'active'}});
+const full=()=>prisma.slot.updateMany({where:{id:{not:s0.id}},data:{status:'maintenance'}});
+const be=(u,id,m=0)=>call(u,'POST',`/reservations/${id}/bay-empty`,{position:at(s0,m)});
+// blocked driver, nowhere else to go: never a no-show, never cancelled
+await clear();await full();let o1=await park(0,-120,-40,'overstay');await taken();let w=await R(1,0,'reserved',-30,60);
+await runReservationSweep();await runReservationSweep();g=await get(w.id);ok(g.status==='reserved'&&g.graceFrom,'blocked stays reserved',g.status);
+x=await ci({position:at(s0)},d[1],w.id);ok(x.code==='BAY_STILL_OCCUPIED','blocked told why',x);
+x=await be(d[1],w.id,500);ok(x.code==='TOO_FAR_FROM_BAY'&&(await get(o1.id)).status==='overstay','bay-empty from far',x);
+x=await be(d[2],w.id);ok(x.s===404,'bay-empty idor',x);
+x=await be(d[1],w.id);ok(x.s===200,'bay-empty',x);g=await get(o1.id);ok(g.status==='expired'&&g.checkOutMethod==='next_driver','old closed',g);ok((await get(w.id)).status==='occupied'&&(await S(0)).status==='occupied','new parked');
+x=(await prisma.notification.findMany({where:{userId:d[0].id,type:'reservation_expired'}}))[0];ok(/next driver/.test(x?.message),'previous told',x);
+// previous leaves late by itself: waiting driver still has time
+await clear();await full();o1=await park(0,-120,-40,'overstay');await taken();w=await R(1,0,'reserved',-30,60);await runReservationSweep();await call(d[0],'POST',`/reservations/${o1.id}/check-out`);await runReservationSweep();x=await ci({position:at(s0)},d[1],w.id);ok(x.s===200,'late check-in after blocked',x);
+// bay never frees
+await clear();await full();await park(0,-120,-61,'overstay');await taken();w=await R(1,0,'reserved',-60,-1);await runReservationSweep();ok((await get(w.id)).status==='cancelled','never free is not a no-show',(await get(w.id)).status);
+// real no-show still counts
+await clear();w=await R(1,0,'reserved',-30,60);await runReservationSweep();ok((await get(w.id)).status==='no_show','real no-show');
+// still within the previous booking
+await clear();await park(0,-60,5);await taken();w=await R(1,0,'reserved',5,60);x=await be(d[1],w.id);ok(x.code==='BAY_STILL_BOOKED','not before they end',x);x=await call(staff,'POST',`/staff/reservations/${w.id}/bay-empty`);ok(x.s===200,'staff may',x);x=await call(staffB,'POST',`/staff/reservations/${w.id}/bay-empty`);ok(x.s===404,'other staff may not',x);
+// too early must not close anyone
+await clear();o1=await park(0,-60,-1,'overstay');await taken();w=await R(1,0,'reserved',90,120);x=await be(d[1],w.id);ok(x.code==='CHECKIN_TOO_EARLY'&&(await get(o1.id)).status==='overstay','early bay-empty harmless',x);
+// grace before others are moved
+await clear();await prisma.slot.updateMany({data:{status:'available'}});await park(0,-60,-1,'overstay');await taken();w=await R(1,0,'reserved',10,60);await runReservationSweep();ok((await get(w.id)).slotId===s0.id,'grace before moving');
+// undo
+await clear();o1=await park(0,-30,30);await taken();const undo=(u=d[0],id=o1.id)=>call(u,'POST',`/reservations/${id}/undo-check-out`);
+await prisma.preBooking.create({data:{userId:d[2].id,vehicleId:v[2].id,zoneId:zone.id,slotId:s0.id,startTime:T(-5),endTime:T(60)}});
+x=await call(d[0],'POST',`/reservations/${o1.id}/check-out`);ok((await prisma.preBooking.findFirst()).status==='waiting','offer waits for undo');
+x=await undo(d[1]);ok(x.s===404,'undo idor',x);x=await undo();g=await get(o1.id);ok(x.s===200&&g.status==='occupied'&&!g.checkedOutAt&&g.endTime.getTime()===o1.endTime.getTime()&&!g.waitlistOfferAt&&(await S(0)).status==='occupied','undo',x);
+x=await undo();ok(x.s===400,'undo twice',x);
+await call(d[0],'POST',`/reservations/${o1.id}/check-out`);await prisma.reservation.update({where:{id:o1.id},data:{checkedOutAt:T(-3),waitlistOfferAt:T(-1),endTime:T(-3)}});await runReservationSweep();
+x=await prisma.preBooking.findFirst();ok(x.status==='notified','mid-window waitlist offer',x);ok(new Date(JSON.parse((await prisma.notification.findFirst({where:{type:'waitlist_slot_available'}})).data).startTime)>=T(-2),'offer starts now');
+x=await undo();ok(x.code==='UNDO_EXPIRED','undo too late',x);
+await clear();o1=await park(0,-30,30);await taken();await call(d[0],'POST',`/reservations/${o1.id}/check-out`);await R(1,0,'reserved',-1,30);x=await undo();ok(x.code==='BAY_TAKEN','undo when taken',x);
+// undo vs new booking race
+for(let k=0;k<4;k++){await clear();o1=await park(0,-30,60);await taken();await call(d[0],'POST',`/reservations/${o1.id}/check-out`);const z=await Promise.all([undo(),call(d[3],'POST','/reservations',{vehicleId:v[3].id,slotId:s0.id,startTime:T(1).toISOString(),endTime:T(31).toISOString()})]);ok(z.filter(q=>q.s<300).length===1,'undo/book race',z.map(q=>q.s+q.message));}
+// leave before start
+await clear();o1=await R(0,0,'occupied',10,60,{checkedInAt:T(-2)});await taken();await call(d[0],'POST',`/reservations/${o1.id}/check-out`);g=await get(o1.id);ok(g.endTime>=g.startTime,'end not before start',g);
+// extending
+await clear();o1=await park(0,-30,10);await taken();await runReservationSweep();await call(d[0],'POST',`/reservations/${o1.id}/extend`,{extendMinutes:30});ok(!(await get(o1.id)).reminderSentAt,'reminder re-armed');
+await clear();o1=await park(0,-60,-5,'overstay');await taken();x=await call(d[0],'POST',`/reservations/${o1.id}/extend`,{extendMinutes:30});ok(x.s===200&&(await get(o1.id)).status==='occupied','extend overstay',x);
+await clear();o1=await park(0,-60,-5,'overstay');await taken();await R(1,0,'reserved',5,60);x=await call(d[0],'POST',`/reservations/${o1.id}/extend`,{extendMinutes:30});ok(x.s===409,'no extend when needed',x);
+// blocked report names the last car
+await clear();await R(0,0,'expired',-60,-10,{checkedOutAt:T(-10),checkOutMethod:'self'});w=await R(1,0,'reserved',-5,60);await call(d[1],'POST',`/reservations/${w.id}/bay-blocked`);x=await prisma.notification.findFirst({where:{type:'staff_bay_blocked'}});ok(/QA0123/.test(x?.message),'names last car',x);
+// gate + misuse
+await clear();o1=await R(0,0,'expired',-900,-800,{checkedOutAt:T(-800),checkOutMethod:'self'});x=await call(staff,'POST',`/staff/reservations/${o1.id}/exit`);ok(x.s===400,'old exit',x);
+w=await R(1,0,'reserved',-30,60);x=await call(staff,'PATCH',`/staff/reservations/${w.id}/status`,{status:'expired'});ok(x.s===400,'cannot complete unarrived',x);
+// reports in campus time
+await clear();await prisma.reservation.create({data:{userId:d[0].id,vehicleId:v[0].id,slotId:s0.id,startTime:new Date('2026-12-09T23:30:00Z'),endTime:new Date('2026-12-10T03:30:00Z'),checkedInAt:new Date('2026-12-09T23:30:00Z'),checkedOutAt:new Date('2026-12-10T00:30:00Z'),status:'expired',checkOutMethod:'self',referenceCode:'WMSU-RES-RPT'}});x=await call(admin,'GET','/admin/reports?from=2026-12-10&to=2026-12-10');ok(x.hours?.[7]?.n===1&&x.totals.total===1&&x.averageMinutes===60,'report',[x.hours?.filter(h=>h.n),x.totals,x.averageMinutes,x.message]);
+await clear();
 // rate limit last
 let last;for(let i=0;i<45;i++)last=await call(d[5],'PATCH','/reservations/1/cancel');ok(last.s===429,'rate limit',last);x=await call(d[2],'PATCH','/reservations/1/cancel');ok(x.s===404,'per-user',x);
 }catch(e){fail++;console.log('CRASH',e.stack)}
