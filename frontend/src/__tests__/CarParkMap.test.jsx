@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CarParkMap, CAMPUS_COORDINATES } from '../components/common/CarParkMap';
@@ -183,8 +183,17 @@ describe('CarParkMap Component', () => {
 });
 
 describe('CampusBookingModal Component', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
+    // Pin the clock to a weekday morning (9:00 AM Manila) so the default booking
+    // window always fits before the 4:00 PM cap, whatever time the tests run.
+    // Only Date is faked so promises and waitFor timers keep working normally.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T01:00:00Z'));
     api.getMyVehicles.mockResolvedValue({
       vehicles: [
         {
