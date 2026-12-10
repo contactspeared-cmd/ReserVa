@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { Navbar, USER_NAV, isUserNavActive } from './Navbar';
+import { RouteFallback } from './RouteFallback';
 import { Icon } from '../common/Icon';
 
 export const UserLayout = () => {
@@ -14,7 +15,10 @@ export const UserLayout = () => {
       <Navbar />
 
       <main id="main-content" tabIndex={-1} className="res-main-content">
-        <Outlet />
+        {/* Pages load on demand; keep the nav and footer on screen while they do. */}
+        <Suspense fallback={<RouteFallback />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       <footer className="res-user-footer">

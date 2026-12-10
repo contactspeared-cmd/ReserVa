@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
+import { RouteFallback } from './RouteFallback';
 import { Icon } from '../common/Icon';
 import { useAuth } from '../../context/AuthContext';
 import { StaffScopeProvider, useStaffScope } from '../../context/StaffScopeContext';
@@ -138,7 +139,10 @@ function ConsoleShell() {
         </header>
 
         <main id="main-content" tabIndex={-1} className="res-admin-main">
-          <Outlet context={{ refreshCounts: loadCounts }} />
+          {/* Pages load on demand; keep the sidebar and top bar on screen while they do. */}
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet context={{ refreshCounts: loadCounts }} />
+          </Suspense>
         </main>
       </div>
 

@@ -11,7 +11,7 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { EmptyState, ErrorState } from '../../components/common/EmptyState';
-import { SkeletonRows } from '../../components/common/Skeleton';
+import { Skeleton, SkeletonRows } from '../../components/common/Skeleton';
 import { DateFilter, DEFAULT_DATE_FILTER, matchesDateFilter } from '../../components/common/DateFilter';
 import { PAST_RESERVATION_STATUSES } from '../../constants/status';
 import { formatDay, formatTimeRange, referenceOf } from '../../utils/format';
@@ -155,7 +155,16 @@ export const MyReservationsPage = () => {
       {error ? (
         <ErrorState message={error} onRetry={load} />
       ) : isLoading ? (
-        <SkeletonRows rows={4} height={96} />
+        // Same shape as the loaded page (filter bar, count line, cards) so nothing jumps when data arrives.
+        <div className="res-stack" aria-busy="true">
+          {activeTab !== 'waitlist' && (
+            <>
+              <Skeleton height="44px" />
+              <Skeleton width="160px" height="14px" variant="text" />
+            </>
+          )}
+          <SkeletonRows rows={4} height={96} />
+        </div>
       ) : activeTab === 'waitlist' ? (
         waitlist.length === 0 ? (
           <EmptyState
