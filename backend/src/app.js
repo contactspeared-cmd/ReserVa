@@ -14,6 +14,7 @@ import preBookingRoutes from './routes/prebookings.js';
 import notificationRoutes from './routes/notifications.js';
 import staffRoutes from './routes/staff.js';
 import adminRoutes from './routes/admin.js';
+import { publicRules } from './services/settingsService.js';
 import { HttpError } from './utils/httpError.js';
 
 const app = express();
@@ -49,6 +50,11 @@ app.use('/api/prebookings', preBookingRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/admin', adminRoutes);
+
+// Booking limits the driver app needs (public and read-only).
+app.get('/api/rules', (_req, res) => {
+  res.json({ success: true, rules: publicRules() });
+});
 
 app.get('/api/health', async (_req, res) => {
   try {

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import prisma from '../prisma.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { audit, actorName } from '../services/auditService.js';
+import { notifyUser } from '../services/notificationService.js';
 import { countSlots } from '../utils/slotStats.js';
 import { manilaDayRange, manilaMonthStart } from '../utils/time.js';
 
@@ -16,6 +17,7 @@ export const usersQuerySchema = z.object({
 
 export const updateUserStatusSchema = z.object({
   status: z.enum(['active', 'suspended']),
+  reason: z.string().trim().max(200).optional(),
 });
 
 export const updateUserRoleSchema = z.object({
@@ -221,7 +223,7 @@ export async function updateUserStatusAdmin(req, res, next) {
       res.status(400).json({ success: false, message: 'Invalid user ID.' });
       return;
     }
-    const { status } = req.body;
+    const { status, reason } = req.body;
     const adminId = req.user.id;
 
     if (targetUserId === adminId) {
@@ -235,16 +237,26 @@ export async function updateUserStatusAdmin(req, res, next) {
       return;
     }
 
+    const suspendedReason = status === 'suspended' ? reason?.trim() || 'Suspended by the campus parking office.' : null;
+
     const updated = await prisma.user.update({
       where: { id: targetUserId },
-      data: { status },
-      select: { id: true, fullName: true, email: true, status: true },
+      data: { status, suspendedReason },
+      select: { id: true, fullName: true, email: true, status: true, suspendedReason: true },
     });
+
+    if (status === 'suspended') {
+      await notifyUser(targetUserId, {
+        type: 'account_suspended',
+        title: 'Your account was suspended',
+        message: suspendedReason,
+      }).catch((err) => console.error('[Admin] Failed to notify suspended user:', err.message));
+    }
 
     await audit(
       req.user,
       `USER_${status.toUpperCase()}`,
-      `${actorName(req.user)} marked ${user.fullName} (${user.email}) as ${status}.`,
+      `${actorName(req.user)} marked ${user.fullName} (${user.email}) as ${status}${suspendedReason ? `: ${suspendedReason}` : ''}.`,
       { entityType: 'user', entityId: targetUserId }
     );
 

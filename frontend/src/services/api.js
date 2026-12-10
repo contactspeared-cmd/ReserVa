@@ -163,8 +163,23 @@ export const api = {
   // Admin dashboard & users
   getDashboard: () => request('/admin/dashboard'),
   getAdminUsers: (params) => request(`/admin/users${toQuery(params)}`),
-  updateUserStatus: (id, status) => request(`/admin/users/${id}/status`, json('PATCH', { status })),
+  createAdminUser: (payload) => request('/admin/users', json('POST', payload)),
+  updateUserStatus: (id, status, reason) =>
+    request(`/admin/users/${id}/status`, json('PATCH', { status, ...(reason ? { reason } : {}) })),
   updateUserRole: (id, payload) => request(`/admin/users/${id}/role`, json('PATCH', payload)),
+
+  // Admin tools
+  getAuditLogs: (params) => request(`/admin/audit-logs${toQuery(params)}`),
+  getAdminSettings: () => request('/admin/settings'),
+  updateAdminSettings: (payload) => request('/admin/settings', json('PATCH', payload)),
+  getAdminReports: (params) => request(`/admin/reports${toQuery(params)}`),
+  getAnnouncements: () => request('/admin/announcements'),
+  sendAnnouncement: (payload) => request('/admin/announcements', json('POST', payload)),
+  getAdminWaitlist: (params) => request(`/admin/waitlist${toQuery(params)}`),
+  cancelAdminWaitlistEntry: (id) => request(`/admin/waitlist/${id}/cancel`, { method: 'PATCH' }),
+
+  // Public booking rules
+  getPublicRules: () => request('/rules'),
 
   // Staff portal. `scope` is { zoneId } for admins viewing a specific zone; staff omit it.
   getStaffDashboard: (scope) => request(`/staff/dashboard${toQuery(scope)}`),

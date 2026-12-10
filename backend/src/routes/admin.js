@@ -23,6 +23,23 @@ import {
   updateReservationStatusSchema,
   adminReservationsQuerySchema,
 } from '../controllers/reservationController.js';
+import {
+  getAuditLogs,
+  auditQuerySchema,
+  getSettings,
+  updateSettings,
+  updateSettingsSchema,
+  getReports,
+  reportsQuerySchema,
+  getAnnouncements,
+  sendAnnouncement,
+  announcementSchema,
+  getWaitlist,
+  cancelWaitlistEntry,
+  waitlistQuerySchema,
+  createUserAdmin,
+  createUserSchema,
+} from '../controllers/adminToolsController.js';
 import { requireAuth, requireAdmin } from '../middleware/authGuard.js';
 import { validateBody, validateQuery } from '../middleware/validate.js';
 
@@ -41,7 +58,21 @@ router.get('/reservations/export', validateQuery(adminReservationsQuerySchema), 
 router.patch('/reservations/:id/status', validateBody(updateReservationStatusSchema), updateReservationStatusAdmin);
 
 router.get('/users', validateQuery(usersQuerySchema), getUsersAdmin);
+router.post('/users', validateBody(createUserSchema), createUserAdmin);
 router.patch('/users/:id/status', validateBody(updateUserStatusSchema), updateUserStatusAdmin);
 router.patch('/users/:id/role', validateBody(updateUserRoleSchema), updateUserRoleAdmin);
+
+router.get('/waitlist', validateQuery(waitlistQuerySchema), getWaitlist);
+router.patch('/waitlist/:id/cancel', cancelWaitlistEntry);
+
+router.get('/audit-logs', validateQuery(auditQuerySchema), getAuditLogs);
+
+router.get('/settings', getSettings);
+router.patch('/settings', validateBody(updateSettingsSchema), updateSettings);
+
+router.get('/reports', validateQuery(reportsQuerySchema), getReports);
+
+router.get('/announcements', getAnnouncements);
+router.post('/announcements', validateBody(announcementSchema), sendAnnouncement);
 
 export default router;

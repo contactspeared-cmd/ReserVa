@@ -110,7 +110,6 @@ export async function getReports(req, res, next) {
       return;
     }
     const zoneId = req.query.zoneId || null;
-    const zoneFilter = zoneId ? prisma.$queryRaw`AND s."zoneId" = ${zoneId}` : prisma.$queryRaw``;
 
     const zoneSql = zoneId ? 'AND s."zoneId" = $3' : '';
     const params = zoneId ? [start, end, zoneId] : [start, end];
@@ -144,7 +143,6 @@ export async function getReports(req, res, next) {
         ...params
       ),
     ]);
-    void zoneFilter;
 
     // Fill every day in the range so charts have no gaps.
     const days = [];
