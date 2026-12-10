@@ -105,6 +105,22 @@ describe('RegisterPage', () => {
     expect(screen.getByLabelText(/First Name/i)).toHaveFocus();
   });
 
+  it('shows and hides the password with the eye button', () => {
+    renderRegisterPage();
+
+    const passwordInput = screen.getByLabelText(/^Password \*/i);
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    const [toggle] = screen.getAllByRole('button', { name: /show password/i });
+    fireEvent.click(toggle);
+    expect(passwordInput).toHaveAttribute('type', 'text');
+    expect(toggle).toHaveAccessibleName(/hide password/i);
+
+    fireEvent.click(toggle);
+    expect(passwordInput).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText(/Confirm Password/i)).toHaveAttribute('type', 'password');
+  });
+
   it('puts a duplicate-email server error on the email field', async () => {
     mockRegister.mockRejectedValueOnce(
       Object.assign(new Error('An account with this email already exists.'), { status: 409, fieldErrors: [] })

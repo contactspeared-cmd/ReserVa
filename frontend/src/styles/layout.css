@@ -126,6 +126,324 @@
   color: var(--color-status-available);
 }
 
+/* ------------------------------------------------------------------
+   Centered auth layout: the form card in the middle of a crimson page
+   with faint parking-lot markings (bays along the top and bottom,
+   a dashed driving lane, a "P" sign) and a painted dashed edge.
+   ------------------------------------------------------------------ */
+.res-auth-centered {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: var(--space-6) var(--space-4);
+  background: linear-gradient(150deg, #A6192E 0%, #7A1020 55%, #5A0D18 100%);
+  color: var(--color-text);
+  font-family: var(--font-family);
+}
+
+[data-theme='dark'] .res-auth-centered {
+  background: linear-gradient(150deg, #5A0D18 0%, #3A0A12 55%, #1E050A 100%);
+}
+
+/* a dashed line around the page edge, like a painted parking bay */
+.res-auth-centered::after {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  z-index: -1;
+  border: 3px dashed rgba(255, 255, 255, 0.24);
+  border-radius: 20px;
+  pointer-events: none;
+}
+
+.res-auth-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.res-auth-backdrop__bays {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 18vh;
+  min-height: 80px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.13) 0 4px,
+    transparent 4px 112px
+  );
+}
+
+.res-auth-backdrop__bays--top {
+  top: 0;
+  border-bottom: 4px solid rgba(255, 255, 255, 0.08);
+}
+
+.res-auth-backdrop__bays--bottom {
+  bottom: 0;
+  border-top: 4px solid rgba(255, 255, 255, 0.08);
+  background-position: 56px 0;
+}
+
+.res-auth-backdrop__lane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.12) 0 40px,
+    transparent 40px 72px
+  );
+}
+
+.res-auth-backdrop__sign {
+  position: absolute;
+  top: calc(18vh + 28px);
+  right: 6vw;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  background-color: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Form card */
+.res-auth-card {
+  width: 100%;
+  max-width: 560px;
+  padding: var(--space-8);
+  border-color: transparent;
+  box-shadow: var(--shadow-lg);
+}
+
+/* title on the left, logo on the right */
+.res-auth-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.res-auth-card__title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.res-auth-card__subtitle {
+  margin: 6px 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.res-auth-form {
+  display: flex;
+  flex-direction: column;
+}
+
+/* two fields side by side */
+.res-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--space-3);
+}
+
+.res-auth-form__submit {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+/* Password field with a show/hide eye button inside it */
+.res-password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.res-password-field .res-input-field {
+  padding-right: 44px;
+}
+
+.res-password-field__toggle {
+  position: absolute;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.res-password-field__toggle:hover {
+  background-color: var(--color-primary-tint);
+  color: var(--color-primary);
+}
+
+.res-password-field__toggle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* Live password requirement checklist */
+.res-password-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 4px var(--space-3);
+  margin: calc(-1 * var(--space-1)) 0 var(--space-4);
+  padding: 10px 12px;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input);
+  background-color: var(--color-border-light);
+  font-size: var(--font-size-xs);
+}
+
+.res-password-checks__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-muted);
+}
+
+.res-password-checks__item--met {
+  color: var(--color-status-available);
+  font-weight: 600;
+}
+
+/* Wider screens: pair rows get uneven widths and all four name fields share one line */
+@media (min-width: 701px) {
+  .res-form-row--names {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 104px 104px;
+  }
+
+  .res-form-row--wide-first {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+
+  .res-form-row--wide-last {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+}
+
+/* Desktop: a wider, more compact card so the whole form fits on a laptop screen */
+@media (min-width: 901px) {
+  .res-auth-centered {
+    padding: var(--space-4);
+  }
+
+  .res-auth-card {
+    max-width: 640px;
+    padding: var(--space-6) var(--space-8);
+  }
+
+  .res-auth-card__header {
+    margin-bottom: var(--space-4);
+  }
+
+  .res-auth-card__title {
+    font-size: 22px;
+  }
+
+  .res-auth-card .res-form-group {
+    margin-bottom: var(--space-3);
+  }
+
+  .res-auth-card .res-input-field,
+  .res-auth-card .res-select-field {
+    min-height: 40px;
+  }
+
+  .res-auth-card .res-select-field {
+    text-overflow: ellipsis;
+  }
+
+  .res-password-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-bottom: var(--space-3);
+    padding: 8px 12px;
+  }
+}
+
+/* Short laptop screens: tighten the spacing a little more */
+@media (min-width: 901px) and (max-height: 720px) {
+  .res-auth-card {
+    padding: var(--space-5) 28px;
+  }
+
+  .res-auth-card__header {
+    margin-bottom: var(--space-3);
+  }
+
+  .res-auth-card .res-form-group {
+    margin-bottom: 10px;
+  }
+}
+
+/* Tablets and phones: the sign would sit behind the card */
+@media (max-width: 900px) {
+  .res-auth-backdrop__sign {
+    display: none;
+  }
+}
+
+/* Phones: most pairs stack; short pairs (names, initial + suffix) stay side by side */
+@media (max-width: 560px) {
+  .res-auth-centered {
+    padding: var(--space-6) var(--space-3);
+  }
+
+  .res-auth-centered::after {
+    inset: 8px;
+    border-width: 2px;
+    border-radius: 14px;
+  }
+
+  .res-auth-card {
+    padding: var(--space-5);
+  }
+
+  /* logo above the title */
+  .res-auth-card__header {
+    flex-direction: column-reverse;
+    gap: var(--space-3);
+  }
+
+  .res-auth-card__title {
+    font-size: 21px;
+  }
+
+  .res-form-row:not(.res-form-row--keep) {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 380px) {
+  .res-form-row--keep {
+    grid-template-columns: 1fr;
+  }
+}
+
 .res-user-nav {
   background-color: var(--color-surface);
   border-bottom: 1px solid var(--color-border);

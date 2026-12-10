@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { AuthBackdrop } from '../../components/auth/AuthBackdrop';
 import { Logo } from '../../components/common/Logo';
 import { Input } from '../../components/common/Input';
+import { PasswordInput } from '../../components/common/PasswordInput';
 import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
 import {
@@ -154,77 +156,80 @@ export const RegisterPage = () => {
   };
 
   return (
-    <div className="res-auth-page">
-      <div className="res-auth-page__panel" style={{ maxWidth: '520px' }}>
-        <div className="res-card">
-          <div className="res-auth-page__brand" style={{ marginBottom: '24px' }}>
-            <div className="res-auth-page__logo">
-              <Logo />
-            </div>
-            <h1 className="res-auth-page__title">Create an Account</h1>
-            <p className="res-auth-page__subtitle">
-              Join WMSU ReserVa to manage your campus parking reservations
+    <main className="res-auth-centered">
+      <AuthBackdrop />
+
+      <div className="res-card res-auth-card">
+        <header className="res-auth-card__header">
+          <div>
+            <h1 className="res-auth-card__title">Create your account</h1>
+            <p className="res-auth-card__subtitle">
+              Reserve and manage your campus parking.
             </p>
           </div>
+          <Logo size="md" />
+        </header>
 
-          {error && (
-            <div className="res-auth-alert" role="alert">
-              {error}
-            </div>
-          )}
+        {error && (
+          <div className="res-auth-alert" role="alert">
+            {error}
+          </div>
+        )}
 
-          <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-              <Input
-                label="First Name *"
-                placeholder="e.g. Maria Clara"
-                required
-                id="register-firstName"
-                error={fieldErrors.firstName}
-                value={formData.firstName}
-                onChange={(e) => updateField('firstName', e.target.value)}
-              />
+        <form className="res-auth-form" onSubmit={handleSubmit} noValidate>
+          {/* Names: one line on wide screens; First/Last over Initial/Suffix on smaller ones */}
+          <div className="res-form-row res-form-row--keep res-form-row--names">
+            <Input
+              label="First Name *"
+              placeholder="e.g. Maria Clara"
+              autoComplete="given-name"
+              required
+              id="register-firstName"
+              error={fieldErrors.firstName}
+              value={formData.firstName}
+              onChange={(e) => updateField('firstName', e.target.value)}
+            />
 
-              <Input
-                label="Last Name *"
-                placeholder="e.g. Santos"
-                required
-                id="register-lastName"
-                error={fieldErrors.lastName}
-                value={formData.lastName}
-                onChange={(e) => updateField('lastName', e.target.value)}
-              />
-            </div>
+            <Input
+              label="Last Name *"
+              placeholder="e.g. Santos"
+              autoComplete="family-name"
+              required
+              id="register-lastName"
+              error={fieldErrors.lastName}
+              value={formData.lastName}
+              onChange={(e) => updateField('lastName', e.target.value)}
+            />
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-              <Input
-                label="Middle Initial"
-                placeholder="e.g. C"
-                maxLength={2}
-                helperText="Optional · Letters only (max 2)"
-                id="register-middleInitial"
-                error={fieldErrors.middleInitial}
-                value={formData.middleInitial}
-                onChange={(e) =>
-                  updateField('middleInitial', e.target.value.replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase())
-                }
-              />
+            <Input
+              label="Middle Initial"
+              placeholder="Optional"
+              maxLength={2}
+              id="register-middleInitial"
+              error={fieldErrors.middleInitial}
+              value={formData.middleInitial}
+              onChange={(e) =>
+                updateField('middleInitial', e.target.value.replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase())
+              }
+            />
 
-              <Select
-                label="Suffix"
-                id="register-suffix"
-                error={fieldErrors.suffix}
-                value={formData.suffix}
-                onChange={(e) => updateField('suffix', e.target.value)}
-                options={NAME_SUFFIX_OPTIONS}
-              />
-            </div>
+            <Select
+              label="Suffix"
+              id="register-suffix"
+              error={fieldErrors.suffix}
+              value={formData.suffix}
+              onChange={(e) => updateField('suffix', e.target.value)}
+              options={NAME_SUFFIX_OPTIONS}
+            />
+          </div>
 
+          <div className="res-form-row res-form-row--wide-first">
             <Input
               label="WMSU Email (@wmsu.edu.ph) *"
               type="email"
               placeholder="name@wmsu.edu.ph"
-              helperText="Must be an official @wmsu.edu.ph email address"
+              autoComplete="email"
+              helperText="Must be an official @wmsu.edu.ph email"
               required
               id="register-email"
               error={fieldErrors.email}
@@ -232,31 +237,32 @@ export const RegisterPage = () => {
               onChange={(e) => updateField('email', e.target.value)}
             />
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-              <Input
-                label="Student / Employee ID"
-                placeholder="e.g. 2022-01458"
-                maxLength={20}
-                helperText="Letters, numbers, and hyphens only"
-                id="register-idNumber"
-                error={fieldErrors.idNumber}
-                value={formData.idNumber}
-                onChange={(e) => updateField('idNumber', e.target.value.replace(/[^a-zA-Z0-9-]/g, '').slice(0, 20))}
-              />
+            <Input
+              label="Phone Number"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel"
+              maxLength={11}
+              placeholder="e.g. 09171234567"
+              helperText="11 digits starting with 09"
+              id="register-phone"
+              error={fieldErrors.phone}
+              value={formData.phone}
+              onChange={(e) => updateField('phone', e.target.value.replace(/\D/g, '').slice(0, 11))}
+            />
+          </div>
 
-              <Input
-                label="Phone Number"
-                type="tel"
-                inputMode="numeric"
-                maxLength={11}
-                placeholder="e.g. 09171234567"
-                helperText="11 digits starting with 09"
-                id="register-phone"
-                error={fieldErrors.phone}
-                value={formData.phone}
-                onChange={(e) => updateField('phone', e.target.value.replace(/\D/g, '').slice(0, 11))}
-              />
-            </div>
+          <div className="res-form-row res-form-row--wide-last">
+            <Input
+              label="Student / Employee ID"
+              placeholder="e.g. 2022-01458"
+              maxLength={20}
+              helperText="Letters, numbers, and hyphens"
+              id="register-idNumber"
+              error={fieldErrors.idNumber}
+              value={formData.idNumber}
+              onChange={(e) => updateField('idNumber', e.target.value.replace(/[^a-zA-Z0-9-]/g, '').slice(0, 20))}
+            />
 
             <Select
               label="College / Department"
@@ -266,76 +272,57 @@ export const RegisterPage = () => {
               onChange={(e) => updateField('college', e.target.value)}
               options={WMSU_COLLEGE_OPTIONS}
             />
+          </div>
 
-            <div>
-              <Input
-                label="Password *"
-                type="password"
-                placeholder="Create a strong password"
-                required
-                id="register-password"
-                error={fieldErrors.password}
-                value={formData.password}
-                onChange={(e) => updateField('password', e.target.value)}
-              />
+          <div className="res-form-row">
+            <PasswordInput
+              label="Password *"
+              placeholder="Create a strong password"
+              autoComplete="new-password"
+              required
+              id="register-password"
+              error={fieldErrors.password}
+              value={formData.password}
+              onChange={(e) => updateField('password', e.target.value)}
+            />
 
-              <ul
-                aria-label="Password requirements"
-                style={{
-                  listStyle: 'none',
-                  padding: '8px 10px',
-                  margin: '6px 0 0 0',
-                  borderRadius: '8px',
-                  background: '#FAFAFA',
-                  border: '1px solid var(--color-border)',
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                  gap: '4px 12px',
-                  fontSize: '11px',
-                }}
-              >
-                {passwordChecks.map((rule) => (
-                  <li
-                    key={rule.key}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      color: rule.met ? '#15803D' : 'var(--color-text-muted)',
-                      fontWeight: rule.met ? 600 : 400,
-                    }}
-                  >
-                    <span aria-hidden="true">{rule.met ? '✓' : '•'}</span>
-                    <span>{rule.label}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <Input
+            <PasswordInput
               label="Confirm Password *"
-              type="password"
               placeholder="Re-enter your password"
+              autoComplete="new-password"
               required
               id="register-confirmPassword"
               error={fieldErrors.confirmPassword}
               value={formData.confirmPassword}
               onChange={(e) => updateField('confirmPassword', e.target.value)}
             />
+          </div>
 
-            <Button type="submit" variant="primary" style={{ width: '100%', marginTop: '12px' }} isLoading={isLoading}>
-              Create Account
-            </Button>
-          </form>
+          <ul className="res-password-checks" aria-label="Password requirements">
+            {passwordChecks.map((rule) => (
+              <li
+                key={rule.key}
+                className={`res-password-checks__item ${rule.met ? 'res-password-checks__item--met' : ''}`}
+              >
+                <span aria-hidden="true">{rule.met ? '✓' : '•'}</span>
+                <span>{rule.label}</span>
+              </li>
+            ))}
+          </ul>
 
-          <p className="res-auth-page__footer">
-            Already registered?{' '}
-            <Link to="/login" className="res-auth-page__link">
-              Sign in here
-            </Link>
-          </p>
-        </div>
+          <Button type="submit" variant="primary" className="res-auth-form__submit" isLoading={isLoading}>
+            Create Account
+
+          </Button>
+        </form>
+
+        <p className="res-auth-page__footer">
+          Already have an account?{' '}
+          <Link to="/login" className="res-auth-page__link">
+            Sign in
+          </Link>
+        </p>
       </div>
-    </div>
+    </main>
   );
 };
