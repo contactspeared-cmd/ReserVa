@@ -273,6 +273,13 @@ export const ReserveFlowPage = () => {
                 )}
               </div>
 
+              {flow.preferredSlotUnavailable && (
+                <Callout tone="warning" title="The bay you picked isn’t free for this time">
+                  {flow.preferredSlot?.slotNumber ? `Slot ${flow.preferredSlot.slotNumber}` : 'Your chosen slot'} has no free space in this window.
+                  Change the time on the previous step, or pick another slot below.
+                </Callout>
+              )}
+
               {flow.slotsLoading && !flow.slots.length ? (
                 <SkeletonRows rows={3} height={56} />
               ) : flow.slotsError ? (

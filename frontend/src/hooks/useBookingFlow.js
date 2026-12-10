@@ -49,6 +49,9 @@ export function useBookingFlow({ initialZoneId, initialSlotId } = {}) {
   const [startTime, setStartTime] = useState(() => getDefaultStartTime());
   const [durationHours, setDurationHours] = useState(2);
   const [slotId, setSlotId] = useState(initialSlotId ? Number(initialSlotId) : null);
+  // A slot chosen elsewhere (e.g. the map) stays "preferred" and is re-selected
+  // whenever the current time window makes it bookable again.
+  const [preferredSlotId] = useState(initialSlotId ? Number(initialSlotId) : null);
 
   const [slots, setSlots] = useState([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
@@ -147,12 +150,21 @@ export function useBookingFlow({ initialZoneId, initialSlotId } = {}) {
     [slots, vehicle]
   );
 
-  // Drop a chosen slot that is no longer free or doesn't fit the vehicle.
+  // Keep a chosen slot selected: drop it when it is no longer free, and bring
+  // back the preferred one (from the map) once the window allows it.
   useEffect(() => {
-    if (slotId && slots.length && !bookableSlots.some((s) => s.id === slotId)) setSlotId(null);
-  }, [bookableSlots, slots.length, slotId]);
+    if (!slots.length) return;
+    const isBookable = (id) => bookableSlots.some((s) => s.id === id);
+    if (preferredSlotId && !slotId && isBookable(preferredSlotId)) {
+      setSlotId(preferredSlotId);
+      return;
+    }
+    if (slotId && !isBookable(slotId)) setSlotId(null);
+  }, [bookableSlots, slots.length, slotId, preferredSlotId]);
 
   const slot = bookableSlots.find((s) => s.id === slotId) || null;
+  const preferredSlot = slots.find((s) => s.id === preferredSlotId) || null;
+  const preferredSlotUnavailable = Boolean(preferredSlotId) && slots.length > 0 && !slot && slotId === null && !bookableSlots.some((s) => s.id === preferredSlotId);
 
   const book = async () => {
     const target = slot || bookableSlots[0];
@@ -212,6 +224,8 @@ export function useBookingFlow({ initialZoneId, initialSlotId } = {}) {
     slot,
     slotId,
     setSlotId,
+    preferredSlot,
+    preferredSlotUnavailable,
     // actions
     book,
     joinWaitlist,

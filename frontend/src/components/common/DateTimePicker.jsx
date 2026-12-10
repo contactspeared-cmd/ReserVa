@@ -137,6 +137,16 @@ export const DateTimePicker = ({
         </div>
       </div>
 
+      {!noTimeRemaining && startMin !== null && (
+        <div className="res-duration-estimate" role="status">
+          <Icon name="clock" size={12} />
+          <span>
+            Total: <strong>{durationHours} {durationHours === 1 ? 'hour' : 'hours'}</strong> · {formatTimeLabel(startTime)} –{' '}
+            {formatTimeLabel(minutesToTime(startMin + durationHours * 60))}
+          </span>
+        </div>
+      )}
+
       {!noTimeRemaining && (
         <p className="res-helper-text" style={{ marginTop: 'var(--space-2)' }}>
           Bookable {formatTimeLabel(operatingHours.open)} – {formatTimeLabel(minutesToTime(closeMin))}

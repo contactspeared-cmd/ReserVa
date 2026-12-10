@@ -1382,3 +1382,29 @@ a.res-stat:hover {
 .res-checklist__item--ok {
   color: var(--color-success);
 }
+
+/* ---------- Live duration estimate (date & time picker) ---------- */
+.res-duration-estimate {
+  margin-top: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-tint);
+  color: var(--color-primary);
+  font-size: 11px;
+  font-weight: 600;
+  animation: res-pop 0.18s ease;
+}
+
+@keyframes res-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
