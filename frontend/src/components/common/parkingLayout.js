@@ -17,13 +17,15 @@ export const BAY_SIZE = {
 };
 
 export const CAMPUS_LAYOUTS = {
-  // Campus A: the planted median parking beside the oval (both sides) and the
-  // open lot west of the College of Education.
+  // Campus A: the University Parking Lot west of the College of Education.
+  // The open dirt lot is the drive aisle; bays run along both edges and in a
+  // second row on each side, under the tree canopy that surrounds it.
   A: [
-    { id: 'A-median-west', kind: 'car', origin: { lat: 6.912034, lng: 122.0611771 }, bearing: 45, side: 'right', count: 17 },
-    { id: 'A-median-east', kind: 'car', origin: { lat: 6.9119397, lng: 122.0612721 }, bearing: 45, side: 'left', count: 17 },
-    { id: 'A-lot-west', kind: 'car', origin: { lat: 6.9129497, lng: 122.060755 }, bearing: 180, side: 'right', count: 6 },
-    { id: 'A-lot-east-moto', kind: 'motorcycle', origin: { lat: 6.9129231, lng: 122.0608372 }, bearing: 180, side: 'left', count: 10 },
+    { id: 'A-lot-east', kind: 'car', origin: { lat: 6.912943, lng: 122.0608429 }, bearing: 180, side: 'left', count: 10 },
+    { id: 'A-lot-west', kind: 'car', origin: { lat: 6.9129564, lng: 122.0607362 }, bearing: 180, side: 'right', count: 11 },
+    { id: 'A-trees-east', kind: 'car', origin: { lat: 6.9129231, lng: 122.0609333 }, bearing: 180, side: 'right', count: 10 },
+    { id: 'A-trees-west', kind: 'car', origin: { lat: 6.9129497, lng: 122.0606458 }, bearing: 180, side: 'left', count: 9 },
+    { id: 'A-trees-southwest-moto', kind: 'motorcycle', origin: { lat: 6.9127236, lng: 122.0605757 }, bearing: 90, side: 'left', count: 10 },
   ],
   // Campus B: the paved lot south of the College of Sciences and Mathematics
   // building, and the service court along its east side.
