@@ -23,6 +23,7 @@ const polygonMock = vi.fn().mockImplementation((options) => {
 let createdMarkers = [];
 
 const setOptionsMock = vi.fn();
+const fitBoundsMock = vi.fn();
 
 const createMockGoogleMaps = () => ({
   Map: vi.fn().mockImplementation(() => ({
@@ -31,6 +32,9 @@ const createMockGoogleMaps = () => ({
     panTo: vi.fn(),
     setZoom: vi.fn(),
     setTilt: vi.fn(),
+    fitBounds: fitBoundsMock,
+    addListener: vi.fn(),
+    getZoom: () => 17,
   })),
   Polygon: polygonMock,
   Marker: vi.fn().mockImplementation((options) => {

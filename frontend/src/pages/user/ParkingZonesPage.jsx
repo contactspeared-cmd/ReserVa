@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { PageHeader } from '../../components/common/PageHeader';
@@ -22,7 +22,6 @@ export function zoneAvailabilityStatus(z) {
 }
 
 export const ParkingZonesPage = () => {
-  const navigate = useNavigate();
   const [zones, setZones] = useState(null);
   const [slots, setSlots] = useState([]);
   const [error, setError] = useState(null);
@@ -74,7 +73,7 @@ export const ParkingZonesPage = () => {
         <EmptyState bordered icon="map" title="No parking zones yet" description="The campus parking office hasn’t opened any zones for booking." />
       ) : view === 'map' ? (
         <Card flush>
-          <CarParkMap slots={slots} zones={zones} onSelectCampus={(zone) => navigate(`/zones/${zone.id}`)} />
+          <CarParkMap slots={slots} zones={zones} />
         </Card>
       ) : (
         <div className="res-grid-2">

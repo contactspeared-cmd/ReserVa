@@ -31,7 +31,7 @@ export const CAMPUS_LAYOUTS = {
     { id: 'B-lot-row1', kind: 'car', origin: { lat: 6.912674, lng: 122.0630752 }, bearing: 123.4, side: 'right', count: 10 },
     { id: 'B-lot-row2', kind: 'car', origin: { lat: 6.9127188, lng: 122.0631049 }, bearing: 123.4, side: 'left', count: 10 },
     { id: 'B-lot-row3', kind: 'car', origin: { lat: 6.9127435, lng: 122.0632329 }, bearing: 123.4, side: 'right', count: 6 },
-    { id: 'B-court-east', kind: 'car', origin: { lat: 6.9130108, lng: 122.0634323 }, bearing: 33.4, side: 'right', count: 14 },
+    { id: 'B-court-east', kind: 'car', origin: { lat: 6.9130196, lng: 122.0634189 }, bearing: 33.4, side: 'right', count: 14 },
     { id: 'B-lot-moto', kind: 'motorcycle', origin: { lat: 6.9126826, lng: 122.0630725 }, bearing: 33.4, side: 'left', count: 10 },
   ],
 };

@@ -5,18 +5,10 @@ import { Modal } from './Modal';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { loadGoogleMaps } from '../../utils/googleMapsLoader';
+import { campusKey, placeZoneSlots, placementBounds } from './parkingLayout';
 
-const METERS_PER_DEG_LAT = 111320;
-
-/** Bay geometry for the slot overlay (metres / degrees). Tunable per campus. */
-export const SLOT_LAYOUT = {
-  bayWidthM: 2.6,
-  bayLengthM: 5.2,
-  colGapM: 0.15,
-  rowGapM: 7.4,
-  angleDeg: 0,
-  originOffsetM: { x: -13, y: -18 },
-};
+/** Below this zoom the campus pins show; at or above it the bays take over. */
+const BAY_ZOOM = 19;
 
 export const SLOT_STATUS_STYLE = {
   available: { fill: '#16A34A', stroke: '#15803D', label: 'Available' },
@@ -25,43 +17,13 @@ export const SLOT_STATUS_STYLE = {
   maintenance: { fill: '#F59E0B', stroke: '#B45309', label: 'Maintenance' },
 };
 
-/**
- * Corners of one parking bay in lat/lng, laid out from the zone anchor using
- * the slot's layout row/column (rows of bays separated by a drive aisle).
- */
-export function slotPolygonPath(anchor, slot, layout = SLOT_LAYOUT) {
-  const row = Math.max(0, (slot.layoutRow || 1) - 1);
-  const col = Math.max(0, (slot.layoutCol || 1) - 1);
-  const angle = (layout.angleDeg * Math.PI) / 180;
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const x0 = layout.originOffsetM.x + col * (layout.bayWidthM + layout.colGapM);
-  const y0 = layout.originOffsetM.y + row * layout.rowGapM;
-  const corners = [
-    [x0, y0],
-    [x0 + layout.bayWidthM, y0],
-    [x0 + layout.bayWidthM, y0 + layout.bayLengthM],
-    [x0, y0 + layout.bayLengthM],
-  ];
-  const metersPerDegLng = METERS_PER_DEG_LAT * Math.cos((anchor.lat * Math.PI) / 180);
-
-  return corners.map(([x, y]) => {
-    const rotatedX = x * cos - y * sin;
-    const rotatedY = x * sin + y * cos;
-    return {
-      lat: anchor.lat + rotatedY / METERS_PER_DEG_LAT,
-      lng: anchor.lng + rotatedX / metersPerDegLng,
-    };
-  });
-}
-
 export const CAMPUS_COORDINATES = {
   A: { lat: 6.912794, lng: 122.060675 },
   B: { lat: 6.912679, lng: 122.063213 },
 };
 
 function isCampusBZone(zone) {
-  return zone.id === 2 || /\bcampus\s*b\b|\bzone\s*b\b/i.test(zone.name);
+  return campusKey(zone) === 'B';
 }
 
 export function getZoneCoordinates(zone) {
@@ -103,6 +65,17 @@ export const CarParkMap = ({
   const [showLandmarks, setShowLandmarks] = useState(true);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(null);
+  const [zoom, setZoomLevel] = useState(17);
+
+  // Every zone's bays, placed on the traced lots (computed once per data change).
+  const placementsByZone = useMemo(() => {
+    const map = new Map();
+    zones.forEach((zone) => {
+      const zoneSlots = slots.filter((s) => s.zoneId === zone.id);
+      map.set(zone.id, placeZoneSlots(zone, zoneSlots, getZoneCoordinates(zone)));
+    });
+    return map;
+  }, [zones, slots]);
 
   useEffect(() => {
     if (zones.length > 0 && !zones.some((z) => z.id === activeCampusId)) {
@@ -166,6 +139,7 @@ export const CarParkMap = ({
             tilt: 0,
           });
           mapInstanceRef.current = map;
+          map.addListener?.('zoom_changed', () => setZoomLevel(map.getZoom?.() ?? 17));
           setMapReady(true);
         }
       })
@@ -253,6 +227,7 @@ export const CarParkMap = ({
       const marker = new maps.Marker({
         position,
         map,
+        visible: zoom < BAY_ZOOM,
         clickable: true,
         title: `${zone.name} (${availableCount}/${totalCount} available) - Click to book`,
         zIndex: isActive ? 3 : 2,
@@ -273,16 +248,17 @@ export const CarParkMap = ({
       });
 
       marker.addListener('click', () => {
-        setActiveCampusId(zone.id);
+        focusZone(zone);
         onSelectCampus?.(zone);
       });
 
       markersRef.current.push(marker);
     });
-  }, [zones, slots, activeCampusId, mapReady, onSelectCampus]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zones, slots, activeCampusId, mapReady, onSelectCampus, zoom]);
 
-  // Draw an outlined parking bay for every slot of the active campus,
-  // coloured by status so the map matches the legend.
+  // Draw an outlined parking bay for every slot, on the lots traced from the
+  // satellite imagery, coloured by status so the map matches the legend.
   useEffect(() => {
     const map = mapInstanceRef.current;
     const maps = mapsApiRef.current;
@@ -290,23 +266,19 @@ export const CarParkMap = ({
 
     clearSlotOverlays();
 
-    const activeZone = zones.find((z) => z.id === activeCampusId);
-    if (!activeZone) return;
+    const placements = [...placementsByZone.values()].flat();
 
-    const anchor = getZoneCoordinates(activeZone);
-    const zoneSlots = slots.filter((s) => s.zoneId === activeZone.id);
-
-    zoneSlots.forEach((slot) => {
+    placements.forEach(({ slot, path }) => {
       const statusKey = (slot.status || 'available').toLowerCase();
       const style = SLOT_STATUS_STYLE[statusKey] || SLOT_STATUS_STYLE.available;
 
       const polygon = new maps.Polygon({
-        paths: slotPolygonPath(anchor, slot),
+        paths: path,
         strokeColor: style.stroke,
         strokeOpacity: 1,
         strokeWeight: 2,
         fillColor: style.fill,
-        fillOpacity: 0.3,
+        fillOpacity: 0.45,
         map,
         clickable: true,
         zIndex: 5,
@@ -315,15 +287,45 @@ export const CarParkMap = ({
       polygon.addListener('click', () => setSelectedSlot(slot));
       slotOverlaysRef.current.push(polygon);
     });
-  }, [slots, zones, activeCampusId, mapReady]);
+  }, [placementsByZone, mapReady]);
 
-  const handleFocusCampus = (zone) => {
+  /** Selects a campus and zooms the map so all of its bays fill the view. */
+  function focusZone(zone) {
     setActiveCampusId(zone.id);
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.panTo(getZoneCoordinates(zone));
-      mapInstanceRef.current.setZoom(18);
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const bounds = placementBounds(placementsByZone.get(zone.id) || []);
+    if (bounds && map.fitBounds) {
+      map.fitBounds(bounds, 48);
+      // Never stop short of the zoom where bays are big enough to tap.
+      mapsApiRef.current?.event?.addListenerOnce?.(map, 'idle', () => {
+        if ((map.getZoom?.() ?? BAY_ZOOM) < BAY_ZOOM) map.setZoom(BAY_ZOOM);
+      });
+    } else {
+      map.panTo(getZoneCoordinates(zone));
+      map.setZoom(BAY_ZOOM);
     }
-  };
+  }
+  const handleFocusCampus = focusZone;
+
+  // Open on the first campus's bays rather than a zoomed-out overview.
+  const initialFocusDone = useRef(false);
+  useEffect(() => {
+    if (!mapReady || initialFocusDone.current || zones.length === 0) return;
+    const zone = zones.find((z) => z.id === activeCampusId) || zones[0];
+    if (!(placementsByZone.get(zone.id) || []).length) return;
+    initialFocusDone.current = true;
+    // Fit once the map has laid itself out; fitting earlier is ignored.
+    const event = mapsApiRef.current?.event;
+    if (event?.addListenerOnce) {
+      event.addListenerOnce(mapInstanceRef.current, 'idle', () => focusZone(zone));
+    } else {
+      focusZone(zone);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, placementsByZone]);
+
+  const activeZone = zones.find((z) => z.id === activeCampusId);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
@@ -400,6 +402,11 @@ export const CarParkMap = ({
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+          {activeZone && (
+            <Button variant="outline" size="sm" icon="info" onClick={() => navigate(`/zones/${activeZone.id}`)}>
+              Zone details
+            </Button>
+          )}
           <button
             type="button"
             onClick={() => setShowLandmarks((prev) => !prev)}
