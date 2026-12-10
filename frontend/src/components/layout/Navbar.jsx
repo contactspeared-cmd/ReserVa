@@ -4,7 +4,6 @@ import { useAuth } from '../../context/AuthContext';
 import { Logo } from '../common/Logo';
 import { Button } from '../common/Button';
 import { Icon } from '../common/Icon';
-import { Modal } from '../common/Modal';
 import { NotificationBell } from './NotificationBell';
 import { getStoredTheme, applyTheme } from '../../utils/theme';
 
@@ -24,28 +23,12 @@ const menuItemStyle = {
   textAlign: 'left',
 };
 
-const themeOptionStyle = (isSelected) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: '8px',
-  padding: '18px 12px',
-  borderRadius: '12px',
-  cursor: 'pointer',
-  fontSize: '13px',
-  fontWeight: 700,
-  color: 'var(--color-text)',
-  background: isSelected ? 'var(--color-primary-tint)' : 'var(--color-surface)',
-  border: isSelected ? '2px solid var(--color-primary)' : '1px solid var(--color-border)',
-});
-
 export const Navbar = () => {
   const { user, logout, isAdmin, isStaff } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [themeModalOpen, setThemeModalOpen] = useState(false);
   const [theme, setTheme] = useState(getStoredTheme);
   const menuRef = useRef(null);
 
@@ -192,8 +175,7 @@ export const Navbar = () => {
                     role="menuitem"
                     style={menuItemStyle}
                     onClick={() => {
-                      setMenuOpen(false);
-                      setThemeModalOpen(true);
+                      setTheme((current) => (current === 'dark' ? 'light' : 'dark'));
                     }}
                   >
                     <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
@@ -231,37 +213,6 @@ export const Navbar = () => {
           )}
         </div>
       </div>
-
-      <Modal
-        isOpen={themeModalOpen}
-        onClose={() => setThemeModalOpen(false)}
-        title="Appearance"
-        subtitle="Choose how ReserVa looks on this device"
-        maxWidth="sm"
-        footer={
-          <Button variant="primary" onClick={() => setThemeModalOpen(false)}>
-            Done
-          </Button>
-        }
-      >
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          {[
-            { id: 'light', label: 'Light', icon: 'sun' },
-            { id: 'dark', label: 'Dark', icon: 'moon' },
-          ].map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={theme === option.id}
-              onClick={() => setTheme(option.id)}
-              style={themeOptionStyle(theme === option.id)}
-            >
-              <Icon name={option.icon} size={26} />
-              <span>{option.label}</span>
-            </button>
-          ))}
-        </div>
-      </Modal>
     </header>
   );
 };

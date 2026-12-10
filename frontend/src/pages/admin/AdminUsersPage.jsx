@@ -298,7 +298,7 @@ export const AdminUsersPage = () => {
               <Badge status={detailUser.status === 'active' ? 'Verified' : 'Rejected'} />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
               <div>
                 <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>System Role</span>
                 <span style={{ fontWeight: 600, textTransform: 'uppercase', color: ROLE_STYLES[detailUser.role]?.color || 'var(--color-text)' }}>{detailUser.role}</span>

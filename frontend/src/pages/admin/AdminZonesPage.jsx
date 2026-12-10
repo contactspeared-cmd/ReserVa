@@ -164,7 +164,7 @@ export const AdminZonesPage = () => {
               }
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '8px', fontSize: '12px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', padding: '12px', borderRadius: '12px', background: '#FAFAFA' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px', padding: '12px', borderRadius: '12px', background: '#FAFAFA' }}>
                   <div>
                     <span style={{ color: 'var(--color-text-muted)', display: 'block' }}>Total Capacity</span>
                     <span style={{ fontSize: '16px', fontWeight: 900, color: 'var(--color-text)' }}>{z.capacity} slots</span>
@@ -239,7 +239,7 @@ export const AdminZonesPage = () => {
             onChange={(e) => setLocation(e.target.value)}
             required
           />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
             <Input
               label="Capacity (Slots)"
               type="number"
@@ -306,7 +306,7 @@ export const AdminZonesPage = () => {
             onChange={(e) => setLocation(e.target.value)}
             required
           />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
             <Input
               label="Capacity"
               type="number"

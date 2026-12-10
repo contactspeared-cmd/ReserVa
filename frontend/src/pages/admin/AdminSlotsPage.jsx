@@ -393,7 +393,7 @@ export const AdminSlotsPage = () => {
             onChange={(e) => setBulkPrefix(e.target.value)}
             required
           />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
             <Input
               label="Start Number"
               type="number"
@@ -455,7 +455,7 @@ export const AdminSlotsPage = () => {
               { value: 'pwd', label: 'PWD Designated' },
             ]}
           />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
             <Input
               label="Layout Row"
               type="number"
