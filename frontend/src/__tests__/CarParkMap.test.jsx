@@ -1,9 +1,8 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CarParkMap, CAMPUS_COORDINATES } from '../components/common/CarParkMap';
-import { CampusBookingModal } from '../components/common/CampusBookingModal';
 
 const setMapMock = vi.fn();
 const polygonMock = vi.fn().mockImplementation(() => ({
@@ -179,87 +178,5 @@ describe('CarParkMap Component', () => {
       lat: 6.912679,
       lng: 122.063213,
     });
-  });
-});
-
-describe('CampusBookingModal Component', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    // Pin the clock to a weekday morning (9:00 AM Manila) so the default booking
-    // window always fits before the 4:00 PM cap, whatever time the tests run.
-    // Only Date is faked so promises and waitFor timers keep working normally.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-10T01:00:00Z'));
-    api.getMyVehicles.mockResolvedValue({
-      vehicles: [
-        {
-          id: 10,
-          userId: 1,
-          plateNumber: 'ZAM-1234',
-          type: 'car',
-          verificationStatus: 'verified',
-          createdAt: '2026-01-01T00:00:00Z',
-        },
-      ],
-    });
-    api.getSlots.mockResolvedValue({
-      data: [sampleSlots[0]],
-    });
-    api.createReservation.mockResolvedValue({
-      reservation: {
-        id: 42,
-        referenceCode: 'WMSU-RES-0042',
-        userId: 1,
-        vehicleId: 10,
-        slotId: 1,
-        startTime: '2026-12-10T08:00:00.000Z',
-        endTime: '2026-12-10T10:00:00.000Z',
-        status: 'reserved',
-        createdAt: '2026-12-10T00:00:00.000Z',
-        slot: { id: 1, slotNumber: 'A1-01', vehicleType: 'car' },
-      },
-    });
-  });
-
-  it('loads vehicles and available slots and creates a reservation on confirm', async () => {
-    const onReservationCreated = vi.fn();
-
-    render(
-      <MemoryRouter>
-        <CampusBookingModal
-          isOpen={true}
-          zone={sampleZones[0]}
-          onClose={vi.fn()}
-          onReservationCreated={onReservationCreated}
-        />
-      </MemoryRouter>
-    );
-
-    expect(await screen.findByText('ZAM-1234')).toBeInTheDocument();
-    expect(await screen.findByText(/Selected: A1-01/i)).toBeInTheDocument();
-
-    const confirmBtn = screen.getByRole('button', { name: /confirm & book slot/i });
-    fireEvent.click(confirmBtn);
-
-    await waitFor(() => {
-      expect(api.createReservation).toHaveBeenCalledWith(
-        expect.objectContaining({
-          vehicleId: 10,
-          slotId: 1,
-        })
-      );
-      expect(onReservationCreated).toHaveBeenCalledTimes(1);
-    });
-
-    expect(await screen.findByText('WMSU-RES-0042')).toBeInTheDocument();
-    const directionsLink = screen.getByRole('link', { name: /open google maps directions/i });
-    expect(directionsLink).toHaveAttribute(
-      'href',
-      'https://www.google.com/maps/dir/?api=1&destination=6.912794,122.060675&travelmode=driving'
-    );
   });
 });

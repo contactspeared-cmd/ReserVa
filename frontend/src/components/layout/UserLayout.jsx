@@ -1,18 +1,10 @@
 import React from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Navbar } from './Navbar';
+import { Navbar, USER_NAV, isUserNavActive } from './Navbar';
 import { Icon } from '../common/Icon';
 
 export const UserLayout = () => {
   const location = useLocation();
-
-  const mobileTabs = [
-    { to: '/zones', label: 'Zones', icon: 'map' },
-    { to: '/slots', label: 'Slots', icon: 'grid' },
-    { to: '/reserve', label: 'Reserve', icon: 'ticket' },
-    { to: '/my-reservations', label: 'Bookings', icon: 'calendar' },
-    { to: '/vehicles', label: 'Vehicles', icon: 'car' },
-  ];
 
   return (
     <div className="res-app-container">
@@ -26,23 +18,23 @@ export const UserLayout = () => {
       </main>
 
       <footer className="res-user-footer">
-        <p>© 2026 Western Mindanao State University · WMSU ReserVa Campus Parking</p>
-        <p className="res-user-footer__meta">
-          Baliwasan, Zamboanga City, Philippines · Fighting Crimsons
-        </p>
+        <div className="res-user-footer__inner">
+          <span>© {new Date().getFullYear()} Western Mindanao State University · ReserVa campus parking</span>
+          <nav className="res-user-footer__links" aria-label="Footer">
+            <Link to="/help">Help and parking rules</Link>
+            <Link to="/terms">Terms of use</Link>
+            <Link to="/privacy">Privacy</Link>
+          </nav>
+        </div>
       </footer>
 
-      <nav className="res-user-bottomnav">
-        {mobileTabs.map((tab) => {
-          const isActive = location.pathname === tab.to;
+      <nav className="res-user-bottomnav" aria-label="Main">
+        {USER_NAV.map((tab) => {
+          const active = isUserNavActive(location.pathname, tab.to);
           return (
-            <Link
-              key={tab.to}
-              to={tab.to}
-              className={`res-bottomnav-item ${isActive ? 'res-bottomnav-item--active' : ''}`}
-            >
-              <Icon name={tab.icon} size={20} />
-              <span>{tab.label}</span>
+            <Link key={tab.to} to={tab.to} aria-current={active ? 'page' : undefined} className={`res-bottomnav-item ${active ? 'res-bottomnav-item--active' : ''}`}>
+              <Icon name={tab.icon} size={21} />
+              <span>{tab.label === 'Find parking' ? 'Find' : tab.label === 'My bookings' ? 'Bookings' : tab.label}</span>
             </Link>
           );
         })}

@@ -1,7 +1,6 @@
 import prisma from '../prisma.js';
 import { emitNotification } from './socketService.js';
-
-export const OFFER_TTL_MINUTES = 20;
+import { BUSINESS_RULES } from '../config/constants.js';
 
 /**
  * A vehicle can park in a slot when the slot's vehicle type matches.
@@ -27,7 +26,7 @@ async function hasConflictingReservation(slotId, startTime, endTime) {
 }
 
 async function createOffer(preBooking, slot) {
-  const expiresAt = new Date(Date.now() + OFFER_TTL_MINUTES * 60 * 1000);
+  const expiresAt = new Date(Date.now() + BUSINESS_RULES.WAITLIST_OFFER_MINUTES * 60 * 1000);
   const payload = JSON.stringify({
     preBookingId: preBooking.id,
     slotId: slot.id,

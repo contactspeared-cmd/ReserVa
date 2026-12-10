@@ -1,13 +1,47 @@
 import { Router } from 'express';
-import { getDashboard, getUsersAdmin, updateUserStatusAdmin, updateUserStatusSchema, updateUserRoleAdmin, updateUserRoleSchema } from '../controllers/adminController.js';
-import { getVehiclesAdmin, verifyVehicle, verifyVehicleSchema } from '../controllers/vehicleController.js';
+import {
+  getDashboard,
+  getUsersAdmin,
+  updateUserStatusAdmin,
+  updateUserStatusSchema,
+  updateUserRoleAdmin,
+  updateUserRoleSchema,
+  usersQuerySchema,
+} from '../controllers/adminController.js';
+import {
+  getVehiclesAdmin,
+  verifyVehicle,
+  verifyVehicleSchema,
+  bulkVerifyVehicles,
+  bulkVerifySchema,
+  adminVehiclesQuerySchema,
+} from '../controllers/vehicleController.js';
 import {
   getReservationsAdmin,
+  exportReservationsCsv,
   updateReservationStatusAdmin,
   updateReservationStatusSchema,
+  adminReservationsQuerySchema,
 } from '../controllers/reservationController.js';
+import {
+  getAuditLogs,
+  auditQuerySchema,
+  getSettings,
+  updateSettings,
+  updateSettingsSchema,
+  getReports,
+  reportsQuerySchema,
+  getAnnouncements,
+  sendAnnouncement,
+  announcementSchema,
+  getWaitlist,
+  cancelWaitlistEntry,
+  waitlistQuerySchema,
+  createUserAdmin,
+  createUserSchema,
+} from '../controllers/adminToolsController.js';
 import { requireAuth, requireAdmin } from '../middleware/authGuard.js';
-import { validateBody } from '../middleware/validate.js';
+import { validateBody, validateQuery } from '../middleware/validate.js';
 
 const router = Router();
 
@@ -15,14 +49,30 @@ router.use(requireAuth, requireAdmin);
 
 router.get('/dashboard', getDashboard);
 
-router.get('/vehicles', getVehiclesAdmin);
+router.get('/vehicles', validateQuery(adminVehiclesQuerySchema), getVehiclesAdmin);
+router.post('/vehicles/bulk-verify', validateBody(bulkVerifySchema), bulkVerifyVehicles);
 router.patch('/vehicles/:id/verify', validateBody(verifyVehicleSchema), verifyVehicle);
 
-router.get('/reservations', getReservationsAdmin);
+router.get('/reservations', validateQuery(adminReservationsQuerySchema), getReservationsAdmin);
+router.get('/reservations/export', validateQuery(adminReservationsQuerySchema), exportReservationsCsv);
 router.patch('/reservations/:id/status', validateBody(updateReservationStatusSchema), updateReservationStatusAdmin);
 
-router.get('/users', getUsersAdmin);
+router.get('/users', validateQuery(usersQuerySchema), getUsersAdmin);
+router.post('/users', validateBody(createUserSchema), createUserAdmin);
 router.patch('/users/:id/status', validateBody(updateUserStatusSchema), updateUserStatusAdmin);
 router.patch('/users/:id/role', validateBody(updateUserRoleSchema), updateUserRoleAdmin);
+
+router.get('/waitlist', validateQuery(waitlistQuerySchema), getWaitlist);
+router.patch('/waitlist/:id/cancel', cancelWaitlistEntry);
+
+router.get('/audit-logs', validateQuery(auditQuerySchema), getAuditLogs);
+
+router.get('/settings', getSettings);
+router.patch('/settings', validateBody(updateSettingsSchema), updateSettings);
+
+router.get('/reports', validateQuery(reportsQuerySchema), getReports);
+
+router.get('/announcements', getAnnouncements);
+router.post('/announcements', validateBody(announcementSchema), sendAnnouncement);
 
 export default router;

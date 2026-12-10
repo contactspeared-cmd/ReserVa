@@ -1,30 +1,36 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Icon } from './Icon';
 
+/** Native select with label and chevron. Pass `label` or `aria-label`. */
 export const Select = ({
   label,
   error,
   helperText,
   options,
   className = '',
+  groupClassName = '',
   id,
+  optional,
   ...props
 }) => {
-  const selectId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
+  const autoId = useId();
+  const selectId = id || autoId;
+  const msgId = `${selectId}-msg`;
 
   return (
-    <div className="res-form-group">
+    <div className={`res-form-group ${groupClassName}`.trim()}>
       {label && (
         <label htmlFor={selectId} className="res-label">
           {label}
+          {optional && <span className="res-label__optional"> (optional)</span>}
         </label>
       )}
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+      <div className="res-field">
         <select
           id={selectId}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error && selectId ? `${selectId}-error` : undefined}
-          className={`res-select-field ${error ? 'res-input-field--error' : ''} ${className}`}
+          aria-invalid={error ? 'true' : undefined}
+          aria-describedby={error || helperText ? msgId : undefined}
+          className={`res-select-field ${error ? 'res-input-field--error' : ''} ${className}`.trim()}
           {...props}
         >
           {options.map((opt) => (
@@ -33,12 +39,21 @@ export const Select = ({
             </option>
           ))}
         </select>
-        <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
+        <span className="res-field__icon res-field__icon--right">
           <Icon name="chevronDown" size={16} />
-        </div>
+        </span>
       </div>
-      {error && <p id={selectId ? `${selectId}-error` : undefined} className="res-error-text">{error}</p>}
-      {helperText && !error && <p className="res-helper-text">{helperText}</p>}
+      {error ? (
+        <p id={msgId} className="res-error-text" role="alert">
+          {error}
+        </p>
+      ) : (
+        helperText && (
+          <p id={msgId} className="res-helper-text">
+            {helperText}
+          </p>
+        )
+      )}
     </div>
   );
 };

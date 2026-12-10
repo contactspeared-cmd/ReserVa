@@ -1,9 +1,23 @@
 import { z } from 'zod';
 import prisma from '../prisma.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
+import { audit, actorName } from '../services/auditService.js';
+import { notifyUser } from '../services/notificationService.js';
+import { countSlots } from '../utils/slotStats.js';
+import { manilaDayRange, manilaMonthStart } from '../utils/time.js';
+
+export const usersQuerySchema = z.object({
+  role: z.enum(['all', 'user', 'staff', 'admin']).optional(),
+  memberType: z.string().trim().max(30).optional(),
+  status: z.enum(['all', 'active', 'suspended']).optional(),
+  search: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().positive().max(200).default(25),
+});
 
 export const updateUserStatusSchema = z.object({
   status: z.enum(['active', 'suspended']),
+  reason: z.string().trim().max(200).optional(),
 });
 
 export const updateUserRoleSchema = z.object({
@@ -14,9 +28,9 @@ export const updateUserRoleSchema = z.object({
 export async function getDashboard(_req, res, next) {
   try {
     const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const { start: todayStart } = manilaDayRange();
     const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthStart = manilaMonthStart(now);
 
     const [totalSlots, availableSlots, occupiedSlots, reservedSlots, maintenanceSlots] = await Promise.all([
       prisma.slot.count(),
@@ -30,12 +44,11 @@ export async function getDashboard(_req, res, next) {
       where: { verificationStatus: 'pending' },
     });
 
-    const expiredTodayCount = await prisma.reservation.count({
-      where: {
-        status: 'expired',
-        updatedAt: { gte: todayStart },
-      },
-    });
+    const [expiredTodayCount, noShowsToday, activeReservations] = await Promise.all([
+      prisma.reservation.count({ where: { status: 'expired', updatedAt: { gte: todayStart } } }),
+      prisma.reservation.count({ where: { status: 'no_show', updatedAt: { gte: todayStart } } }),
+      prisma.reservation.count({ where: { status: { in: ['reserved', 'occupied'] } } }),
+    ]);
 
     const [dailyParkings, weeklyParkings, monthlyParkings] = await Promise.all([
       prisma.reservation.count({ where: { startTime: { gte: todayStart } } }),
@@ -51,16 +64,21 @@ export async function getDashboard(_req, res, next) {
       },
     });
 
-    const zoneStats = zones.map((z) => ({
-      id: z.id,
-      name: z.name,
-      location: z.location,
-      capacity: z.capacity,
-      totalSlots: z.slots.length,
-      occupiedSlots: z.slots.filter((s) => s.status === 'occupied').length,
-      reservedSlots: z.slots.filter((s) => s.status === 'reserved').length,
-      availableSlots: z.slots.filter((s) => s.status === 'available').length,
-    }));
+    const zoneStats = zones.map((z) => {
+      const stats = countSlots(z.slots);
+      return {
+        id: z.id,
+        name: z.name,
+        location: z.location,
+        capacity: z.capacity,
+        status: z.status,
+        totalSlots: stats.total,
+        occupiedSlots: stats.occupied,
+        reservedSlots: stats.reserved,
+        availableSlots: stats.available,
+        maintenanceSlots: stats.maintenance,
+      };
+    });
 
     const recentReservations = await prisma.reservation.findMany({
       take: 6,
@@ -106,6 +124,8 @@ export async function getDashboard(_req, res, next) {
         maintenanceSlots,
         pendingVehiclesCount,
         expiredTodayCount,
+        noShowsToday,
+        activeReservations,
         staffCount: staffUsers.length,
         totalUsers,
         waitingPreBookings,
@@ -144,7 +164,8 @@ export async function getUsersAdmin(req, res, next) {
       ];
     }
 
-    const users = await prisma.user.findMany({
+    const { page, pageSize } = req.query;
+    const [users, total, roleCounts] = await Promise.all([prisma.user.findMany({
       where,
       select: {
         id: true,
@@ -170,9 +191,26 @@ export async function getUsersAdmin(req, res, next) {
         },
       },
       orderBy: { createdAt: 'desc' },
-    });
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.user.count({ where }),
+    prisma.user.groupBy({ by: ['role'], _count: { _all: true } }),
+    ]);
 
-    res.json({ success: true, count: users.length, users });
+    const counts = { all: 0, user: 0, staff: 0, admin: 0 };
+    for (const g of roleCounts) {
+      counts[g.role] = g._count._all;
+      counts.all += g._count._all;
+    }
+
+    res.json({
+      success: true,
+      count: users.length,
+      users,
+      counts,
+      pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
+    });
   } catch (err) {
     next(err);
   }
@@ -185,7 +223,7 @@ export async function updateUserStatusAdmin(req, res, next) {
       res.status(400).json({ success: false, message: 'Invalid user ID.' });
       return;
     }
-    const { status } = req.body;
+    const { status, reason } = req.body;
     const adminId = req.user.id;
 
     if (targetUserId === adminId) {
@@ -199,19 +237,28 @@ export async function updateUserStatusAdmin(req, res, next) {
       return;
     }
 
+    const suspendedReason = status === 'suspended' ? reason?.trim() || 'Suspended by the campus parking office.' : null;
+
     const updated = await prisma.user.update({
       where: { id: targetUserId },
-      data: { status },
-      select: { id: true, fullName: true, email: true, status: true },
+      data: { status, suspendedReason },
+      select: { id: true, fullName: true, email: true, status: true, suspendedReason: true },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        action: `USER_${status.toUpperCase()}`,
-        details: `Administrator ${req.user.fullName} marked user ${user.fullName} (${user.email}) as ${status}.`,
-        performedBy: adminId,
-      },
-    });
+    if (status === 'suspended') {
+      await notifyUser(targetUserId, {
+        type: 'account_suspended',
+        title: 'Your account was suspended',
+        message: suspendedReason,
+      }).catch((err) => console.error('[Admin] Failed to notify suspended user:', err.message));
+    }
+
+    await audit(
+      req.user,
+      `USER_${status.toUpperCase()}`,
+      `${actorName(req.user)} marked ${user.fullName} (${user.email}) as ${status}${suspendedReason ? `: ${suspendedReason}` : ''}.`,
+      { entityType: 'user', entityId: targetUserId }
+    );
 
     res.json({
       success: true,
@@ -245,8 +292,8 @@ export async function updateUserRoleAdmin(req, res, next) {
     }
 
     let assignedZoneId = null;
-    if (role === 'staff') {
-      if (!zoneId) {
+    if (role === 'staff' || (role === 'admin' && zoneId)) {
+      if (role === 'staff' && !zoneId) {
         res.status(400).json({
           success: false,
           message: 'Staff accounts must be assigned to a parking zone.',
@@ -263,7 +310,7 @@ export async function updateUserRoleAdmin(req, res, next) {
 
     const updated = await prisma.user.update({
       where: { id: targetUserId },
-      data: { role, memberType: role, assignedZoneId },
+      data: { role, assignedZoneId },
       select: {
         id: true,
         fullName: true,
@@ -274,15 +321,14 @@ export async function updateUserRoleAdmin(req, res, next) {
       },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        action: 'USER_ROLE_UPDATED',
-        details: `Administrator ${req.user.fullName} changed ${user.fullName} (${user.email}) role from ${user.role} to ${role}${
-          updated.assignedZone ? ` (zone: ${updated.assignedZone.name})` : ''
-        }.`,
-        performedBy: req.user.id,
-      },
-    });
+    await audit(
+      req.user,
+      'USER_ROLE_UPDATED',
+      `${actorName(req.user)} changed ${user.fullName} (${user.email}) role from ${user.role} to ${role}${
+        updated.assignedZone ? ` (zone: ${updated.assignedZone.name})` : ''
+      }.`,
+      { entityType: 'user', entityId: targetUserId }
+    );
 
     res.json({
       success: true,

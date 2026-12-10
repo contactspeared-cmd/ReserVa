@@ -44,8 +44,8 @@ describe('Button Component - WCAG 44px Touch Target & States', () => {
     render(<Button isLoading>Submitting</Button>);
     const btn = screen.getByRole('button');
     expect(btn).toBeDisabled();
-    expect(btn).toHaveClass('res-btn--loading');
-    const spinner = btn.querySelector('.res-btn__spinner');
+    expect(btn).toHaveAttribute('aria-busy', 'true');
+    const spinner = btn.querySelector('.res-spinner');
     expect(spinner).toBeInTheDocument();
   });
 
@@ -55,8 +55,8 @@ describe('Button Component - WCAG 44px Touch Target & States', () => {
     expect(btn).toHaveClass('res-btn--lg');
   });
 
-  it('renders pill modifier by default', () => {
-    render(<Button>Pill Default</Button>);
+  it('renders pill modifier when requested', () => {
+    render(<Button pill>Pill Default</Button>);
     const btn = screen.getByRole('button', { name: /Pill Default/i });
     expect(btn).toHaveClass('res-btn--pill');
   });

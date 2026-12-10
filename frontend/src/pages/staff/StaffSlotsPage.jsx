@@ -1,186 +1,129 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../services/api';
-import { Table } from '../../components/common/Table';
-import { Badge } from '../../components/common/Badge';
-import { Button } from '../../components/common/Button';
-import { Icon } from '../../components/common/Icon';
-import { Toast } from '../../components/common/Toast';
+import { PageHeader } from '../../components/common/PageHeader';
+import { ErrorState, EmptyState } from '../../components/common/EmptyState';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { SlotsTable } from '../../components/console/SlotsTable';
+import { SlotFilters } from '../../components/console/SlotFilters';
+import { OccupancyMeter } from '../../components/console/OccupancyMeter';
+import { useStaffScope } from '../../context/StaffScopeContext';
+import { useToast } from '../../context/ToastContext';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
+
+const INITIAL = { search: '', status: 'all', vehicleType: 'all' };
+
+function countByStatus(slots) {
+  const stats = { total: slots.length, available: 0, reserved: 0, occupied: 0, maintenance: 0 };
+  slots.forEach((s) => {
+    if (s.status in stats) stats[s.status] += 1;
+  });
+  return stats;
+}
 
 export const StaffSlotsPage = () => {
+  const toast = useToast();
+  const { scope, zoneId, ready } = useStaffScope();
+  const [filters, setFilters] = useState(INITIAL);
+  const search = useDebouncedValue(filters.search.trim(), 300);
   const [slots, setSlots] = useState([]);
+  const [allSlots, setAllSlots] = useState([]);
+  const [zone, setZone] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
+  const [error, setError] = useState(null);
+  const [target, setTarget] = useState(null);
+  const [busyId, setBusyId] = useState(null);
 
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('all');
-  const [vehicleType, setVehicleType] = useState('all');
-
-  const [targetSlot, setTargetSlot] = useState(null);
-  const [isUpdating, setIsUpdating] = useState(false);
-  const [toastMessage, setToastMessage] = useState(null);
-  const [toastType, setToastType] = useState('success');
-
-  const fetchSlots = async () => {
-    try {
-      setIsLoading(true);
-      setLoadError(null);
-      const params = {};
-      if (search.trim()) params.search = search.trim();
-      if (status !== 'all') params.status = status;
-      if (vehicleType !== 'all') params.vehicleType = vehicleType;
-      const res = await api.getStaffSlots(params);
-      setSlots(res.slots);
-    } catch (err) {
-      setLoadError(err.message || 'Failed to load slots for your zone.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const load = useCallback(
+    async ({ quiet } = {}) => {
+      if (!ready) return;
+      if (!quiet) setIsLoading(true);
+      try {
+        setError(null);
+        const [filtered, everything] = await Promise.all([
+          api.getStaffSlots({ ...scope, status: filters.status, vehicleType: filters.vehicleType, search }),
+          api.getStaffSlots(scope),
+        ]);
+        setSlots(filtered.slots);
+        setAllSlots(everything.slots);
+        setZone(filtered.zone);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ready, zoneId, filters.status, filters.vehicleType, search]
+  );
 
   useEffect(() => {
-    fetchSlots();
-  }, [status, vehicleType]);
+    load();
+  }, [load]);
+  useLiveRefresh(['slot:updated', 'reservation:changed'], () => load({ quiet: true }));
 
-  const confirmToggleSlot = async () => {
-    if (!targetSlot) return;
-    const nextStatus = targetSlot.status === 'maintenance' ? 'available' : 'maintenance';
-    setIsUpdating(true);
+  const toggle = async () => {
+    const slot = target;
+    const next = slot.status === 'maintenance' ? 'available' : 'maintenance';
+    setBusyId(slot.id);
     try {
-      const res = await api.updateStaffSlot(targetSlot.id, { status: nextStatus });
-      setToastType('success');
-      setToastMessage(res.message);
-      setTargetSlot(null);
-      await fetchSlots();
+      const res = await api.updateStaffSlot(slot.id, { status: next }, scope);
+      toast.success(res.message);
+      setTarget(null);
+      await load({ quiet: true });
     } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to update slot.');
+      toast.error(err.message);
     } finally {
-      setIsUpdating(false);
+      setBusyId(null);
     }
   };
 
+  const hasFilters = filters.search || filters.status !== 'all' || filters.vehicleType !== 'all';
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div>
-        <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>Slot Management</h1>
-        <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-          Monitor and update the slots in your assigned parking zone
-        </p>
-      </div>
-
-      <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '16px', boxShadow: 'var(--shadow-card)' }}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            fetchSlots();
-          }}
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}
-        >
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-            <div style={{ position: 'absolute', left: '12px', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}>
-              <Icon name="search" size={16} />
-            </div>
-            <input
-              type="search"
-              className="res-input-field"
-              placeholder="Search slot number..."
-              aria-label="Search slots"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ paddingLeft: '36px' }}
-            />
-          </div>
-
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-            <select className="res-select-field" aria-label="Filter slots by status" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="all">All Statuses</option>
-              <option value="available">Available</option>
-              <option value="reserved">Reserved</option>
-              <option value="occupied">Occupied</option>
-              <option value="maintenance">Maintenance</option>
-            </select>
-            <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
-              <Icon name="chevronDown" size={16} />
-            </div>
-          </div>
-
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-            <select className="res-select-field" aria-label="Filter slots by vehicle type" value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
-              <option value="all">All Vehicle Types</option>
-              <option value="car">Car</option>
-              <option value="motorcycle">Motorcycle</option>
-              <option value="pwd">PWD Designated</option>
-            </select>
-            <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
-              <Icon name="chevronDown" size={16} />
-            </div>
-          </div>
-        </form>
-      </div>
-
-      {loadError && (
-        <div role="alert" style={{ borderRadius: '12px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '12px 16px', fontSize: '12px', color: 'var(--color-primary-dark)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Icon name="warning" size={16} />
-            <span>{loadError}</span>
-          </span>
-          <Button variant="outline" size="sm" onClick={fetchSlots}>Retry</Button>
-        </div>
-      )}
-
-      <Table
-        isLoading={isLoading}
-        columns={[
-          { key: 'slotNumber', header: 'Slot Number' },
-          {
-            key: 'vehicleType',
-            header: 'Designated Type',
-            render: (s) => (
-              <span style={{ textTransform: 'capitalize', fontWeight: 500 }}>
-                {s.vehicleType === 'pwd' ? 'Car (PWD ♿)' : s.vehicleType}
-              </span>
-            ),
-          },
-          { key: 'status', header: 'Live Status', render: (s) => <Badge status={s.status} /> },
-          {
-            key: 'actions',
-            header: 'Maintenance Control',
-            render: (s) => (
-              <Button
-                variant={s.status === 'maintenance' ? 'primary' : 'outline'}
-                size="sm"
-                icon={s.status === 'maintenance' ? 'check' : 'warning'}
-                onClick={() => setTargetSlot(s)}
-              >
-                {s.status === 'maintenance' ? 'Restore to Available' : 'Set Maintenance'}
-              </Button>
-            ),
-          },
-        ]}
-        data={slots}
-        keyExtractor={(s) => String(s.id)}
-        emptyMessage="No slots matched your filters."
+    <div className="res-page">
+      <PageHeader
+        title="Slots"
+        description={zone ? `${zone.name}. Close a bay for maintenance when it can't be used; reopen it when it's clear.` : 'Bays in your zone.'}
       />
+
+      {allSlots.length > 0 && <OccupancyMeter stats={countByStatus(allSlots)} />}
+
+      <SlotFilters filters={filters} onChange={setFilters} />
+
+      {error ? (
+        <ErrorState message={error} onRetry={() => load()} />
+      ) : (
+        <SlotsTable
+          rows={slots}
+          isLoading={isLoading}
+          busyId={busyId}
+          onToggleMaintenance={setTarget}
+          empty={
+            <EmptyState
+              icon="car"
+              title={hasFilters ? 'No slots match these filters' : 'This zone has no slots yet'}
+              description={hasFilters ? 'Clear the filters to see every bay.' : 'An administrator adds slots from the Slots page.'}
+              actionLabel={hasFilters ? 'Clear filters' : undefined}
+              onAction={() => setFilters(INITIAL)}
+            />
+          }
+        />
+      )}
 
       <ConfirmModal
-        isOpen={!!targetSlot}
-        onClose={() => setTargetSlot(null)}
-        onConfirm={confirmToggleSlot}
-        title={targetSlot?.status === 'maintenance' ? 'Restore Slot' : 'Set Slot to Maintenance'}
+        isOpen={Boolean(target)}
+        onClose={() => setTarget(null)}
+        onConfirm={toggle}
+        isLoading={Boolean(busyId)}
+        title={target?.status === 'maintenance' ? `Reopen slot ${target?.slotNumber}?` : `Close slot ${target?.slotNumber} for maintenance?`}
         message={
-          targetSlot?.status === 'maintenance'
-            ? <>Restore slot <strong>{targetSlot?.slotNumber}</strong> to the available pool?</>
-            : <>Take slot <strong>{targetSlot?.slotNumber}</strong> out of service for maintenance? It cannot be booked until restored.</>
+          target?.status === 'maintenance'
+            ? 'Drivers will be able to book this bay again.'
+            : 'Drivers won’t be able to book this bay until you reopen it.'
         }
-        confirmLabel={targetSlot?.status === 'maintenance' ? 'Restore Slot' : 'Set Maintenance'}
-        variant={targetSlot?.status === 'maintenance' ? 'primary' : 'danger'}
-        isLoading={isUpdating}
+        confirmLabel={target?.status === 'maintenance' ? 'Reopen slot' : 'Close for maintenance'}
       />
-
-      {toastMessage && (
-        <Toast message={toastMessage} type={toastType} onClose={() => setToastMessage(null)} />
-      )}
     </div>
   );
 };

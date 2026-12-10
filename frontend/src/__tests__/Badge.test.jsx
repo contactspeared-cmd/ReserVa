@@ -47,8 +47,8 @@ describe('Badge Component - Semantic Status Tests', () => {
   });
 
   it('applies base res-badge class to all statuses', () => {
-    render(<Badge status="Expired" />);
-    const badgeText = screen.getByText('Expired');
+    render(<Badge status="expired" />);
+    const badgeText = screen.getByText('Completed');
     expect(badgeText.parentElement).toHaveClass('res-badge');
     expect(badgeText.parentElement).toHaveClass('res-badge--expired');
   });
@@ -60,8 +60,22 @@ describe('Badge Component - Semantic Status Tests', () => {
   });
 
   it('renders Pending status with pending BEM modifier', () => {
-    render(<Badge status="Pending" />);
-    const badgeText = screen.getByText('Pending');
+    render(<Badge status="pending" />);
+    const badgeText = screen.getByText('Pending review');
     expect(badgeText.parentElement).toHaveClass('res-badge--pending');
+  });
+
+  it('labels no-shows and account states honestly', () => {
+    render(<Badge status="no_show" />);
+    expect(screen.getByText('No-show').parentElement).toHaveClass('res-badge--rejected');
+    render(<Badge status="suspended" />);
+    expect(screen.getByText('Suspended')).toBeInTheDocument();
+    render(<Badge status="closed" />);
+    expect(screen.getByText('Closed')).toBeInTheDocument();
+  });
+
+  it('allows a custom label while keeping the status tone', () => {
+    render(<Badge status="available" label="12 free" />);
+    expect(screen.getByText('12 free').parentElement).toHaveClass('res-badge--available');
   });
 });

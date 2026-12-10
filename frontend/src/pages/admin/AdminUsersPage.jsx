@@ -1,406 +1,497 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { Button } from '../../components/common/Button';
+import { useToast } from '../../context/ToastContext';
+import { PageHeader } from '../../components/common/PageHeader';
+import { Tabs } from '../../components/common/Tabs';
 import { Table } from '../../components/common/Table';
 import { Badge } from '../../components/common/Badge';
+import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
-import { Toast } from '../../components/common/Toast';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { Pagination } from '../../components/common/Pagination';
+import { Callout } from '../../components/common/Callout';
+import { ErrorState, EmptyState } from '../../components/common/EmptyState';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { formatDate, initialsOf, ROLE_LABEL } from '../../utils/format';
 
-const ROLE_STYLES = {
-  admin: { color: 'var(--color-primary)', label: 'Administrator' },
-  staff: { color: '#B45309', label: 'Parking Staff' },
-  user: { color: 'var(--color-text-muted)', label: 'Student / Employee' },
-};
+const PAGE_SIZE = 25;
 
 export const AdminUsersPage = () => {
-  const { user: currentUser } = useAuth();
-
-  const [users, setUsers] = useState([]);
-  const [zones, setZones] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const toast = useToast();
+  const { user: me } = useAuth();
   const [role, setRole] = useState('all');
   const [status, setStatus] = useState('all');
+  const [search, setSearch] = useState('');
+  const debounced = useDebouncedValue(search.trim(), 350);
+  const [page, setPage] = useState(1);
 
+  const [rows, setRows] = useState([]);
+  const [counts, setCounts] = useState({});
+  const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [zones, setZones] = useState([]);
+
+  const [detail, setDetail] = useState(null);
+  const [roleEdit, setRoleEdit] = useState(null); // { user, role, zoneId }
   const [statusTarget, setStatusTarget] = useState(null);
-  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
-  const [detailUser, setDetailUser] = useState(null);
+  const [suspendReason, setSuspendReason] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const [roleTarget, setRoleTarget] = useState(null);
-  const [newRole, setNewRole] = useState('user');
-  const [newZoneId, setNewZoneId] = useState('');
-  const [isUpdatingRole, setIsUpdatingRole] = useState(false);
-
-  const [toastMessage, setToastMessage] = useState(null);
-  const [toastType, setToastType] = useState('success');
-
-  const fetchUsers = async () => {
-    try {
-      setIsLoading(true);
-      const params = {};
-      if (search.trim()) params.search = search.trim();
-      if (role !== 'all') params.role = role;
-      if (status !== 'all') params.status = status;
-
-      const res = await api.getAdminUsers(params);
-      setUsers(res.users);
-    } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to fetch users.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const fetchZones = async () => {
-    try {
-      const res = await api.getZones();
-      setZones(res.zones || []);
-    } catch (err) {
-      console.warn('Failed to load zones:', err.message);
-    }
-  };
+  const emptyCreateForm = { firstName: '', lastName: '', email: '', role: 'user', zoneId: '', idNumber: '', college: '', phone: '' };
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState(emptyCreateForm);
+  const [createResult, setCreateResult] = useState(null);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    fetchZones();
+    api.getZones().then((res) => setZones(res.zones || [])).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    fetchUsers();
-  }, [role, status]);
-
-  const confirmToggleStatus = async () => {
-    if (!statusTarget) return;
-    const nextStatus = statusTarget.status === 'active' ? 'suspended' : 'active';
-    setIsUpdatingStatus(true);
-
-    try {
-      const res = await api.updateUserStatus(statusTarget.id, nextStatus);
-      setToastType('success');
-      setToastMessage(res.message);
-      setStatusTarget(null);
-      if (detailUser?.id === statusTarget.id) {
-        setDetailUser(res.user);
+  const load = useCallback(
+    async ({ quiet } = {}) => {
+      if (!quiet) setIsLoading(true);
+      try {
+        setError(null);
+        const res = await api.getAdminUsers({ role, status, search: debounced, page, pageSize: PAGE_SIZE });
+        setRows(res.users);
+        setCounts(res.counts || {});
+        setPagination(res.pagination);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setIsLoading(false);
       }
-      await fetchUsers();
-    } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to update user status.');
-    } finally {
-      setIsUpdatingStatus(false);
-    }
-  };
+    },
+    [role, status, debounced, page]
+  );
 
-  const openRoleModal = (u) => {
-    setRoleTarget(u);
-    setNewRole(u.role || 'user');
-    setNewZoneId(u.assignedZone?.id ? String(u.assignedZone.id) : '');
-  };
+  useEffect(() => {
+    load();
+  }, [load]);
+  useEffect(() => setPage(1), [role, status, debounced]);
 
   const saveRole = async () => {
-    if (!roleTarget) return;
-    if (newRole === 'staff' && !newZoneId) {
-      setToastType('error');
-      setToastMessage('Assign a parking zone for staff accounts.');
-      return;
-    }
-
-    setIsUpdatingRole(true);
+    setBusy(true);
     try {
-      const res = await api.updateUserRole(roleTarget.id, {
-        role: newRole,
-        zoneId: newRole === 'staff' ? Number(newZoneId) : null,
+      const res = await api.updateUserRole(roleEdit.user.id, {
+        role: roleEdit.role,
+        zoneId: roleEdit.zoneId ? Number(roleEdit.zoneId) : null,
       });
-      setToastType('success');
-      setToastMessage(res.message);
-      setRoleTarget(null);
-      if (detailUser?.id === roleTarget.id) {
-        setDetailUser((prev) => ({ ...prev, ...res.user }));
-      }
-      await fetchUsers();
+      toast.success(res.message);
+      setRoleEdit(null);
+      setDetail(null);
+      await load({ quiet: true });
     } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to update user role.');
+      toast.error(err.message);
     } finally {
-      setIsUpdatingRole(false);
+      setBusy(false);
     }
   };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+  const saveStatus = async () => {
+    setBusy(true);
+    const next = statusTarget.status === 'active' ? 'suspended' : 'active';
+    try {
+      const res = await api.updateUserStatus(statusTarget.id, next, next === 'suspended' ? suspendReason.trim() : undefined);
+      toast.success(res.message);
+      setStatusTarget(null);
+      setSuspendReason('');
+      setDetail(null);
+      await load({ quiet: true });
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createAccount = async (e) => {
+    e.preventDefault();
+    setCreating(true);
+    try {
+      const res = await api.createAdminUser({
+        firstName: createForm.firstName.trim(),
+        lastName: createForm.lastName.trim(),
+        email: createForm.email.trim(),
+        role: createForm.role,
+        zoneId: createForm.role !== 'user' && createForm.zoneId ? Number(createForm.zoneId) : null,
+        idNumber: createForm.idNumber.trim() || undefined,
+        college: createForm.college.trim() || undefined,
+        phone: createForm.phone.trim() || undefined,
+      });
+      setCreateResult({ message: res.message, setupLink: res.setupLink });
+      await load({ quiet: true });
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const columns = [
+    {
+      key: 'fullName',
+      header: 'Name',
+      sortable: true,
+      render: (u) => (
+        <div className="res-cluster" style={{ flexWrap: 'nowrap' }}>
+          <span className="res-avatar" aria-hidden="true">{initialsOf(u.fullName)}</span>
+          <div style={{ minWidth: 0 }}>
+            <span className="res-cell-primary res-truncate">
+              {u.fullName}
+              {u.id === me?.id && <span className="res-text-muted"> (you)</span>}
+            </span>
+            <span className="res-cell-secondary res-truncate">{u.email}</span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      sortable: true,
+      render: (u) => (
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>User, Staff & Admin Accounts</h1>
-          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-            Manage account tiers, assign staff to parking zones, and control campus access
-          </p>
+          <span className="res-cell-primary">{ROLE_LABEL[u.role] || u.role}</span>
+          {u.assignedZone && <span className="res-cell-secondary">{u.assignedZone.name}</span>}
         </div>
-        <div style={{ display: 'flex', gap: '10px', fontSize: '11px', fontWeight: 700 }}>
-          <span style={{ padding: '4px 10px', borderRadius: '999px', background: 'var(--color-primary-tint)', color: 'var(--color-primary)' }}>
-            {users.filter((u) => u.role === 'admin').length} admins
-          </span>
-          <span style={{ padding: '4px 10px', borderRadius: '999px', background: '#FEF3C7', color: '#92400E' }}>
-            {users.filter((u) => u.role === 'staff').length} staff
-          </span>
-          <span style={{ padding: '4px 10px', borderRadius: '999px', background: '#F4F4F5', color: '#3F3F46' }}>
-            {users.filter((u) => u.role === 'user').length} users
-          </span>
+      ),
+    },
+    {
+      key: 'activity',
+      header: 'Vehicles · bookings',
+      sortable: true,
+      sortValue: (u) => u._count?.reservations ?? 0,
+      render: (u) => (
+        <span className="res-nums">
+          {u._count?.vehicles ?? 0} · {u._count?.reservations ?? 0}
+        </span>
+      ),
+    },
+    { key: 'createdAt', header: 'Joined', sortable: true, sortValue: (u) => new Date(u.createdAt).getTime(), render: (u) => formatDate(u.createdAt, { withYear: true }) },
+    { key: 'status', header: 'Status', sortable: true, render: (u) => <Badge status={u.status} size="sm" /> },
+    {
+      key: 'actions',
+      header: '',
+      label: 'Actions',
+      align: 'right',
+      render: (u) => (
+        <div className="res-table__actions">
+          <Button size="sm" variant="outline" onClick={() => setDetail(u)}>
+            Manage
+          </Button>
         </div>
-      </div>
+      ),
+    },
+  ];
 
-      <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '16px', boxShadow: 'var(--shadow-card)' }}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            fetchUsers();
-          }}
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}
-        >
-          <Input
-            placeholder="Search name, email, ID, or college..."
-            leftIcon="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <Select
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            options={[
-              { value: 'all', label: 'All Roles' },
-              { value: 'user', label: 'Users' },
-              { value: 'staff', label: 'Staff' },
-              { value: 'admin', label: 'Admins' },
-            ]}
-          />
-          <Select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            options={[
-              { value: 'all', label: 'All Statuses' },
-              { value: 'active', label: 'Active Only' },
-              { value: 'suspended', label: 'Suspended Only' },
-            ]}
-          />
-        </form>
-      </div>
+  const tabs = [
+    { id: 'all', label: 'Everyone', count: counts.all },
+    { id: 'user', label: 'Drivers', count: counts.user },
+    { id: 'staff', label: 'Staff', count: counts.staff },
+    { id: 'admin', label: 'Administrators', count: counts.admin },
+  ];
 
-      <Table
-        isLoading={isLoading}
-        columns={[
-          {
-            key: 'user',
-            header: 'User Name & Email',
-            render: (u) => (
-              <div>
-                <span style={{ fontWeight: 700, fontSize: '14px', color: 'var(--color-text)', display: 'block' }}>{u.fullName}</span>
-                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{u.email}</span>
-              </div>
-            ),
-          },
-          {
-            key: 'role',
-            header: 'Role / Zone',
-            render: (u) => (
-              <div>
-                <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px', color: ROLE_STYLES[u.role]?.color || 'var(--color-text-muted)' }}>
-                  {u.role}
-                </span>
-                {u.role === 'staff' && (
-                  <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)' }}>
-                    {u.assignedZone?.name || 'No zone assigned'}
-                  </span>
-                )}
-              </div>
-            ),
-          },
-          {
-            key: 'college',
-            header: 'College / ID',
-            render: (u) => (
-              <div style={{ fontSize: '12px' }}>
-                <span style={{ fontWeight: 500, color: '#3F3F46', display: 'block' }}>{u.college || '—'}</span>
-                <span style={{ color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>{u.idNumber || '—'}</span>
-              </div>
-            ),
-          },
-          {
-            key: 'status',
-            header: 'Status',
-            render: (u) => <Badge status={u.status === 'active' ? 'Verified' : 'Rejected'} />,
-          },
-          {
-            key: 'actions',
-            header: 'Access Control',
-            render: (u) => (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
-                <Button variant="outline" size="sm" icon="eye" onClick={() => setDetailUser(u)}>
-                  Details
-                </Button>
-                {u.id !== currentUser?.id && (
-                  <Button variant="secondary" size="sm" icon="users" onClick={() => openRoleModal(u)}>
-                    Manage Role
-                  </Button>
-                )}
-                {u.role !== 'admin' && (
-                  <Button
-                    variant={u.status === 'active' ? 'danger' : 'primary'}
-                    size="sm"
-                    onClick={() => setStatusTarget(u)}
-                  >
-                    {u.status === 'active' ? 'Suspend' : 'Reactivate'}
-                  </Button>
-                )}
-              </div>
-            ),
-          },
-        ]}
-        data={users}
-        keyExtractor={(u) => String(u.id)}
+  const isSelf = detail && detail.id === me?.id;
+
+  return (
+    <div className="res-page">
+      <PageHeader
+        title="Accounts"
+        description="Drivers, parking staff and administrators. Assign staff to a zone or suspend an account."
+        actions={
+          <Button
+            variant="primary"
+            icon="plus"
+            onClick={() => {
+              setCreateForm(emptyCreateForm);
+              setCreateResult(null);
+              setCreateOpen(true);
+            }}
+          >
+            New account
+          </Button>
+        }
       />
 
-      {detailUser && (
-        <Modal
-          isOpen={!!detailUser}
-          onClose={() => setDetailUser(null)}
-          title="User Account Details"
-          subtitle={detailUser.email}
-          footer={
-            <>
-              {detailUser.id !== currentUser?.id && (
-                <Button variant="secondary" icon="users" onClick={() => openRoleModal(detailUser)}>
-                  Manage Role
-                </Button>
-              )}
-              {detailUser.role !== 'admin' && (
-                <Button
-                  variant={detailUser.status === 'active' ? 'danger' : 'primary'}
-                  onClick={() => setStatusTarget(detailUser)}
-                >
-                  {detailUser.status === 'active' ? 'Suspend Account' : 'Reactivate Account'}
-                </Button>
-              )}
-              <Button variant="outline" onClick={() => setDetailUser(null)}>
-                Close
-              </Button>
-            </>
-          }
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', fontSize: '13px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', borderRadius: '12px', background: '#FAFAFA', border: '1px solid #F4F4F5' }}>
-              <div>
-                <div style={{ fontWeight: 800, fontSize: '16px', color: 'var(--color-text)' }}>{detailUser.fullName}</div>
-                <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{detailUser.email}</div>
-              </div>
-              <Badge status={detailUser.status === 'active' ? 'Verified' : 'Rejected'} />
-            </div>
+      <Tabs tabs={tabs} activeTab={role} onChange={setRole} label="Filter by role" />
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div>
-                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>System Role</span>
-                <span style={{ fontWeight: 600, textTransform: 'uppercase', color: ROLE_STYLES[detailUser.role]?.color || 'var(--color-text)' }}>{detailUser.role}</span>
-              </div>
-              <div>
-                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Assigned Zone</span>
-                <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>{detailUser.assignedZone?.name || '—'}</span>
-              </div>
-              <div>
-                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>ID Number</span>
-                <span style={{ fontWeight: 600, fontFamily: 'monospace', color: 'var(--color-text)' }}>{detailUser.idNumber || '—'}</span>
-              </div>
-              <div>
-                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>College / Unit</span>
-                <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>{detailUser.college || '—'}</span>
-              </div>
-              <div>
-                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Phone Number</span>
-                <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>{detailUser.phone || '—'}</span>
-              </div>
-              <div>
-                <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Registered</span>
-                <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>
-                  {detailUser.createdAt ? new Date(detailUser.createdAt).toLocaleDateString() : '—'}
-                </span>
-              </div>
-            </div>
-          </div>
-        </Modal>
+      <div className="res-filter-bar">
+        <Input
+          groupClassName="res-filter-bar__search res-form-group--flush"
+          label="Search"
+          type="search"
+          leftIcon="search"
+          placeholder="Name, email, ID number or college"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <Select
+          label="Account status"
+          groupClassName="res-form-group--flush"
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          options={[
+            { value: 'all', label: 'Any status' },
+            { value: 'active', label: 'Active' },
+            { value: 'suspended', label: 'Suspended' },
+          ]}
+        />
+      </div>
+
+      {error ? (
+        <ErrorState message={error} onRetry={() => load()} />
+      ) : (
+        <>
+          <Table
+            columns={columns}
+            data={rows}
+            isLoading={isLoading}
+            keyExtractor={(u) => u.id}
+            onRowClick={setDetail}
+            caption="Accounts"
+            empty={<EmptyState icon="users" title="No accounts match" description="Try another role, status or search term." />}
+          />
+          <Pagination currentPage={page} totalPages={pagination.totalPages} total={pagination.total} pageSize={PAGE_SIZE} noun="account" onPageChange={setPage} />
+        </>
       )}
 
       <Modal
-        isOpen={!!roleTarget}
-        onClose={() => setRoleTarget(null)}
-        title="Manage Account Role"
-        subtitle={roleTarget ? `${roleTarget.fullName} · ${roleTarget.email}` : ''}
+        isOpen={Boolean(detail) && !roleEdit && !statusTarget}
+        onClose={() => setDetail(null)}
+        title={detail?.fullName}
+        subtitle={detail?.email}
+        footer={
+          detail && !isSelf ? (
+            <>
+              <Button variant={detail.status === 'active' ? 'danger' : 'outline'} onClick={() => setStatusTarget(detail)}>
+                {detail.status === 'active' ? 'Suspend account' : 'Reactivate account'}
+              </Button>
+              <Button onClick={() => setRoleEdit({ user: detail, role: detail.role, zoneId: detail.assignedZone?.id ? String(detail.assignedZone.id) : '' })}>
+                Change role
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {detail && (
+          <div className="res-stack">
+            {isSelf && <Callout tone="info">You can’t change your own role or status. Ask another administrator.</Callout>}
+            <dl className="res-dl">
+              <div className="res-dl__row"><dt>Role</dt><dd>{ROLE_LABEL[detail.role]}</dd></div>
+              {detail.assignedZone && <div className="res-dl__row"><dt>Zone</dt><dd>{detail.assignedZone.name}</dd></div>}
+              <div className="res-dl__row"><dt>Status</dt><dd><Badge status={detail.status} size="sm" /></dd></div>
+              <div className="res-dl__row"><dt>ID number</dt><dd>{detail.idNumber || '—'}</dd></div>
+              <div className="res-dl__row"><dt>College or office</dt><dd>{detail.college || '—'}</dd></div>
+              <div className="res-dl__row"><dt>Phone</dt><dd>{detail.phone || '—'}</dd></div>
+              <div className="res-dl__row"><dt>Vehicles</dt><dd className="res-nums">{detail._count?.vehicles ?? 0}</dd></div>
+              <div className="res-dl__row"><dt>Bookings</dt><dd className="res-nums">{detail._count?.reservations ?? 0}</dd></div>
+              <div className="res-dl__row"><dt>Joined</dt><dd>{formatDate(detail.createdAt, { withYear: true })}</dd></div>
+            </dl>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(roleEdit)}
+        onClose={() => setRoleEdit(null)}
+        title={`Change role for ${roleEdit?.user.fullName}`}
         maxWidth="sm"
         footer={
           <>
-            <Button variant="outline" onClick={() => setRoleTarget(null)}>Cancel</Button>
-            <Button variant="primary" icon="check" isLoading={isUpdatingRole} onClick={saveRole}>
-              Save Role
+            <Button variant="outline" onClick={() => setRoleEdit(null)} disabled={busy}>
+              Cancel
+            </Button>
+            <Button onClick={saveRole} isLoading={busy} disabled={roleEdit?.role === 'staff' && !roleEdit?.zoneId}>
+              Save role
             </Button>
           </>
         }
       >
-        {roleTarget && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {roleEdit && (
+          <div className="res-stack res-stack--sm">
             <Select
-              label="Account Role"
-              value={newRole}
-              onChange={(e) => setNewRole(e.target.value)}
+              label="Role"
+              value={roleEdit.role}
+              onChange={(e) => setRoleEdit({ ...roleEdit, role: e.target.value })}
               options={[
-                { value: 'user', label: 'User (student / employee)' },
-                { value: 'staff', label: 'Staff (zone manager)' },
-                { value: 'admin', label: 'Administrator (full access)' },
+                { value: 'user', label: 'Driver: books parking' },
+                { value: 'staff', label: 'Parking staff: runs one zone' },
+                { value: 'admin', label: 'Administrator: full access' },
               ]}
             />
-
-            {newRole === 'staff' && (
+            {roleEdit.role !== 'user' && (
               <Select
-                label="Assigned Parking Zone *"
-                value={newZoneId}
-                onChange={(e) => setNewZoneId(e.target.value)}
-                options={[
-                  { value: '', label: 'Select a zone...' },
-                  ...zones.map((z) => ({ value: String(z.id), label: z.name })),
-                ]}
-                helperText="Staff can only manage slots and reservations in this zone."
+                label={roleEdit.role === 'staff' ? 'Assigned zone' : 'Home zone'}
+                optional={roleEdit.role === 'admin'}
+                value={roleEdit.zoneId}
+                onChange={(e) => setRoleEdit({ ...roleEdit, zoneId: e.target.value })}
+                options={[{ value: '', label: roleEdit.role === 'staff' ? 'Choose a zone' : 'None' }, ...zones.map((z) => ({ value: String(z.id), label: z.name }))]}
+                helperText={roleEdit.role === 'staff' ? 'Staff only see and manage this zone.' : undefined}
               />
             )}
-
-            <div style={{ borderRadius: '10px', border: '1px solid var(--color-border)', background: 'var(--color-background)', padding: '12px', fontSize: '12px', color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
-              <strong style={{ color: 'var(--color-text)' }}>Role capabilities:</strong>
-              <ul style={{ margin: '6px 0 0', paddingLeft: '18px' }}>
-                <li>User: book slots and manage their own reservations.</li>
-                <li>Staff: check in/out reservations, manage slots and settings for their assigned zone.</li>
-                <li>Admin: full access to all zones, accounts, vehicles, and system settings.</li>
-              </ul>
-            </div>
           </div>
         )}
       </Modal>
 
       <ConfirmModal
-        isOpen={!!statusTarget}
+        isOpen={Boolean(statusTarget)}
         onClose={() => setStatusTarget(null)}
-        onConfirm={confirmToggleStatus}
-        title={statusTarget?.status === 'active' ? 'Suspend User Account' : 'Reactivate User Account'}
-        message={
-          <>
-            Are you sure you want to {statusTarget?.status === 'active' ? 'suspend' : 'reactivate'} the account for <strong>{statusTarget?.fullName}</strong> ({statusTarget?.email})?
-          </>
-        }
-        confirmLabel={statusTarget?.status === 'active' ? 'Suspend Account' : 'Reactivate Account'}
+        onConfirm={saveStatus}
+        isLoading={busy}
         variant={statusTarget?.status === 'active' ? 'danger' : 'primary'}
-        isLoading={isUpdatingStatus}
+        title={statusTarget?.status === 'active' ? `Suspend ${statusTarget?.fullName}?` : `Reactivate ${statusTarget?.fullName}?`}
+        message={
+          statusTarget?.status === 'active' ? (
+            <div className="res-stack res-stack--sm">
+              <p style={{ margin: 0 }}>
+                They are signed out and can’t sign in or book until you reactivate the account. Existing bookings stay as they are.
+              </p>
+              <div className="res-form-group" style={{ margin: 0 }}>
+                <label htmlFor="suspend-reason" className="res-label">
+                  Reason (shown to the account owner)
+                </label>
+                <textarea
+                  id="suspend-reason"
+                  className="res-input-field"
+                  rows={2}
+                  maxLength={200}
+                  placeholder="e.g. Repeated no-shows or an unpaid violation"
+                  value={suspendReason}
+                  onChange={(e) => setSuspendReason(e.target.value)}
+                />
+              </div>
+            </div>
+          ) : (
+            'They can sign in and book again straight away.'
+          )
+        }
+        confirmLabel={statusTarget?.status === 'active' ? 'Suspend account' : 'Reactivate'}
       />
 
-      {toastMessage && (
-        <Toast message={toastMessage} type={toastType} onClose={() => setToastMessage(null)} />
-      )}
+      <Modal
+        isOpen={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Create an account"
+        subtitle="For a driver, parking staff member or administrator"
+        maxWidth="md"
+        footer={
+          createResult ? (
+            <Button onClick={() => setCreateOpen(false)}>Done</Button>
+          ) : (
+            <>
+              <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={creating}>
+                Cancel
+              </Button>
+              <Button type="submit" form="create-account-form" isLoading={creating}>
+                Create account
+              </Button>
+            </>
+          )
+        }
+      >
+        {createResult ? (
+          <div className="res-stack res-stack--sm">
+            <Callout tone="success" title="Account created">
+              {createResult.message}
+            </Callout>
+            {createResult.setupLink && (
+              <div className="res-form-group">
+                <label className="res-label" htmlFor="setup-link">
+                  Set-password link
+                </label>
+                <div className="res-cluster" style={{ flexWrap: 'nowrap' }}>
+                  <input id="setup-link" className="res-input-field" readOnly value={createResult.setupLink} />
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(createResult.setupLink);
+                      toast.success('Link copied.');
+                    }}
+                  >
+                    Copy
+                  </Button>
+                </div>
+                <p className="res-helper-text">Valid for 72 hours. Share it only with the account owner.</p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <form id="create-account-form" onSubmit={createAccount} className="res-stack res-stack--sm">
+            <div className="res-grid-2">
+              <Input
+                label="First name"
+                required
+                value={createForm.firstName}
+                onChange={(e) => setCreateForm({ ...createForm, firstName: e.target.value })}
+              />
+              <Input
+                label="Last name"
+                required
+                value={createForm.lastName}
+                onChange={(e) => setCreateForm({ ...createForm, lastName: e.target.value })}
+              />
+            </div>
+            <Input
+              label="WMSU email"
+              type="email"
+              required
+              placeholder="name@wmsu.edu.ph"
+              value={createForm.email}
+              onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
+            />
+            <div className="res-grid-2">
+              <Select
+                label="Role"
+                value={createForm.role}
+                onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })}
+                options={[
+                  { value: 'user', label: 'Driver' },
+                  { value: 'staff', label: 'Parking staff' },
+                  { value: 'admin', label: 'Administrator' },
+                ]}
+              />
+              {createForm.role !== 'user' && (
+                <Select
+                  label={createForm.role === 'staff' ? 'Assigned zone *' : 'Home zone'}
+                  optional={createForm.role === 'admin'}
+                  value={createForm.zoneId}
+                  onChange={(e) => setCreateForm({ ...createForm, zoneId: e.target.value })}
+                  options={[
+                    { value: '', label: 'Choose a zone' },
+                    ...zones.map((z) => ({ value: String(z.id), label: z.name })),
+                  ]}
+                />
+              )}
+            </div>
+            <div className="res-grid-2">
+              <Input
+                label="ID number"
+                value={createForm.idNumber}
+                onChange={(e) => setCreateForm({ ...createForm, idNumber: e.target.value })}
+              />
+              <Input
+                label="Phone"
+                type="tel"
+                value={createForm.phone}
+                onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
+              />
+            </div>
+            <Input
+              label="College or office"
+              value={createForm.college}
+              onChange={(e) => setCreateForm({ ...createForm, college: e.target.value })}
+            />
+            <p className="res-helper-text" style={{ margin: 0 }}>
+              They receive an email to set their own password. If email isn’t configured, you’ll get a link to share.
+            </p>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 };

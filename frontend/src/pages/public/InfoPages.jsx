@@ -1,0 +1,104 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { PageHeader } from '../../components/common/PageHeader';
+import { useAuth } from '../../context/AuthContext';
+
+const FAQ = [
+  {
+    q: 'Who can use ReserVa?',
+    a: 'Students, faculty and staff with an @wmsu.edu.ph email. Each account can register up to three vehicles and hold one booking at a time.',
+  },
+  {
+    q: 'Why does my vehicle need to be verified?',
+    a: 'Campus security compares your OR/CR with the plate you entered so only registered vehicles park on campus. You can book once it shows Verified. If it’s rejected, the reason is shown and you can upload a clearer document.',
+  },
+  {
+    q: 'How far ahead can I book, and for how long?',
+    a: 'Up to three days ahead, for at least 15 minutes and at most 8 hours. Bookings must stay within the zone’s opening hours and end by 4:00 PM, on the same day.',
+  },
+  {
+    q: 'What happens if I’m late?',
+    a: 'Check in within 15 minutes of your start time, from your pass or at the gate. After that the booking is marked as a no-show and the slot is released to other drivers.',
+  },
+  {
+    q: 'Can I stay longer?',
+    a: 'Yes, open your pass and choose Extend, as long as the slot isn’t booked after you and it stays within the zone’s hours. We remind you 15 minutes before your time ends.',
+  },
+  {
+    q: 'The zone is full. What can I do?',
+    a: 'Join the waitlist from the booking page. When a slot opens for your time we notify you and hold it briefly so you can book it.',
+  },
+  {
+    q: 'How do I cancel?',
+    a: 'Open the booking and choose Cancel booking any time before it starts. The slot is released straight away.',
+  },
+  {
+    q: 'I forgot my password.',
+    a: 'Use “Forgot your password?” on the sign-in page. We email a link that works once and expires after 30 minutes.',
+  },
+];
+
+export const HelpPage = () => (
+  <>
+    <div className="res-page" style={{ maxWidth: 760 }}>
+      <PageHeader title="Help and parking rules" description="Answers to common questions. For anything else, visit the campus parking office." />
+      <div className="res-stack res-stack--sm">
+        {FAQ.map((item) => (
+          <details key={item.q} className="res-faq">
+            <summary>{item.q}</summary>
+            <p>{item.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </>
+);
+
+export const TermsPage = () => (
+  <>
+    <article className="res-page res-prose" style={{ maxWidth: 720 }}>
+      <PageHeader title="Terms of use" />
+      <p>ReserVa is provided by Western Mindanao State University to manage campus parking. By using it you agree to the following.</p>
+      <h2>Your account</h2>
+      <p>Use your own @wmsu.edu.ph account and keep your password private. Register only vehicles you are allowed to drive, with a genuine OR/CR.</p>
+      <h2>Bookings</h2>
+      <p>A booking reserves one slot for the time shown. Arrive and check in within the grace period, park only in your assigned slot, and check out when you leave. Repeated no-shows or misuse may lead to your account being suspended.</p>
+      <h2>Campus rules still apply</h2>
+      <p>Follow the directions of campus security and parking staff, posted signs and university traffic rules. A booking does not override them.</p>
+      <h2>Availability</h2>
+      <p>Zones can close for events, maintenance or safety. If your booking is affected, staff may cancel it and you’ll be notified.</p>
+    </article>
+  </>
+);
+
+export const PrivacyPage = () => (
+  <>
+    <article className="res-page res-prose" style={{ maxWidth: 720 }}>
+      <PageHeader title="Privacy" />
+      <p>We collect only what’s needed to run campus parking, in line with the Data Privacy Act of 2012 (RA 10173).</p>
+      <h2>What we store</h2>
+      <p>Your name, WMSU email, ID number, college, phone number, vehicle details and OR/CR document, and the history of your bookings.</p>
+      <h2>Who can see it</h2>
+      <p>Campus security and parking administrators can see your vehicle documents to verify them. Parking staff see bookings in the zone they manage. Other drivers never see your details.</p>
+      <h2>How long we keep it</h2>
+      <p>Account and booking records are kept while your account is active. Vehicle documents are deleted when you remove the vehicle.</p>
+      <h2>Your choices</h2>
+      <p>You can update your contact details in your profile. To correct other information or close your account, contact the campus parking office.</p>
+    </article>
+  </>
+);
+
+export const NotFoundPage = () => {
+  const { isAuthenticated } = useAuth();
+  return (
+    <div className="res-state" style={{ minHeight: '50vh' }}>
+      <p className="res-pass__bay" aria-hidden="true">404</p>
+      <h1 className="res-state__title">There’s no slot at this address</h1>
+      <p className="res-state__desc">The page may have moved, or the link is mistyped.</p>
+      <div className="res-state__actions">
+        <Link to={isAuthenticated ? '/home' : '/'} className="res-btn res-btn--primary">Go home</Link>
+        <Link to="/help" className="res-btn res-btn--ghost">Help</Link>
+      </div>
+    </div>
+  );
+};

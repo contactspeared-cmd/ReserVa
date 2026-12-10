@@ -3,131 +3,101 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '../common/Logo';
 import { Icon } from '../common/Icon';
 import { useAuth } from '../../context/AuthContext';
+import { ADMIN_NAV, STAFF_NAV, isNavActive } from '../console/navigation';
+import { initialsOf, ROLE_LABEL } from '../../utils/format';
 
-export const Sidebar = () => {
+export const Sidebar = ({ isOpen = false, onNavigate, counts = {} }) => {
   const location = useLocation();
-  const { user, logout } = useAuth();
   const navigate = useNavigate();
-
+  const { user, logout, isAdmin } = useAuth();
   const isStaffPortal = location.pathname.startsWith('/staff');
-
-  const adminGroups = [
-    {
-      title: 'OVERVIEW',
-      items: [
-        { to: '/admin', label: 'Dashboard', icon: 'grid' },
-      ],
-    },
-    {
-      title: 'CAMPUS MANAGEMENT',
-      items: [
-        { to: '/admin/zones', label: 'Lots & Zones', icon: 'map' },
-        { to: '/admin/slots', label: 'Slot Management', icon: 'car' },
-      ],
-    },
-    {
-      title: 'OPERATIONS',
-      items: [
-        { to: '/admin/vehicles', label: 'Vehicle Verification', icon: 'shield' },
-        { to: '/admin/reservations', label: 'Reservations', icon: 'ticket' },
-        { to: '/admin/users', label: 'User & Staff Accounts', icon: 'users' },
-      ],
-    },
-    {
-      title: 'SYSTEM',
-      items: [
-        { to: '/zones', label: 'User Portal', icon: 'arrow' },
-        { to: '/design-system', label: 'Design System', icon: 'file' },
-      ],
-    },
-  ];
-
-  const staffGroups = [
-    {
-      title: 'OVERVIEW',
-      items: [
-        { to: '/staff', label: 'Dashboard', icon: 'grid' },
-      ],
-    },
-    {
-      title: 'MY ZONE',
-      items: [
-        { to: '/staff/zone', label: 'Zone Settings', icon: 'map' },
-        { to: '/staff/slots', label: 'Slot Management', icon: 'car' },
-        { to: '/staff/reservations', label: 'Reservations', icon: 'ticket' },
-      ],
-    },
-    {
-      title: 'SYSTEM',
-      items: [
-        { to: '/zones', label: 'User Portal', icon: 'arrow' },
-      ],
-    },
-  ];
-
-  const groups = isStaffPortal ? staffGroups : adminGroups;
+  const groups = isStaffPortal ? STAFF_NAV : ADMIN_NAV;
 
   return (
-    <aside className="res-admin-sidebar">
+    <aside className={`res-admin-sidebar ${isOpen ? 'res-admin-sidebar--open' : ''}`} aria-label="Console navigation">
       <div className="res-admin-sidebar__header">
-        <Logo variant="light" size="sm" />
+        <Link to={isStaffPortal ? '/staff' : '/admin'} onClick={onNavigate} style={{ textDecoration: 'none' }} aria-label="Console home">
+          <Logo variant="light" size="sm" />
+        </Link>
+        <button type="button" className="res-admin-sidebar__close" aria-label="Close navigation menu" onClick={onNavigate}>
+          <Icon name="close" size={16} />
+        </button>
       </div>
+
+      <p className="res-admin-sidebar__portal">
+        <strong>{isStaffPortal ? 'Staff desk' : 'Administration'}</strong>
+      </p>
 
       <nav className="res-admin-sidebar__nav">
         {groups.map((group) => (
-          <div key={group.title} style={{ marginBottom: '16px' }}>
-            <span style={{
-              display: 'block',
-              fontSize: '10px',
-              fontWeight: 800,
-              textTransform: 'uppercase',
-              letterSpacing: '0.8px',
-              color: 'rgba(255,255,255,0.45)',
-              padding: '0 8px',
-              marginBottom: '4px',
-            }}>
-              {group.title}
-            </span>
+          <div key={group.title}>
+            <span className="res-admin-nav-group__title">{group.title}</span>
             {group.items.map((item) => {
-              const isExact = ['/admin', '/staff'].includes(item.to);
-              const isActive = isExact
-                ? location.pathname === '/admin'
-                : location.pathname.startsWith(item.to);
+              const active = isNavActive(location.pathname, item);
+              const count = item.countKey ? counts[item.countKey] : 0;
               return (
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`res-admin-nav-link ${isActive ? 'res-admin-nav-link--active' : ''}`}
+                  onClick={onNavigate}
+                  aria-current={active ? 'page' : undefined}
+                  className={`res-admin-nav-link ${active ? 'res-admin-nav-link--active' : ''}`}
                 >
-                  <Icon
-                    name={item.icon}
-                    size={16}
-                  />
+                  <Icon name={item.icon} size={17} />
                   <span>{item.label}</span>
+                  {count > 0 && (
+                    <span className="res-admin-nav-link__count" aria-label={`${count} waiting`}>
+                      {count}
+                    </span>
+                  )}
                 </Link>
               );
             })}
           </div>
         ))}
+
+        <div>
+          <span className="res-admin-nav-group__title">Switch</span>
+          {isAdmin && (
+            <Link
+              to={isStaffPortal ? '/admin' : '/staff'}
+              onClick={onNavigate}
+              className="res-admin-nav-link"
+            >
+              <Icon name={isStaffPortal ? 'shield' : 'qr'} size={17} />
+              <span>{isStaffPortal ? 'Administration' : 'Staff desk'}</span>
+            </Link>
+          )}
+          <Link to="/home" onClick={onNavigate} className="res-admin-nav-link">
+            <Icon name="home" size={17} />
+            <span>Driver view</span>
+          </Link>
+          {import.meta.env.DEV && isAdmin && (
+            <Link to="/design-system" onClick={onNavigate} className="res-admin-nav-link">
+              <Icon name="file" size={17} />
+              <span>Design system (dev)</span>
+            </Link>
+          )}
+        </div>
       </nav>
 
-      <div style={{ padding: '16px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.08)', borderRadius: '8px', padding: '10px 12px' }}>
-          <div style={{ width: 32, height: 32, borderRadius: '50%', backgroundColor: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 800, color: '#FFFFFF', flexShrink: 0 }}>
-            {user?.fullName?.charAt(0) || 'A'}
-          </div>
-          <div style={{ overflow: 'hidden', flex: 1 }}>
-            <span style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {user?.fullName || 'Admin'}
-            </span>
-            <span style={{ display: 'block', fontSize: '11px', color: 'rgba(255,255,255,0.5)' }}>
-              {user?.role === 'admin' ? 'Administrator' : 'Parking Staff'}
-            </span>
-          </div>
+      <div className="res-admin-sidebar__footer">
+        <div className="res-admin-sidebar__user">
+          <span className="res-admin-sidebar__user-initial" aria-hidden="true">
+            {initialsOf(user?.fullName)}
+          </span>
+          <Link to={isStaffPortal ? '/staff/profile' : '/admin/profile'} onClick={onNavigate} style={{ minWidth: 0, color: 'inherit', textDecoration: 'none' }}>
+            <span className="res-admin-sidebar__user-name">{user?.fullName}</span>
+            <span className="res-admin-sidebar__user-role">{ROLE_LABEL[user?.role] || 'Member'}</span>
+          </Link>
           <button
             type="button"
-            onClick={() => { logout(); navigate('/login'); }}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.5)', display: 'flex', padding: '4px' }}
+            className="res-admin-sidebar__icon-btn"
+            onClick={() => {
+              logout();
+              navigate('/login');
+            }}
+            aria-label="Sign out"
             title="Sign out"
           >
             <Icon name="logout" size={16} />

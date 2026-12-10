@@ -1,77 +1,126 @@
+/*
+ * ReserVa design tokens.
+ * Identity: WMSU crimson + gold, read like campus parking signage.
+ *   UI text   — Public Sans (wayfinding/signage sans)
+ *   Display   — Barlow Semi Condensed (painted bay markings, slot codes, counts)
+ * Every page and component should reference these variables, never raw hex.
+ */
 :root {
-  --color-primary: #A6192E;
+  color-scheme: light;
+
+  /* Brand */
+  --color-primary: #A6192E;          /* WMSU crimson */
   --color-primary-hover: #8E1527;
   --color-primary-active: #7A1020;
-  --color-primary-maroon: #7A1020;
-  --color-primary-dark: #6B1217;
-  --color-primary-tint: #FDECEE;
-  --color-primary-tint-hover: #FCD8DC;
+  --color-primary-maroon: #5C0F1B;   /* sidebar / deep chrome */
+  --color-primary-dark: #4A0C16;
+  --color-primary-tint: #FBEBED;
+  --color-primary-tint-hover: #F6D5DA;
+  --color-on-primary: #FFFFFF;
+  --color-gold: #F2A900;             /* WMSU gold: bay lines, highlights */
+  --color-gold-ink: #7A5200;
+  --color-gold-tint: #FFF4D6;
 
+  /* Neutrals: asphalt ink on cool concrete */
   --color-surface: #FFFFFF;
-  --color-background: #F7F7F8;
-  --color-text: #1A1A1A;
-  --color-text-muted: #6B6B73;
-  --color-border: #E4E4E7;
-  --color-border-light: #F4F4F5;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-sunken: #F7F8FA;
+  --color-background: #F2F3F5;
+  --color-text: #23222A;
+  --color-text-muted: #5F606B;
+  --color-text-subtle: #8A8B95;
+  --color-border: #DFE1E6;
+  --color-border-strong: #C9CCD3;
+  --color-border-light: #ECEEF1;
+  --color-overlay: rgba(20, 18, 24, 0.55);
 
+  /* Feedback */
+  --color-danger: #C62828;
+  --color-danger-hover: #A91F1F;
+  --color-danger-bg: #FDECEC;
+  --color-success: #2E7D32;
+  --color-success-bg: #E8F5E9;
+  --color-warning: #B45309;
+  --color-warning-bg: #FEF4E2;
+  --color-info: #1D4E89;
+  --color-info-bg: #EAF1FA;
+
+  /* Statuses (badge / slot tones) */
   --color-status-available: #2E7D32;
   --color-status-available-bg: #E8F5E9;
-  --color-status-available-border: #C8E6C9;
+  --color-status-available-border: #C3E2C5;
 
   --color-status-reserved: #A6192E;
-  --color-status-reserved-bg: #FDECEE;
-  --color-status-reserved-border: #F8B4BD;
+  --color-status-reserved-bg: #FBEBED;
+  --color-status-reserved-border: #F0B9C1;
 
-  --color-status-occupied: #52525B;
-  --color-status-occupied-bg: #F4F4F5;
-  --color-status-occupied-border: #E4E4E7;
+  --color-status-occupied: #3F4049;
+  --color-status-occupied-bg: #ECEDF0;
+  --color-status-occupied-border: #D3D5DB;
 
-  --color-status-expired: #9CA3AF;
-  --color-status-expired-bg: #F3F4F6;
-  --color-status-expired-border: #E5E7EB;
+  --color-status-expired: #5F606B;
+  --color-status-expired-bg: #F2F3F5;
+  --color-status-expired-border: #DFE1E6;
 
-  --color-status-maintenance: #F2A900;
-  --color-status-maintenance-bg: #FEF9C3;
-  --color-status-maintenance-border: #FDE047;
+  --color-status-maintenance: #8A5A00;
+  --color-status-maintenance-bg: #FFF4D6;
+  --color-status-maintenance-border: #F5D27A;
 
-  --color-status-cancelled: #71717A;
-  --color-status-cancelled-bg: #FAFAFA;
-  --color-status-cancelled-border: #E4E4E7;
+  --color-status-cancelled: #6B6C76;
+  --color-status-cancelled-bg: #F7F8FA;
+  --color-status-cancelled-border: #DFE1E6;
 
-  --color-status-pending: #D97706;
-  --color-status-pending-bg: #FEF3C7;
-  --color-status-pending-border: #FCD34D;
+  --color-status-pending: #9A4D00;
+  --color-status-pending-bg: #FEF1DF;
+  --color-status-pending-border: #F6C98E;
 
   --color-status-verified: #2E7D32;
   --color-status-verified-bg: #E8F5E9;
-  --color-status-verified-border: #C8E6C9;
+  --color-status-verified-border: #C3E2C5;
 
-  --color-status-rejected: #B91C1C;
-  --color-status-rejected-bg: #FEE2E2;
-  --color-status-rejected-border: #FCA5A5;
+  --color-status-rejected: #B3261E;
+  --color-status-rejected-bg: #FDECEC;
+  --color-status-rejected-border: #F3B8B4;
 
-  --font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Type */
+  --font-family: 'Public Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Barlow Semi Condensed', 'Public Sans', system-ui, sans-serif;
+  --font-size-2xs: 11px;
   --font-size-xs: 12px;
   --font-size-sm: 14px;
   --font-size-base: 16px;
-  --font-size-md: 20px;
+  --font-size-md: 19px;
   --font-size-lg: 24px;
-  --font-size-xl: 32px;
+  --font-size-xl: 30px;
+  --font-size-2xl: 40px;
+  --font-size-3xl: 56px;
 
-  --line-height-tight: 1.25;
-  --line-height-normal: 1.5;
+  --line-height-tight: 1.15;
+  --line-height-snug: 1.3;
+  --line-height-normal: 1.55;
 
+  /* Shape — radius follows hierarchy: controls < cards < sheets */
+  --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-input: 8px;
   --radius-card: 12px;
-  --radius-lg: 16px;
+  --radius-lg: 18px;
   --radius-pill: 9999px;
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-xs: 0 1px 2px rgba(25, 22, 32, 0.06);
+  --shadow-sm: 0 1px 3px rgba(25, 22, 32, 0.08), 0 1px 2px rgba(25, 22, 32, 0.04);
+  --shadow-md: 0 6px 16px -4px rgba(25, 22, 32, 0.14);
+  --shadow-lg: 0 18px 40px -12px rgba(25, 22, 32, 0.28);
+  --shadow-card: var(--shadow-xs);
+
+  --focus-ring: 0 0 0 3px rgba(242, 169, 0, 0.55);
+
+  /* Painted bay-line stripe (the one decorative device) */
+  --bay-stripe: repeating-linear-gradient(
+    -45deg,
+    var(--color-gold) 0 10px,
+    transparent 10px 20px
+  );
 
   --space-1: 4px;
   --space-2: 8px;
@@ -82,79 +131,107 @@
   --space-8: 32px;
   --space-10: 40px;
   --space-12: 48px;
+  --space-16: 64px;
 
   --touch-target-min: 44px;
+  --bottomnav-height: 64px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
 }
 
 [data-theme='dark'] {
-  --color-primary: #D6455D;
-  --color-primary-hover: #E05970;
-  --color-primary-active: #B92E45;
-  --color-primary-maroon: #E05970;
-  --color-primary-dark: #F2A0AD;
+  color-scheme: dark;
+
+  --color-primary: #E0566D;
+  --color-primary-hover: #E86E82;
+  --color-primary-active: #C93D55;
+  --color-primary-maroon: #2A0E14;
+  --color-primary-dark: #F3A6B2;
   --color-primary-tint: #3A1820;
   --color-primary-tint-hover: #4A1F29;
+  --color-on-primary: #FFFFFF;
+  --color-gold: #F5B82E;
+  --color-gold-ink: #F5C55A;
+  --color-gold-tint: #3A2C0A;
 
-  --color-surface: #1C1C22;
-  --color-background: #121216;
-  --color-text: #EDEDF0;
-  --color-text-muted: #A1A1AA;
-  --color-border: #34343C;
+  --color-surface: #1B1B21;
+  --color-surface-raised: #23232A;
+  --color-surface-sunken: #16161B;
+  --color-background: #111115;
+  --color-text: #ECECF0;
+  --color-text-muted: #A6A7B1;
+  --color-text-subtle: #7C7D87;
+  --color-border: #32323B;
+  --color-border-strong: #45454F;
   --color-border-light: #26262D;
+  --color-overlay: rgba(0, 0, 0, 0.65);
 
-  --color-status-available: #4ADE80;
+  --color-danger: #F07167;
+  --color-danger-hover: #F48C84;
+  --color-danger-bg: #3B1414;
+  --color-success: #5FD37A;
+  --color-success-bg: #12351F;
+  --color-warning: #F5B82E;
+  --color-warning-bg: #3A2C0A;
+  --color-info: #8DB8F0;
+  --color-info-bg: #172638;
+
+  --color-status-available: #5FD37A;
   --color-status-available-bg: #12351F;
   --color-status-available-border: #1D5B33;
 
-  --color-status-reserved: #F2A0AD;
+  --color-status-reserved: #F3A6B2;
   --color-status-reserved-bg: #3A1820;
   --color-status-reserved-border: #6B2A38;
 
-  --color-status-occupied: #C4C4CC;
+  --color-status-occupied: #C9CAD2;
   --color-status-occupied-bg: #2A2A31;
   --color-status-occupied-border: #3F3F49;
 
-  --color-status-expired: #8B8B95;
-  --color-status-expired-bg: #24242B;
-  --color-status-expired-border: #34343C;
+  --color-status-expired: #A6A7B1;
+  --color-status-expired-bg: #23232A;
+  --color-status-expired-border: #32323B;
 
-  --color-status-maintenance: #FBBF24;
-  --color-status-maintenance-bg: #3B2E0B;
+  --color-status-maintenance: #F5C55A;
+  --color-status-maintenance-bg: #3A2C0A;
   --color-status-maintenance-border: #6B5410;
 
-  --color-status-cancelled: #A1A1AA;
-  --color-status-cancelled-bg: #24242B;
-  --color-status-cancelled-border: #34343C;
+  --color-status-cancelled: #A6A7B1;
+  --color-status-cancelled-bg: #1F1F25;
+  --color-status-cancelled-border: #32323B;
 
-  --color-status-pending: #FBBF24;
-  --color-status-pending-bg: #3B2E0B;
+  --color-status-pending: #F5B82E;
+  --color-status-pending-bg: #3A2C0A;
   --color-status-pending-border: #6B5410;
 
-  --color-status-verified: #4ADE80;
+  --color-status-verified: #5FD37A;
   --color-status-verified-bg: #12351F;
   --color-status-verified-border: #1D5B33;
 
-  --color-status-rejected: #F87171;
+  --color-status-rejected: #F07167;
   --color-status-rejected-bg: #3B1414;
   --color-status-rejected-border: #6B2525;
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.45);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.55);
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 8px 20px -6px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 20px 44px -12px rgba(0, 0, 0, 0.7);
+  --focus-ring: 0 0 0 3px rgba(245, 184, 46, 0.6);
 }
 
-[data-theme='dark'] body {
-  background-color: var(--color-background);
-  color: var(--color-text);
-}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
 
-[data-theme='dark'] .res-user-nav,
-[data-theme='dark'] .res-card,
-[data-theme='dark'] .res-modal,
-[data-theme='dark'] .res-table,
-[data-theme='dark'] .res-slot-cell {
-  background-color: var(--color-surface);
-  color: var(--color-text);
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

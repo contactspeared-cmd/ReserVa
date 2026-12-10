@@ -1,360 +1,242 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
+import { useToast } from '../../context/ToastContext';
+import { PageHeader } from '../../components/common/PageHeader';
 import { Card } from '../../components/common/Card';
-import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
-import { Modal } from '../../components/common/Modal';
+import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
-import { Toast } from '../../components/common/Toast';
-import { Icon } from '../../components/common/Icon';
+import { Modal } from '../../components/common/Modal';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { ErrorState, EmptyState } from '../../components/common/EmptyState';
+import { SkeletonRows } from '../../components/common/Skeleton';
+import { OccupancyMeter } from '../../components/console/OccupancyMeter';
+import { OperatingHoursField, hoursAreValid } from '../../components/console/OperatingHoursField';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
+
+const ALLOWED = { mixed: 'Cars and motorcycles', car: 'Cars only', motorcycle: 'Motorcycles only' };
+
+const blankZone = () => ({
+  name: '',
+  location: '',
+  capacity: '50',
+  allowedVehicleType: 'mixed',
+  operatingHours: '06:00 - 18:00',
+  status: 'open',
+  latitude: '6.9125',
+  longitude: '122.0595',
+  gridRows: '10',
+  gridCols: '18',
+});
+
+const toForm = (z) => ({
+  name: z.name,
+  location: z.location,
+  capacity: String(z.capacity),
+  allowedVehicleType: z.allowedVehicleType,
+  operatingHours: z.operatingHours,
+  status: z.status,
+  latitude: String(z.latitude ?? ''),
+  longitude: String(z.longitude ?? ''),
+  gridRows: String(z.gridRows ?? ''),
+  gridCols: String(z.gridCols ?? ''),
+});
+
+function validate(form) {
+  const errs = {};
+  if (form.name.trim().length < 2) errs.name = 'Give the zone a name.';
+  if (form.location.trim().length < 2) errs.location = 'Describe where it is.';
+  if (!(Number(form.capacity) > 0)) errs.capacity = 'Capacity must be at least 1.';
+  if (!hoursAreValid(form.operatingHours)) errs.operatingHours = 'Closing time must be after opening time.';
+  const lat = Number(form.latitude);
+  const lng = Number(form.longitude);
+  if (form.latitude !== '' && (Number.isNaN(lat) || lat < -90 || lat > 90)) errs.latitude = 'Latitude is between -90 and 90.';
+  if (form.longitude !== '' && (Number.isNaN(lng) || lng < -180 || lng > 180)) errs.longitude = 'Longitude is between -180 and 180.';
+  return errs;
+}
+
+function toPayload(form) {
+  const n = (v) => (v === '' ? undefined : Number(v));
+  return {
+    name: form.name.trim(),
+    location: form.location.trim(),
+    capacity: n(form.capacity),
+    allowedVehicleType: form.allowedVehicleType,
+    operatingHours: form.operatingHours,
+    status: form.status,
+    latitude: n(form.latitude),
+    longitude: n(form.longitude),
+    gridRows: n(form.gridRows),
+    gridCols: n(form.gridCols),
+  };
+}
 
 export const AdminZonesPage = () => {
-  const [zones, setZones] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [editZone, setEditZone] = useState(null);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [toastMessage, setToastMessage] = useState(null);
-  const [toastType, setToastType] = useState('success');
+  const toast = useToast();
+  const [zones, setZones] = useState(null);
+  const [error, setError] = useState(null);
+  const [editing, setEditing] = useState(null); // zone | 'new'
+  const [form, setForm] = useState(blankZone());
+  const [errors, setErrors] = useState({});
+  const [toDelete, setToDelete] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  const [name, setName] = useState('');
-  const [location, setLocation] = useState('');
-  const [capacity, setCapacity] = useState(100);
-  const [allowedVehicleType, setAllowedVehicleType] = useState('mixed');
-  const [operatingHours, setOperatingHours] = useState('05:30 - 21:00');
-  const [status, setStatus] = useState('open');
-
-  const fetchZones = async () => {
+  const load = useCallback(async () => {
     try {
-      setIsLoading(true);
+      setError(null);
       const res = await api.getZones();
       setZones(res.zones);
     } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to fetch zones.');
-    } finally {
-      setIsLoading(false);
+      setError(err.message);
     }
-  };
-
-  useEffect(() => {
-    fetchZones();
   }, []);
 
-  const openEditModal = (z) => {
-    setEditZone(z);
-    setName(z.name);
-    setLocation(z.location);
-    setCapacity(z.capacity);
-    setAllowedVehicleType(z.allowedVehicleType);
-    setOperatingHours(z.operatingHours);
-    setStatus(z.status);
+  useEffect(() => {
+    load();
+  }, [load]);
+  useLiveRefresh(['slot:updated'], load, { delay: 800 });
+
+  const open = (zone) => {
+    setErrors({});
+    setEditing(zone);
+    setForm(zone === 'new' ? blankZone() : toForm(zone));
   };
 
-  const handleSaveEdit = async (e) => {
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+
+  const save = async (e) => {
     e.preventDefault();
-    if (!editZone) return;
-    setIsSubmitting(true);
+    const errs = validate(form);
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setBusy(true);
     try {
-      await api.updateZone(editZone.id, {
-        name,
-        location,
-        capacity,
-        allowedVehicleType,
-        operatingHours,
-        status,
-      });
-      setToastType('success');
-      setToastMessage('Zone updated successfully.');
-      setEditZone(null);
-      await fetchZones();
+      const res = editing === 'new' ? await api.createZone(toPayload(form)) : await api.updateZone(editing.id, toPayload(form));
+      toast.success(res.message);
+      setEditing(null);
+      await load();
     } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to update zone.');
+      toast.error(err.message);
     } finally {
-      setIsSubmitting(false);
+      setBusy(false);
     }
   };
 
-  const handleCreateZone = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
+  const remove = async () => {
+    setBusy(true);
     try {
-      await api.createZone({
-        name,
-        location,
-        capacity,
-        allowedVehicleType,
-        operatingHours,
-        status,
-      });
-      setToastType('success');
-      setToastMessage('Zone created successfully.');
-      setIsCreateModalOpen(false);
-      await fetchZones();
+      const res = await api.deleteZone(toDelete.id);
+      toast.success(res.message);
+      setToDelete(null);
+      await load();
     } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to create zone.');
+      toast.error(err.message);
     } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const confirmDeleteZone = async () => {
-    if (!deleteTarget) return;
-    setIsDeleting(true);
-    try {
-      const res = await api.deleteZone(deleteTarget.id);
-      setToastType('success');
-      setToastMessage(res.message);
-      setDeleteTarget(null);
-      await fetchZones();
-    } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Cannot delete zone.');
-    } finally {
-      setIsDeleting(false);
+      setBusy(false);
     }
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
-        <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>Zone Management</h1>
-          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-            Configure campus parking zone parameters, capacities, and operating hours
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          icon="plus"
-          onClick={() => {
-            setName('');
-            setLocation('');
-            setCapacity(100);
-            setIsCreateModalOpen(true);
-          }}
-        >
-          Add New Zone
-        </Button>
-      </div>
+    <div className="res-page">
+      <PageHeader
+        title="Zones"
+        description="Parking areas on campus, their hours and who can park there."
+        actions={<Button icon="plus" onClick={() => open('new')}>Add zone</Button>}
+      />
 
-      {isLoading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
-          {[1, 2].map((n) => (
-            <div key={n} style={{ height: '192px', borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', animation: 'res-pulse 1.5s ease-in-out infinite' }} />
-          ))}
-        </div>
+      {error && !zones ? (
+        <ErrorState message={error} onRetry={load} />
+      ) : !zones ? (
+        <SkeletonRows rows={2} height={180} />
+      ) : zones.length === 0 ? (
+        <EmptyState bordered icon="map" title="No zones yet" description="Add your first parking area, then create its slots." actionLabel="Add zone" onAction={() => open('new')} />
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
-          {zones.map((z) => (
-            <Card
-              key={z.id}
-              title={z.name}
-              subtitle={z.location}
-              headerAction={
-                <Badge
-                  status={z.status === 'open' ? 'Available' : 'Maintenance'}
-                />
-              }
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '8px', fontSize: '12px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', padding: '12px', borderRadius: '12px', background: '#FAFAFA' }}>
-                  <div>
-                    <span style={{ color: 'var(--color-text-muted)', display: 'block' }}>Total Capacity</span>
-                    <span style={{ fontSize: '16px', fontWeight: 900, color: 'var(--color-text)' }}>{z.capacity} slots</span>
+        <div className="res-grid-2">
+          {zones.map((z) => {
+            const mismatch = z.totalSlots !== z.capacity;
+            return (
+              <Card key={z.id} title={z.name} subtitle={z.location} headerAction={<Badge status={z.status} size="sm" />}>
+                <div className="res-stack">
+                  <OccupancyMeter
+                    stats={{ total: z.totalSlots, available: z.availableSlots, reserved: z.reservedSlots, occupied: z.occupiedSlots, maintenance: z.maintenanceSlots }}
+                  />
+                  <dl className="res-dl">
+                    <div className="res-dl__row"><dt>Hours</dt><dd>{z.operatingHours}</dd></div>
+                    <div className="res-dl__row"><dt>Vehicles</dt><dd>{ALLOWED[z.allowedVehicleType]}</dd></div>
+                    <div className="res-dl__row">
+                      <dt>Slots</dt>
+                      <dd className="res-nums">
+                        {z.totalSlots} created{mismatch ? ` · capacity set to ${z.capacity}` : ''}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="res-cluster">
+                    <Button size="sm" variant="outline" icon="edit" onClick={() => open(z)}>Edit</Button>
+                    <Link to="/admin/slots" className="res-btn res-btn--ghost res-btn--sm">View slots</Link>
+                    <Button size="sm" variant="ghost" icon="trash" onClick={() => setToDelete(z)} style={{ marginLeft: 'auto' }} aria-label={`Delete ${z.name}`} />
                   </div>
-                  <div>
-                    <span style={{ color: 'var(--color-text-muted)', display: 'block' }}>Vehicle Types</span>
-                    <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-text)', textTransform: 'capitalize' }}>{z.allowedVehicleType}</span>
-                  </div>
                 </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: '1px solid #F4F4F5' }}>
-                  <span style={{ color: 'var(--color-text-muted)' }}>Operating Schedule:</span>
-                  <span style={{ fontWeight: 600, color: '#3F3F46' }}>{z.operatingHours}</span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: '1px solid #F4F4F5' }}>
-                  <span style={{ color: 'var(--color-text-muted)' }}>Available Slots Now:</span>
-                  <span style={{ fontWeight: 700, color: '#15803D' }}>{z.availableSlots ?? 0}</span>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px' }}>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    icon="edit"
-                    onClick={() => openEditModal(z)}
-                  >
-                    Edit Zone
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon="trash"
-                    style={{ color: 'var(--color-primary)' }}
-                    onClick={() => setDeleteTarget({ id: z.id, name: z.name })}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
       <Modal
-        isOpen={!!editZone}
-        onClose={() => setEditZone(null)}
-        title="Edit Parking Zone"
-        subtitle={editZone?.name}
+        isOpen={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        maxWidth="lg"
+        title={editing === 'new' ? 'Add a zone' : `Edit ${editing?.name || ''}`}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setEditZone(null)}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={handleSaveEdit} isLoading={isSubmitting}>
-              Save Changes
-            </Button>
+            <Button variant="outline" onClick={() => setEditing(null)} disabled={busy}>Cancel</Button>
+            <Button type="submit" form="zone-form" isLoading={busy}>{editing === 'new' ? 'Add zone' : 'Save changes'}</Button>
           </>
         }
       >
-        <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <Input
-            label="Zone Name *"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-          <Input
-            label="Location *"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            required
-          />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <Input
-              label="Capacity (Slots)"
-              type="number"
-              value={capacity}
-              onChange={(e) => setCapacity(parseInt(e.target.value, 10))}
-              required
-            />
+        <form id="zone-form" onSubmit={save} noValidate className="res-stack res-stack--sm">
+          <div className="res-grid-2" style={{ gap: 'var(--space-3)' }}>
+            <Input label="Name" value={form.name} onChange={set('name')} error={errors.name} required />
+            <Input label="Location" value={form.location} onChange={set('location')} error={errors.location} placeholder="Beside the main gate" required />
+          </div>
+          <div className="res-grid-2" style={{ gap: 'var(--space-3)' }}>
+            <Select label="Who can park" value={form.allowedVehicleType} onChange={set('allowedVehicleType')} options={Object.entries(ALLOWED).map(([value, label]) => ({ value, label }))} />
             <Select
-              label="Allowed Vehicles"
-              value={allowedVehicleType}
-              onChange={(e) => setAllowedVehicleType(e.target.value)}
+              label="Status"
+              value={form.status}
+              onChange={set('status')}
               options={[
-                { value: 'mixed', label: 'Mixed (Cars & Motorcycles)' },
-                { value: 'car', label: 'Cars Only' },
-                { value: 'motorcycle', label: 'Motorcycles Only' },
+                { value: 'open', label: 'Open for bookings' },
+                { value: 'closed', label: 'Closed: no new bookings' },
               ]}
             />
           </div>
-          <Input
-            label="Operating Hours"
-            value={operatingHours}
-            onChange={(e) => setOperatingHours(e.target.value)}
-            placeholder="e.g. 05:30 - 21:00"
-          />
-          <Select
-            label="Status"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            options={[
-              { value: 'open', label: 'Open' },
-              { value: 'closed', label: 'Closed / Under Maintenance' },
-            ]}
-          />
-        </form>
-      </Modal>
-
-      <Modal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        title="Create New Parking Zone"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setIsCreateModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={handleCreateZone} isLoading={isSubmitting}>
-              Create Zone
-            </Button>
-          </>
-        }
-      >
-        <form onSubmit={handleCreateZone} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <Input
-            label="Zone Name *"
-            placeholder="e.g. Campus C Parking"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-          <Input
-            label="Location *"
-            placeholder="e.g. Normal Road Entrance"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            required
-          />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <Input
-              label="Capacity"
-              type="number"
-              value={capacity}
-              onChange={(e) => setCapacity(parseInt(e.target.value, 10))}
-              required
-            />
-            <Select
-              label="Allowed Vehicles"
-              value={allowedVehicleType}
-              onChange={(e) => setAllowedVehicleType(e.target.value)}
-              options={[
-                { value: 'mixed', label: 'Mixed' },
-                { value: 'car', label: 'Cars Only' },
-                { value: 'motorcycle', label: 'Motorcycles Only' },
-              ]}
-            />
-          </div>
-          <Input
-            label="Operating Hours"
-            value={operatingHours}
-            onChange={(e) => setOperatingHours(e.target.value)}
-          />
+          <OperatingHoursField value={form.operatingHours} onChange={(v) => setForm({ ...form, operatingHours: v })} error={errors.operatingHours} />
+          <Input label="Planned capacity" type="number" min="1" value={form.capacity} onChange={set('capacity')} error={errors.capacity} helperText="For reference. Bookable bays are the slots you create." />
+          <details>
+            <summary className="res-label" style={{ cursor: 'pointer', marginBottom: 'var(--space-3)' }}>Map position and layout</summary>
+            <div className="res-grid-2" style={{ gap: 'var(--space-3)' }}>
+              <Input label="Latitude" inputMode="decimal" value={form.latitude} onChange={set('latitude')} error={errors.latitude} />
+              <Input label="Longitude" inputMode="decimal" value={form.longitude} onChange={set('longitude')} error={errors.longitude} />
+              <Input label="Grid rows" type="number" min="1" value={form.gridRows} onChange={set('gridRows')} />
+              <Input label="Grid columns" type="number" min="1" value={form.gridCols} onChange={set('gridCols')} />
+            </div>
+          </details>
         </form>
       </Modal>
 
       <ConfirmModal
-        isOpen={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={confirmDeleteZone}
-        title="Delete Parking Zone"
-        message={
-          <>
-            Are you sure you want to delete <strong>{deleteTarget?.name}</strong>? This action is permanent and will cascade-delete all associated parking slots and related zone data.
-          </>
-        }
-        confirmLabel="Delete Zone"
+        isOpen={Boolean(toDelete)}
+        onClose={() => setToDelete(null)}
+        onConfirm={remove}
+        isLoading={busy}
         variant="danger"
-        isLoading={isDeleting}
+        title={`Delete ${toDelete?.name}?`}
+        message={`This permanently removes the zone, its ${toDelete?.totalSlots ?? 0} slots and their booking history. Zones with active bookings can’t be deleted. To stop new bookings for now, set the zone to Closed instead.`}
+        confirmLabel="Delete zone"
       />
-
-      {toastMessage && (
-        <Toast
-          message={toastMessage}
-          type={toastType}
-          onClose={() => setToastMessage(null)}
-        />
-      )}
     </div>
   );
 };

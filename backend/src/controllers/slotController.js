@@ -2,6 +2,9 @@ import { z } from 'zod';
 import prisma from '../prisma.js';
 import { emitSlotUpdate } from '../services/socketService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
+import { audit, actorName } from '../services/auditService.js';
+import { countSlots } from '../utils/slotStats.js';
+import { MANILA_OFFSET } from '../utils/time.js';
 
 export const querySlotsSchema = z.object({
   q: z.string().optional(),
@@ -12,7 +15,7 @@ export const querySlotsSchema = z.object({
   startTime: z.string().optional(),
   endTime: z.string().optional(),
   page: z.coerce.number().int().positive().default(1),
-  limit: z.coerce.number().int().positive().default(30),
+  limit: z.coerce.number().int().positive().max(500).default(30),
 });
 
 export const createSlotSchema = z.object({
@@ -32,9 +35,16 @@ export const bulkCreateSlotsSchema = z.object({
   vehicleType: z.enum(['car', 'motorcycle', 'pwd']).default('car'),
 });
 
+export const bulkSlotStatusSchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1).max(500),
+  status: z.enum(['available', 'maintenance']),
+});
+
 export const updateSlotSchema = z.object({
+  slotNumber: z.string().trim().min(1, 'Slot number is required').max(20).optional(),
   vehicleType: z.enum(['car', 'motorcycle', 'pwd']).optional(),
-  status: z.enum(['available', 'reserved', 'occupied', 'maintenance']).optional(),
+  // reserved/occupied are driven by reservations; admins only toggle maintenance.
+  status: z.enum(['available', 'maintenance']).optional(),
   layoutRow: z.number().int().optional(),
   layoutCol: z.number().int().optional(),
 });
@@ -54,8 +64,8 @@ export async function getSlots(req, res, next) {
 
     let unavailableSlotIds = [];
     if (date && startTime && endTime) {
-      const windowStart = new Date(`${date}T${startTime}:00`);
-      const windowEnd = new Date(`${date}T${endTime}:00`);
+      const windowStart = new Date(`${date}T${startTime}:00${MANILA_OFFSET}`);
+      const windowEnd = new Date(`${date}T${endTime}:00${MANILA_OFFSET}`);
 
       const conflictingReservations = await prisma.reservation.findMany({
         where: {
@@ -132,17 +142,15 @@ export async function getSlotsAvailability(_req, res, next) {
     });
 
     const zoneBreakdown = zones.map((z) => {
-      const zTotal = z.slots.length;
-      const zAvailable = z.slots.filter((s) => s.status === 'available').length;
-      const zOccupied = z.slots.filter((s) => s.status === 'occupied').length;
-      const zReserved = z.slots.filter((s) => s.status === 'reserved').length;
+      const stats = countSlots(z.slots);
       return {
         zoneId: z.id,
         name: z.name,
-        total: zTotal,
-        available: zAvailable,
-        occupied: zOccupied,
-        reserved: zReserved,
+        total: stats.total,
+        available: stats.available,
+        occupied: stats.occupied,
+        reserved: stats.reserved,
+        maintenance: stats.maintenance,
       };
     });
 
@@ -186,6 +194,10 @@ export async function createSlot(req, res, next) {
     });
 
     emitSlotUpdate(slot.id, slot.status, slot.zoneId);
+    await audit(req.user, 'SLOT_CREATED', `${actorName(req.user)} created slot ${slot.slotNumber} (${slot.vehicleType}) in zone #${zoneId}.`, {
+      entityType: 'slot',
+      entityId: slot.id,
+    });
 
     res.status(201).json({ success: true, message: 'Slot created successfully.', slot });
   } catch (err) {
@@ -213,14 +225,31 @@ export async function bulkCreateSlots(req, res, next) {
       });
     }
 
+    const zone = await prisma.zone.findUnique({ where: { id: zoneId } });
+    if (!zone) {
+      res.status(404).json({ success: false, message: 'Zone not found.' });
+      return;
+    }
+
     const result = await prisma.slot.createMany({
       data: slotsToInsert,
       skipDuplicates: true,
     });
 
+    const skipped = slotsToInsert.length - result.count;
+    await audit(
+      req.user,
+      'SLOTS_BULK_CREATED',
+      `${actorName(req.user)} bulk-created ${result.count} ${vehicleType} slots (${prefix}-${startNumber}…${endNumber}) in ${zone.name}.`,
+      { entityType: 'zone', entityId: zoneId }
+    );
+    emitSlotUpdate(null, 'bulk_created', zoneId);
+
     res.status(201).json({
       success: true,
-      message: `Bulk created ${result.count} slots for zone ${zoneId}.`,
+      created: result.count,
+      skipped,
+      message: `Created ${result.count} slots in ${zone.name}${skipped ? ` (${skipped} already existed and were skipped)` : ''}.`,
     });
   } catch (err) {
     next(err);
@@ -234,7 +263,7 @@ export async function updateSlot(req, res, next) {
       res.status(400).json({ success: false, message: 'Invalid slot ID.' });
       return;
     }
-    const { vehicleType, status, layoutRow, layoutCol } = req.body;
+    const { slotNumber, vehicleType, status, layoutRow, layoutCol } = req.body;
 
     const slot = await prisma.slot.findUnique({ where: { id: slotId } });
     if (!slot) {
@@ -242,21 +271,64 @@ export async function updateSlot(req, res, next) {
       return;
     }
 
+    if (slotNumber && slotNumber !== slot.slotNumber) {
+      const clash = await prisma.slot.findUnique({
+        where: { zoneId_slotNumber: { zoneId: slot.zoneId, slotNumber } },
+      });
+      if (clash) {
+        res.status(409).json({ success: false, message: `Slot ${slotNumber} already exists in this zone.` });
+        return;
+      }
+    }
+
+    const hasActiveReservation = await prisma.reservation.findFirst({
+      where: { slotId, status: { in: ['reserved', 'occupied'] } },
+      select: { id: true },
+    });
+
+    if (status === 'maintenance' && hasActiveReservation) {
+      res.status(409).json({
+        success: false,
+        message: 'Cannot set this slot to maintenance while it has an active or upcoming reservation.',
+      });
+      return;
+    }
+    if (vehicleType && vehicleType !== slot.vehicleType && hasActiveReservation) {
+      res.status(409).json({
+        success: false,
+        message: 'Cannot change the vehicle type of a slot that has an active or upcoming reservation.',
+      });
+      return;
+    }
+    // Only release a slot that is in maintenance; reserved/occupied follow reservations.
+    const nextStatus =
+      status === 'available' && !['maintenance', 'available'].includes(slot.status) ? undefined : status;
+
     const updated = await prisma.slot.update({
       where: { id: slotId },
       data: {
+        ...(slotNumber && { slotNumber }),
         ...(vehicleType && { vehicleType }),
-        ...(status && { status }),
+        ...(nextStatus && { status: nextStatus }),
         ...(layoutRow !== undefined && { layoutRow }),
         ...(layoutCol !== undefined && { layoutCol }),
       },
     });
 
-    if (status) {
-      emitSlotUpdate(updated.id, updated.status, updated.zoneId);
+    emitSlotUpdate(updated.id, updated.status, updated.zoneId);
+
+    const changes = [];
+    if (slotNumber && slotNumber !== slot.slotNumber) changes.push(`renamed ${slot.slotNumber} → ${slotNumber}`);
+    if (vehicleType && vehicleType !== slot.vehicleType) changes.push(`type ${slot.vehicleType} → ${vehicleType}`);
+    if (nextStatus && nextStatus !== slot.status) changes.push(`status ${slot.status} → ${nextStatus}`);
+    if (changes.length) {
+      await audit(req.user, 'SLOT_UPDATED', `${actorName(req.user)} updated slot ${updated.slotNumber}: ${changes.join(', ')}.`, {
+        entityType: 'slot',
+        entityId: slotId,
+      });
     }
 
-    res.json({ success: true, message: 'Slot updated successfully.', slot: updated });
+    res.json({ success: true, message: `Slot ${updated.slotNumber} updated successfully.`, slot: updated });
   } catch (err) {
     next(err);
   }
@@ -278,16 +350,70 @@ export async function deleteSlot(req, res, next) {
     });
 
     if (activeRes) {
-      res.status(400).json({
+      res.status(409).json({
         success: false,
         message: 'Cannot delete slot: it has active or upcoming reservations.',
       });
       return;
     }
 
-    await prisma.slot.delete({ where: { id: slotId } });
+    const slot = await prisma.slot.findUnique({ where: { id: slotId }, include: { zone: { select: { name: true } } } });
+    if (!slot) {
+      res.status(404).json({ success: false, message: 'Slot not found.' });
+      return;
+    }
 
-    res.json({ success: true, message: 'Slot deleted successfully.' });
+    await prisma.slot.delete({ where: { id: slotId } });
+    emitSlotUpdate(slotId, 'deleted', slot.zoneId);
+    await audit(req.user, 'SLOT_DELETED', `${actorName(req.user)} deleted slot ${slot.slotNumber} from ${slot.zone.name}.`, {
+      entityType: 'slot',
+      entityId: slotId,
+    });
+
+    res.json({ success: true, message: `Slot ${slot.slotNumber} deleted.` });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Toggle maintenance for many slots. Slots with an active or upcoming reservation
+ * are skipped (never pulled out from under a driver) and reported back.
+ */
+export async function bulkUpdateSlotStatus(req, res, next) {
+  try {
+    const { ids, status } = req.body;
+    const slots = await prisma.slot.findMany({ where: { id: { in: ids } }, select: { id: true, slotNumber: true, zoneId: true, status: true } });
+
+    const busy = await prisma.reservation.findMany({
+      where: { slotId: { in: ids }, status: { in: ['reserved', 'occupied'] } },
+      select: { slotId: true },
+    });
+    const busyIds = new Set(busy.map((r) => r.slotId));
+
+    // Only toggle between available and maintenance; reserved/occupied follow reservations.
+    const eligible = slots.filter((s) => !busyIds.has(s.id) && ['available', 'maintenance'].includes(s.status));
+    const skipped = slots.filter((s) => !eligible.includes(s)).map((s) => s.slotNumber);
+
+    if (eligible.length) {
+      await prisma.slot.updateMany({ where: { id: { in: eligible.map((s) => s.id) } }, data: { status } });
+      for (const s of eligible) emitSlotUpdate(s.id, status, s.zoneId);
+      await audit(
+        req.user,
+        'SLOTS_BULK_UPDATED',
+        `${actorName(req.user)} set ${eligible.length} slot(s) to ${status}: ${eligible.map((s) => s.slotNumber).join(', ')}.`,
+        { entityType: 'slot' }
+      );
+    }
+
+    res.json({
+      success: true,
+      updated: eligible.length,
+      skipped,
+      message:
+        `${eligible.length} slot${eligible.length === 1 ? '' : 's'} set to ${status}.` +
+        (skipped.length ? ` Skipped ${skipped.length} with active bookings: ${skipped.slice(0, 8).join(', ')}${skipped.length > 8 ? '…' : ''}.` : ''),
+    });
   } catch (err) {
     next(err);
   }

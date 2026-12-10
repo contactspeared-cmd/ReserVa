@@ -1,6 +1,6 @@
 import React from 'react';
 
-export const Icon = ({ name, className = '', size = 20 }) => {
+export const Icon = ({ name, className = '', size = 20, label, style }) => {
   const paths = {
     grid: (
       <>
@@ -81,6 +81,7 @@ export const Icon = ({ name, className = '', size = 20 }) => {
     ),
     chevron: <path d="m9 5 7 7-7 7" />,
     chevronDown: <path d="m6 9 6 6 6-6" />,
+    menu: <path d="M3 6h18M3 12h18M3 18h18" />,
     arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
     plus: <path d="M12 4v16M4 12h16" />,
     check: <path d="m5 12 4 4L19 6" />,
@@ -148,14 +149,6 @@ export const Icon = ({ name, className = '', size = 20 }) => {
         <circle cx="12" cy="12" r="3" />
       </>
     ),
-    eyeOff: (
-      <>
-        <path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2" />
-        <path d="M6.6 6.6A17.4 17.4 0 0 0 2 12s3.5 7 10 7a10.7 10.7 0 0 0 5.4-1.4" />
-        <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
-        <path d="M2 2l20 20" />
-      </>
-    ),
     user: (
       <>
         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -177,6 +170,123 @@ export const Icon = ({ name, className = '', size = 20 }) => {
         <path d="M13 14a4 4 0 1 1-4-4" />
       </>
     ),
+    info: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5M12 8h.01" />
+      </>
+    ),
+    home: (
+      <>
+        <path d="M3 11 12 4l9 7" />
+        <path d="M5 10v10h5v-6h4v6h5V10" />
+      </>
+    ),
+    qr: (
+      <>
+        <rect x="3" y="3" width="7" height="7" rx="1" />
+        <rect x="14" y="3" width="7" height="7" rx="1" />
+        <rect x="3" y="14" width="7" height="7" rx="1" />
+        <path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" />
+      </>
+    ),
+    refresh: (
+      <>
+        <path d="M20 11a8 8 0 0 0-14.9-3.5L3 10" />
+        <path d="M3 4v6h6" />
+        <path d="M4 13a8 8 0 0 0 14.9 3.5L21 14" />
+        <path d="M21 20v-6h-6" />
+      </>
+    ),
+    lock: (
+      <>
+        <rect x="4" y="10" width="16" height="11" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+      </>
+    ),
+    mail: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="m3 7 9 6 9-6" />
+      </>
+    ),
+    eyeOff: (
+      <>
+        <path d="M3 3l18 18" />
+        <path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.1 3.9M6.6 6.6C4 8.4 2.5 12 2.5 12S6 19 12 19a9.7 9.7 0 0 0 5.4-1.6" />
+        <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+      </>
+    ),
+    history: (
+      <>
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+        <path d="M3 3v5h5M12 7v5l3 2" />
+      </>
+    ),
+    megaphone: (
+      <>
+        <path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1Z" />
+        <path d="M17 8a5 5 0 0 1 0 8M7 15l1 5h3l-1-4.5" />
+      </>
+    ),
+    list: (
+      <>
+        <path d="M8 6h13M8 12h13M8 18h13" />
+        <path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
+      </>
+    ),
+    copy: (
+      <>
+        <rect x="8" y="8" width="13" height="13" rx="2" />
+        <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
+      </>
+    ),
+    external: (
+      <>
+        <path d="M14 4h6v6M20 4l-9 9" />
+        <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+      </>
+    ),
+    sort: (
+      <>
+        <path d="m7 9 5-5 5 5M7 15l5 5 5-5" />
+      </>
+    ),
+    sortUp: <path d="m7 14 5-5 5 5" />,
+    sortDown: <path d="m7 10 5 5 5-5" />,
+    chevronLeft: <path d="m15 6-6 6 6 6" />,
+    chevronRight: <path d="m9 6 6 6-6 6" />,
+    help: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01" />
+      </>
+    ),
+    login: (
+      <>
+        <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
+        <path d="M10 17l5-5-5-5M15 12H3" />
+      </>
+    ),
+    timer: (
+      <>
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 9v4l2 2M9 2h6" />
+      </>
+    ),
+    camera: (
+      <>
+        <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" />
+        <circle cx="12" cy="13" r="3.5" />
+      </>
+    ),
+    walk: (
+      <>
+        <circle cx="13" cy="4" r="2" />
+        <path d="m9 21 2-6 3 3v3M7 12l3-4 4 1 2 3 3 1M11 15l-1-4" />
+      </>
+    ),
+    command: <path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3Z" />,
   };
 
   return (
@@ -190,8 +300,8 @@ export const Icon = ({ name, className = '', size = 20 }) => {
       strokeWidth="1.65"
       strokeLinecap="round"
       strokeLinejoin="round"
-      style={{ display: 'inline-block', flexShrink: 0 }}
-      aria-hidden="true"
+      style={{ display: 'inline-block', flexShrink: 0, ...style }}
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': 'true' })}
     >
       {paths[name]}
     </svg>

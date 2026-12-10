@@ -101,24 +101,6 @@ describe('MyVehiclesPage filtering', () => {
     expect(screen.getByText(/No vehicles match your filters/i)).toBeInTheDocument();
   });
 
-  it('filters vehicles by date added presets and a selected year', async () => {
-    render(<MyVehiclesPage />);
-    await screen.findByText('ABC 1234');
-
-    const dateSelect = screen.getByLabelText('Filter vehicles by date added');
-
-    fireEvent.change(dateSelect, { target: { value: 'past-month' } });
-    expect(screen.getByText('ABC 1234')).toBeInTheDocument();
-    expect(screen.getByText('XYZ 5678')).toBeInTheDocument();
-    expect(screen.queryByText('DEF 9012')).not.toBeInTheDocument();
-
-    const oldYear = String(new Date(VEHICLES[2].createdAt).getFullYear());
-    fireEvent.change(dateSelect, { target: { value: 'year' } });
-    fireEvent.change(screen.getByLabelText('Select vehicle year'), { target: { value: oldYear } });
-    expect(screen.getByText('DEF 9012')).toBeInTheDocument();
-    expect(screen.queryByText('ABC 1234')).not.toBeInTheDocument();
-  });
-
   it('clears all filters and restores the full list', async () => {
     render(<MyVehiclesPage />);
     await screen.findByText('ABC 1234');

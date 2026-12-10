@@ -1,516 +1,345 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../services/api';
+import { PageHeader } from '../../components/common/PageHeader';
 import { Button } from '../../components/common/Button';
-import { Table } from '../../components/common/Table';
-import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
-import { Toast } from '../../components/common/Toast';
-import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { Pagination } from '../../components/common/Pagination';
+import { ErrorState, EmptyState } from '../../components/common/EmptyState';
+import { SlotsTable } from '../../components/console/SlotsTable';
+import { SlotFilters } from '../../components/console/SlotFilters';
+import { useToast } from '../../context/ToastContext';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
+
+const PAGE_SIZE = 50;
+const INITIAL_FILTERS = { search: '', zoneId: 'all', status: 'all', vehicleType: 'all' };
+const TYPE_OPTIONS = [
+  { value: 'car', label: 'Car' },
+  { value: 'motorcycle', label: 'Motorcycle' },
+  { value: 'pwd', label: 'PWD (accessible)' },
+];
+
+const blankSingle = (zoneId) => ({ zoneId, slotNumber: '', vehicleType: 'car', status: 'available', layoutRow: '', layoutCol: '' });
+const blankBulk = (zoneId) => ({ zoneId, prefix: '', startNumber: '1', endNumber: '10', vehicleType: 'car' });
+
+function SlotForm({ form, setForm, zones, errors = {}, mode }) {
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  return (
+    <div className="res-stack res-stack--sm">
+      {mode !== 'edit' && (
+        <Select label="Zone" value={form.zoneId} onChange={set('zoneId')} options={zones.map((z) => ({ value: String(z.id), label: z.name }))} />
+      )}
+      {mode === 'bulk' ? (
+        <>
+          <Input label="Code prefix" value={form.prefix} onChange={(e) => setForm({ ...form, prefix: e.target.value.toUpperCase() })} placeholder="A1" error={errors.prefix} helperText="Slots are named PREFIX-01, PREFIX-02, …" required />
+          <div className="res-grid-2" style={{ gap: 'var(--space-3)' }}>
+            <Input label="From number" type="number" min="1" value={form.startNumber} onChange={set('startNumber')} error={errors.range} required />
+            <Input label="To number" type="number" min="1" value={form.endNumber} onChange={set('endNumber')} required />
+          </div>
+        </>
+      ) : (
+        <Input label="Slot code" value={form.slotNumber} onChange={(e) => setForm({ ...form, slotNumber: e.target.value.toUpperCase() })} placeholder="A1-07" error={errors.slotNumber} required />
+      )}
+      <Select label="Vehicle type" value={form.vehicleType} onChange={set('vehicleType')} options={TYPE_OPTIONS} />
+      {mode !== 'bulk' && (
+        <div className="res-grid-2" style={{ gap: 'var(--space-3)' }}>
+          <Input label="Row on map" type="number" min="1" optional value={form.layoutRow} onChange={set('layoutRow')} />
+          <Input label="Column on map" type="number" min="1" optional value={form.layoutCol} onChange={set('layoutCol')} />
+        </div>
+      )}
+    </div>
+  );
+}
 
 export const AdminSlotsPage = () => {
-  const [slots, setSlots] = useState([]);
+  const toast = useToast();
   const [zones, setZones] = useState([]);
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const search = useDebouncedValue(filters.search.trim(), 300);
+  const [page, setPage] = useState(1);
+  const [slots, setSlots] = useState([]);
+  const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);
-  const [toastMessage, setToastMessage] = useState(null);
-  const [toastType, setToastType] = useState('success');
+  const [error, setError] = useState(null);
 
-  const [search, setSearch] = useState('');
-  const [selectedZoneId, setSelectedZoneId] = useState('all');
-  const [selectedStatus, setSelectedStatus] = useState('all');
-
-  const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
-  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
-  const [editSlot, setEditSlot] = useState(null);
-  const [editSlotNumber, setEditSlotNumber] = useState('');
-  const [editVehicleType, setEditVehicleType] = useState('car');
-  const [editLayoutRow, setEditLayoutRow] = useState('');
-  const [editLayoutCol, setEditLayoutCol] = useState('');
-  const [maintenanceTarget, setMaintenanceTarget] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [isConfirmingAction, setIsConfirmingAction] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const [singleZoneId, setSingleZoneId] = useState(1);
-  const [singleSlotNumber, setSingleSlotNumber] = useState('');
-  const [singleVehicleType, setSingleVehicleType] = useState('car');
-
-  const [bulkZoneId, setBulkZoneId] = useState(1);
-  const [bulkPrefix, setBulkPrefix] = useState('A1');
-  const [bulkStart, setBulkStart] = useState(1);
-  const [bulkEnd, setBulkEnd] = useState(20);
-  const [bulkVehicleType, setBulkVehicleType] = useState('car');
-
-  const fetchZones = async () => {
-    try {
-      const res = await api.getZones();
-      setZones(res.zones);
-      if (res.zones.length > 0) {
-        setSingleZoneId(res.zones[0].id);
-        setBulkZoneId(res.zones[0].id);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const fetchSlots = async () => {
-    try {
-      setIsLoading(true);
-      const params = { limit: 250 };
-      if (search.trim()) params.q = search.trim();
-      if (selectedZoneId !== 'all') params.zoneId = parseInt(selectedZoneId, 10);
-      if (selectedStatus !== 'all') params.status = selectedStatus;
-
-      const res = await api.getSlots(params);
-      setSlots(res.data);
-    } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to fetch slots.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [selected, setSelected] = useState([]);
+  const [dialog, setDialog] = useState(null); // 'single' | 'bulk' | 'edit'
+  const [form, setForm] = useState(null);
+  const [formErrors, setFormErrors] = useState({});
+  const [editing, setEditing] = useState(null);
+  const [toDelete, setToDelete] = useState(null);
+  const [toggleTarget, setToggleTarget] = useState(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    fetchZones();
+    api.getZones().then((res) => setZones(res.zones || [])).catch(() => {});
   }, []);
 
+  const load = useCallback(
+    async ({ quiet } = {}) => {
+      if (!quiet) setIsLoading(true);
+      try {
+        setError(null);
+        const res = await api.getSlots({
+          q: search,
+          zoneId: filters.zoneId,
+          status: filters.status,
+          vehicleType: filters.vehicleType,
+          page,
+          limit: PAGE_SIZE,
+        });
+        setSlots(res.data);
+        setPagination(res.pagination);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [search, filters.zoneId, filters.status, filters.vehicleType, page]
+  );
+
   useEffect(() => {
-    fetchSlots();
-  }, [selectedZoneId, selectedStatus]);
+    load();
+  }, [load]);
+  useEffect(() => {
+    setPage(1);
+    setSelected([]);
+  }, [search, filters.zoneId, filters.status, filters.vehicleType]);
+  useLiveRefresh(['slot:updated', 'reservation:changed'], () => load({ quiet: true }));
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    fetchSlots();
+  const defaultZone = String(filters.zoneId !== 'all' ? filters.zoneId : zones[0]?.id || '');
+
+  const openCreate = (mode) => {
+    setFormErrors({});
+    setForm(mode === 'bulk' ? blankBulk(defaultZone) : blankSingle(defaultZone));
+    setDialog(mode);
   };
 
-  const handleCreateSingleSlot = async (e) => {
+  const openEdit = (slot) => {
+    setFormErrors({});
+    setEditing(slot);
+    setForm({
+      slotNumber: slot.slotNumber,
+      vehicleType: slot.vehicleType,
+      layoutRow: String(slot.layoutRow ?? ''),
+      layoutCol: String(slot.layoutCol ?? ''),
+    });
+    setDialog('edit');
+  };
+
+  const close = () => {
+    setDialog(null);
+    setEditing(null);
+  };
+
+  const num = (v) => (String(v).trim() === '' ? undefined : parseInt(v, 10));
+
+  const submit = async (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      await api.createSlot({
-        zoneId: singleZoneId,
-        slotNumber: singleSlotNumber.toUpperCase().trim(),
-        vehicleType: singleVehicleType,
-        status: 'available',
-      });
-      setToastType('success');
-      setToastMessage(`Slot ${singleSlotNumber} created.`);
-      setIsSingleModalOpen(false);
-      setSingleSlotNumber('');
-      await fetchSlots();
-    } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to create slot.');
-    } finally {
-      setIsSubmitting(false);
+    const errs = {};
+    if (dialog === 'bulk') {
+      if (!form.prefix.trim()) errs.prefix = 'Enter a prefix such as A1.';
+      if (num(form.startNumber) > num(form.endNumber)) errs.range = 'The first number must not be larger than the last.';
+      if (num(form.endNumber) - num(form.startNumber) > 199) errs.range = 'Create at most 200 slots at once.';
+    } else if (!form.slotNumber.trim()) {
+      errs.slotNumber = 'Enter a slot code.';
     }
-  };
+    setFormErrors(errs);
+    if (Object.keys(errs).length) return;
 
-  const handleBulkCreateSlots = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
+    setBusy(true);
     try {
-      const res = await api.bulkCreateSlots({
-        zoneId: bulkZoneId,
-        prefix: bulkPrefix.toUpperCase().trim(),
-        startNumber: bulkStart,
-        endNumber: bulkEnd,
-        vehicleType: bulkVehicleType,
-      });
-      setToastType('success');
-      setToastMessage(res.message);
-      setIsBulkModalOpen(false);
-      await fetchSlots();
-    } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Bulk creation failed.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const openEditModal = (slot) => {
-    setEditSlot(slot);
-    setEditSlotNumber(slot.slotNumber);
-    setEditVehicleType(slot.vehicleType);
-    setEditLayoutRow(slot.layoutRow != null ? String(slot.layoutRow) : '');
-    setEditLayoutCol(slot.layoutCol != null ? String(slot.layoutCol) : '');
-  };
-
-  const handleSaveEditSlot = async (e) => {
-    e.preventDefault();
-    if (!editSlot) return;
-    setIsSubmitting(true);
-    try {
-      const payload = {
-        slotNumber: editSlotNumber.toUpperCase().trim(),
-        vehicleType: editVehicleType,
-      };
-      if (editLayoutRow.trim() !== '' && !Number.isNaN(Number(editLayoutRow))) {
-        payload.layoutRow = parseInt(editLayoutRow, 10);
+      let res;
+      if (dialog === 'bulk') {
+        res = await api.bulkCreateSlots({
+          zoneId: Number(form.zoneId),
+          prefix: form.prefix.trim(),
+          startNumber: num(form.startNumber),
+          endNumber: num(form.endNumber),
+          vehicleType: form.vehicleType,
+        });
+      } else if (dialog === 'single') {
+        res = await api.createSlot({
+          zoneId: Number(form.zoneId),
+          slotNumber: form.slotNumber.trim(),
+          vehicleType: form.vehicleType,
+          layoutRow: num(form.layoutRow),
+          layoutCol: num(form.layoutCol),
+        });
+      } else {
+        res = await api.updateSlot(editing.id, {
+          slotNumber: form.slotNumber.trim(),
+          vehicleType: form.vehicleType,
+          layoutRow: num(form.layoutRow),
+          layoutCol: num(form.layoutCol),
+        });
       }
-      if (editLayoutCol.trim() !== '' && !Number.isNaN(Number(editLayoutCol))) {
-        payload.layoutCol = parseInt(editLayoutCol, 10);
-      }
-
-      await api.updateSlot(editSlot.id, payload);
-      setToastType('success');
-      setToastMessage(`Slot ${payload.slotNumber} updated.`);
-      setEditSlot(null);
-      await fetchSlots();
+      toast.success(res.message);
+      close();
+      await load({ quiet: true });
     } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to update slot.');
+      if (err.status === 409) setFormErrors({ slotNumber: err.message });
+      else toast.error(err.message);
     } finally {
-      setIsSubmitting(false);
+      setBusy(false);
     }
   };
 
-  const confirmToggleMaintenance = async () => {
-    if (!maintenanceTarget) return;
-    const newStatus = maintenanceTarget.status === 'maintenance' ? 'available' : 'maintenance';
-    setIsConfirmingAction(true);
+  const runToggle = async () => {
+    setBusy(true);
     try {
-      await api.updateSlot(maintenanceTarget.id, { status: newStatus });
-      setToastType('success');
-      setToastMessage(`Slot ${maintenanceTarget.slotNumber} set to ${newStatus}.`);
-      setMaintenanceTarget(null);
-      await fetchSlots();
+      const next = toggleTarget.status === 'maintenance' ? 'available' : 'maintenance';
+      const res = await api.updateSlot(toggleTarget.id, { status: next });
+      toast.success(res.message);
+      setToggleTarget(null);
+      await load({ quiet: true });
     } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to update slot.');
+      toast.error(err.message);
     } finally {
-      setIsConfirmingAction(false);
+      setBusy(false);
     }
   };
 
-  const confirmDeleteSlot = async () => {
-    if (!deleteTarget) return;
-    setIsConfirmingAction(true);
+  const runDelete = async () => {
+    setBusy(true);
     try {
-      await api.deleteSlot(deleteTarget.id);
-      setToastType('success');
-      setToastMessage(`Slot ${deleteTarget.slotNumber} deleted.`);
-      setDeleteTarget(null);
-      await fetchSlots();
+      const res = await api.deleteSlot(toDelete.id);
+      toast.success(res.message);
+      setToDelete(null);
+      await load({ quiet: true });
     } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Cannot delete slot.');
+      toast.error(err.message);
     } finally {
-      setIsConfirmingAction(false);
+      setBusy(false);
     }
   };
+
+  const runBulk = async (status) => {
+    setBusy(true);
+    try {
+      const res = await api.bulkSlotStatus(selected, status);
+      if (res.skipped?.length) toast.warning(res.message);
+      else toast.success(res.message);
+      setSelected([]);
+      await load({ quiet: true });
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const hasFilters = JSON.stringify(filters) !== JSON.stringify(INITIAL_FILTERS);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
-        <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>Slot Management</h1>
-          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-            Configure individual parking slots, run bulk additions, and toggle maintenance status
-          </p>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Button
-            variant="secondary"
-            icon="plus"
-            onClick={() => setIsSingleModalOpen(true)}
-          >
-            Add Single Slot
+    <div className="res-page">
+      <PageHeader
+        title="Slots"
+        description="Every parking bay on campus. Rename, re-type or close bays; booked bays are protected until the booking ends."
+        actions={
+          <>
+            <Button variant="outline" icon="grid" onClick={() => openCreate('bulk')} disabled={!zones.length}>
+              Add a row of slots
+            </Button>
+            <Button icon="plus" onClick={() => openCreate('single')} disabled={!zones.length}>
+              Add slot
+            </Button>
+          </>
+        }
+      />
+
+      <SlotFilters filters={filters} onChange={setFilters} zones={zones} />
+
+      {selected.length > 0 && (
+        <div className="res-bulk-bar" role="region" aria-label="Bulk actions">
+          <span>{selected.length} selected</span>
+          <Button size="sm" variant="outline" onClick={() => runBulk('maintenance')} disabled={busy}>
+            Close for maintenance
           </Button>
-          <Button
-            variant="primary"
-            icon="grid"
-            onClick={() => setIsBulkModalOpen(true)}
-          >
-            Bulk Create Slots
+          <Button size="sm" variant="outline" onClick={() => runBulk('available')} disabled={busy}>
+            Reopen
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelected([])} style={{ color: 'inherit', marginLeft: 'auto' }}>
+            Clear selection
           </Button>
         </div>
-      </div>
-
-      <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '16px', boxShadow: 'var(--shadow-card)' }}>
-        <form onSubmit={handleSearchSubmit} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-          <Input
-            placeholder="Search slot number..."
-            leftIcon="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <Select
-            value={selectedZoneId}
-            onChange={(e) => setSelectedZoneId(e.target.value)}
-            options={[
-              { value: 'all', label: 'All Zones' },
-              ...zones.map((z) => ({ value: String(z.id), label: z.name })),
-            ]}
-          />
-          <Select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            options={[
-              { value: 'all', label: 'All Statuses' },
-              { value: 'available', label: 'Available' },
-              { value: 'reserved', label: 'Reserved' },
-              { value: 'occupied', label: 'Occupied' },
-              { value: 'maintenance', label: 'Maintenance' },
-            ]}
-          />
-        </form>
-      </div>
-
-      <Table
-        isLoading={isLoading}
-        columns={[
-          { key: 'slotNumber', header: 'Slot Code' },
-          {
-            key: 'zone',
-            header: 'Zone',
-            render: (s) => s.zone?.name || `Zone ${s.zoneId}`,
-          },
-          {
-            key: 'vehicleType',
-            header: 'Type',
-            render: (s) => (
-              <span style={{ textTransform: 'capitalize', fontWeight: 500, fontSize: '12px' }}>
-                {s.vehicleType === 'pwd' ? 'Car (PWD ♿)' : s.vehicleType}
-              </span>
-            ),
-          },
-          {
-            key: 'status',
-            header: 'Status',
-            render: (s) => <Badge status={s.status} />,
-          },
-          {
-            key: 'actions',
-            header: 'Actions',
-            render: (s) => (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  icon="edit"
-                  onClick={() => openEditModal(s)}
-                >
-                  Edit
-                </Button>
-                <Button
-                  variant={s.status === 'maintenance' ? 'primary' : 'outline'}
-                  size="sm"
-                  onClick={() => setMaintenanceTarget(s)}
-                >
-                  {s.status === 'maintenance' ? 'Reactivate' : 'Set Maintenance'}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon="trash"
-                  style={{ color: 'var(--color-primary)' }}
-                  onClick={() => setDeleteTarget(s)}
-                >
-                  Delete
-                </Button>
-              </div>
-            ),
-          },
-        ]}
-        data={slots}
-        keyExtractor={(s) => String(s.id)}
-      />
-
-      <Modal
-        isOpen={isSingleModalOpen}
-        onClose={() => setIsSingleModalOpen(false)}
-        title="Add Single Slot"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setIsSingleModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={handleCreateSingleSlot} isLoading={isSubmitting}>
-              Create Slot
-            </Button>
-          </>
-        }
-      >
-        <form onSubmit={handleCreateSingleSlot} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <Select
-            label="Target Zone *"
-            value={String(singleZoneId)}
-            onChange={(e) => setSingleZoneId(parseInt(e.target.value, 10))}
-            options={zones.map((z) => ({ value: String(z.id), label: z.name }))}
-          />
-          <Input
-            label="Slot Number *"
-            placeholder="e.g. A1-61"
-            value={singleSlotNumber}
-            onChange={(e) => setSingleSlotNumber(e.target.value)}
-            required
-          />
-          <Select
-            label="Designated Vehicle Type"
-            value={singleVehicleType}
-            onChange={(e) => setSingleVehicleType(e.target.value)}
-            options={[
-              { value: 'car', label: 'Car (4-Wheel)' },
-              { value: 'motorcycle', label: 'Motorcycle' },
-              { value: 'pwd', label: 'PWD Designated' },
-            ]}
-          />
-        </form>
-      </Modal>
-
-      <Modal
-        isOpen={isBulkModalOpen}
-        onClose={() => setIsBulkModalOpen(false)}
-        title="Bulk Create Parking Slots"
-        subtitle="Generates sequential slots (e.g. A1-01 to A1-30)"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setIsBulkModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={handleBulkCreateSlots} isLoading={isSubmitting}>
-              Generate Slots
-            </Button>
-          </>
-        }
-      >
-        <form onSubmit={handleBulkCreateSlots} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <Select
-            label="Target Zone *"
-            value={String(bulkZoneId)}
-            onChange={(e) => setBulkZoneId(parseInt(e.target.value, 10))}
-            options={zones.map((z) => ({ value: String(z.id), label: z.name }))}
-          />
-          <Input
-            label="Slot Prefix *"
-            placeholder="e.g. A1, A2, B1"
-            value={bulkPrefix}
-            onChange={(e) => setBulkPrefix(e.target.value)}
-            required
-          />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <Input
-              label="Start Number"
-              type="number"
-              value={bulkStart}
-              onChange={(e) => setBulkStart(parseInt(e.target.value, 10))}
-              required
-            />
-            <Input
-              label="End Number"
-              type="number"
-              value={bulkEnd}
-              onChange={(e) => setBulkEnd(parseInt(e.target.value, 10))}
-              required
-            />
-          </div>
-          <Select
-            label="Vehicle Type"
-            value={bulkVehicleType}
-            onChange={(e) => setBulkVehicleType(e.target.value)}
-            options={[
-              { value: 'car', label: 'Car' },
-              { value: 'motorcycle', label: 'Motorcycle' },
-              { value: 'pwd', label: 'PWD Designated' },
-            ]}
-          />
-        </form>
-      </Modal>
-
-      <Modal
-        isOpen={!!editSlot}
-        onClose={() => setEditSlot(null)}
-        title="Edit Parking Slot"
-        subtitle={editSlot ? `${editSlot.zone?.name || `Zone ${editSlot.zoneId}`} · ${editSlot.slotNumber}` : undefined}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setEditSlot(null)}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={handleSaveEditSlot} isLoading={isSubmitting}>
-              Save Changes
-            </Button>
-          </>
-        }
-      >
-        <form onSubmit={handleSaveEditSlot} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <Input
-            label="Slot Number *"
-            value={editSlotNumber}
-            onChange={(e) => setEditSlotNumber(e.target.value)}
-            required
-          />
-          <Select
-            label="Designated Vehicle Type"
-            value={editVehicleType}
-            onChange={(e) => setEditVehicleType(e.target.value)}
-            options={[
-              { value: 'car', label: 'Car (4-Wheel)' },
-              { value: 'motorcycle', label: 'Motorcycle' },
-              { value: 'pwd', label: 'PWD Designated' },
-            ]}
-          />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <Input
-              label="Layout Row"
-              type="number"
-              placeholder="e.g. 1"
-              value={editLayoutRow}
-              onChange={(e) => setEditLayoutRow(e.target.value)}
-            />
-            <Input
-              label="Layout Column"
-              type="number"
-              placeholder="e.g. 1"
-              value={editLayoutCol}
-              onChange={(e) => setEditLayoutCol(e.target.value)}
-            />
-          </div>
-        </form>
-      </Modal>
-
-      <ConfirmModal
-        isOpen={!!maintenanceTarget}
-        onClose={() => setMaintenanceTarget(null)}
-        onConfirm={confirmToggleMaintenance}
-        title={maintenanceTarget?.status === 'maintenance' ? 'Reactivate Parking Slot' : 'Set Slot to Maintenance'}
-        message={
-          <>
-            Are you sure you want to {maintenanceTarget?.status === 'maintenance' ? 'reactivate' : 'set to maintenance'} slot <strong>{maintenanceTarget?.slotNumber}</strong>?
-          </>
-        }
-        confirmLabel={maintenanceTarget?.status === 'maintenance' ? 'Reactivate' : 'Set Maintenance'}
-        variant={maintenanceTarget?.status === 'maintenance' ? 'primary' : 'danger'}
-        isLoading={isConfirmingAction}
-      />
-
-      <ConfirmModal
-        isOpen={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={confirmDeleteSlot}
-        title="Delete Parking Slot"
-        message={
-          <>
-            Are you sure you want to permanently delete slot <strong>{deleteTarget?.slotNumber}</strong>? This action cannot be undone.
-          </>
-        }
-        confirmLabel="Delete Slot"
-        variant="danger"
-        isLoading={isConfirmingAction}
-      />
-
-      {toastMessage && (
-        <Toast
-          message={toastMessage}
-          type={toastType}
-          onClose={() => setToastMessage(null)}
-        />
       )}
+
+      {error ? (
+        <ErrorState message={error} onRetry={() => load()} />
+      ) : (
+        <>
+          <SlotsTable
+            rows={slots}
+            isLoading={isLoading}
+            showZone={filters.zoneId === 'all'}
+            onToggleMaintenance={setToggleTarget}
+            onEdit={openEdit}
+            onDelete={setToDelete}
+            selectable
+            selectedKeys={selected}
+            onSelectionChange={setSelected}
+            empty={
+              <EmptyState
+                icon="car"
+                title={hasFilters ? 'No slots match these filters' : 'No slots yet'}
+                description={hasFilters ? 'Try a different zone, status or code.' : 'Add a single slot or a whole row to get started.'}
+                actionLabel={hasFilters ? 'Clear filters' : 'Add a row of slots'}
+                onAction={hasFilters ? () => setFilters(INITIAL_FILTERS) : () => openCreate('bulk')}
+              />
+            }
+          />
+          <Pagination currentPage={page} totalPages={pagination.totalPages} total={pagination.total} pageSize={PAGE_SIZE} noun="slot" onPageChange={setPage} />
+        </>
+      )}
+
+      <Modal
+        isOpen={Boolean(dialog)}
+        onClose={close}
+        title={dialog === 'bulk' ? 'Add a row of slots' : dialog === 'edit' ? `Edit slot ${editing?.slotNumber}` : 'Add a slot'}
+        subtitle={dialog === 'edit' ? 'Renaming keeps the slot’s booking history.' : undefined}
+        footer={
+          <>
+            <Button variant="outline" onClick={close} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="submit" form="slot-form" isLoading={busy}>
+              {dialog === 'bulk' ? 'Create slots' : dialog === 'edit' ? 'Save changes' : 'Add slot'}
+            </Button>
+          </>
+        }
+      >
+        {form && (
+          <form id="slot-form" onSubmit={submit} noValidate>
+            <SlotForm form={form} setForm={setForm} zones={zones} errors={formErrors} mode={dialog} />
+          </form>
+        )}
+      </Modal>
+
+      <ConfirmModal
+        isOpen={Boolean(toggleTarget)}
+        onClose={() => setToggleTarget(null)}
+        onConfirm={runToggle}
+        isLoading={busy}
+        title={toggleTarget?.status === 'maintenance' ? `Reopen slot ${toggleTarget?.slotNumber}?` : `Close slot ${toggleTarget?.slotNumber}?`}
+        message={toggleTarget?.status === 'maintenance' ? 'Drivers can book it again straight away.' : 'Drivers won’t be able to book it until you reopen it.'}
+        confirmLabel={toggleTarget?.status === 'maintenance' ? 'Reopen slot' : 'Close for maintenance'}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(toDelete)}
+        onClose={() => setToDelete(null)}
+        onConfirm={runDelete}
+        isLoading={busy}
+        variant="danger"
+        title={`Delete slot ${toDelete?.slotNumber}?`}
+        message="Its past bookings are deleted too. Slots with active bookings can’t be deleted. To take a bay out of use temporarily, close it for maintenance instead."
+        confirmLabel="Delete slot"
+      />
     </div>
   );
 };

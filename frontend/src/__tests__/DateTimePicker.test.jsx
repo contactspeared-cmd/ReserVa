@@ -36,7 +36,7 @@ describe('DateTimePicker Component - Booking Granularity & Rules', () => {
 
     expect(screen.getByText('Date')).toBeInTheDocument();
     expect(screen.getByLabelText('Date')).toHaveAttribute('type', 'date');
-    expect(screen.getByLabelText('Start Time')).toHaveAttribute('type', 'time');
+    expect(screen.getByLabelText('Start time')).toHaveAttribute('type', 'time');
     expect(screen.getByLabelText('Duration')).toBeInTheDocument();
   });
 
@@ -79,7 +79,7 @@ describe('DateTimePicker Component - Booking Granularity & Rules', () => {
   it('caps the start time so bookings cannot extend beyond 4:00 PM', () => {
     renderPicker({ operatingHours: { open: '05:30', close: '21:00' }, durationHours: 2 });
 
-    expect(screen.getByLabelText('Start Time')).toHaveAttribute('max', '14:00');
+    expect(screen.getByLabelText('Start time')).toHaveAttribute('max', '14:00');
   });
 
   it('flags a start time before the zone opens', () => {
@@ -135,7 +135,7 @@ describe('DateTimePicker Component - Booking Granularity & Rules', () => {
     });
 
     // The value stays as provided; the user gets an error instead of a reset.
-    expect(screen.getByLabelText('Start Time')).toHaveValue('13:00');
+    expect(screen.getByLabelText('Start time')).toHaveValue('13:00');
     expect(handleStartTimeChange).not.toHaveBeenCalled();
     expect(screen.getByText(/can't be earlier than/i)).toBeInTheDocument();
   });
@@ -146,8 +146,8 @@ describe('DateTimePicker Component - Booking Granularity & Rules', () => {
 
     renderPicker({ selectedDate: todayIso(), operatingHours: { open: '05:30', close: '21:00' } });
 
-    expect(screen.getByText(/No remaining parking time today/i)).toBeInTheDocument();
-    expect(screen.getByLabelText('Start Time')).toBeDisabled();
+    expect(screen.getByText(/No parking time is left today/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Start time')).toBeDisabled();
     expect(screen.getByLabelText('Duration')).toBeDisabled();
   });
 });

@@ -88,7 +88,7 @@ describe('MyReservationsPage filtering', () => {
 
     const zoneSelect = screen.getByLabelText('Filter reservations by zone');
     const optionLabels = Array.from(zoneSelect.querySelectorAll('option')).map((o) => o.textContent);
-    expect(optionLabels).toEqual(['All Zones', 'Campus A', 'Campus B']);
+    expect(optionLabels).toEqual(['All zones', 'Campus A', 'Campus B']);
   });
 
   it('searches bookings by reference code, plate number, slot, and zone', async () => {
@@ -127,7 +127,7 @@ describe('MyReservationsPage filtering', () => {
     renderPage();
     await screen.findByText('RSV-00001');
 
-    fireEvent.click(screen.getByRole('tab', { name: /Past \/ Cancelled/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Past/i }));
     expect(screen.getByText('RSV-00002')).toBeInTheDocument();
     expect(screen.queryByText('RSV-00001')).not.toBeInTheDocument();
 

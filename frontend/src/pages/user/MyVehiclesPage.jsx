@@ -1,446 +1,305 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../services/api';
-import { Button } from '../../components/common/Button';
+import { useToast } from '../../context/ToastContext';
+import { PageHeader } from '../../components/common/PageHeader';
 import { Card } from '../../components/common/Card';
 import { Badge } from '../../components/common/Badge';
-import { Modal } from '../../components/common/Modal';
+import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
-import { Toast } from '../../components/common/Toast';
+import { Modal } from '../../components/common/Modal';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { Callout } from '../../components/common/Callout';
 import { Icon } from '../../components/common/Icon';
-import { DateFilter, DEFAULT_DATE_FILTER, matchesDateFilter } from '../../components/common/DateFilter';
+import { EmptyState, ErrorState } from '../../components/common/EmptyState';
+import { SkeletonRows } from '../../components/common/Skeleton';
+import { DocumentPreview } from '../../components/console/DocumentPreview';
+import { formatDate, VEHICLE_TYPE_LABEL } from '../../utils/format';
+
+const MAX_VEHICLES = 3;
+const MAX_FILE_MB = 10;
+const ACCEPTED = ['application/pdf', 'image/jpeg', 'image/png'];
+
+const blank = { plateNumber: '', type: 'car', make: '', model: '', color: '' };
+
+function FileField({ file, onChange, error, required }) {
+  const inputRef = useRef(null);
+  return (
+    <div className="res-form-group">
+      <span className="res-label" id="orcr-label">
+        OR/CR document{!required && <span className="res-label__optional"> (optional)</span>}
+      </span>
+      <div className="res-cluster">
+        <Button type="button" variant="outline" icon="file" onClick={() => inputRef.current?.click()} aria-describedby="orcr-help">
+          {file ? 'Choose a different file' : 'Choose file'}
+        </Button>
+        <span className="res-text-sm res-truncate" style={{ maxWidth: 240 }}>{file ? file.name : 'No file chosen'}</span>
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png"
+        className="sr-only"
+        aria-labelledby="orcr-label"
+        onChange={(e) => onChange(e.target.files?.[0] || null)}
+      />
+      {error ? (
+        <p className="res-error-text" role="alert"><Icon name="warning" size={13} />{error}</p>
+      ) : (
+        <p id="orcr-help" className="res-helper-text">A clear photo or PDF of the official receipt and certificate of registration. JPG, PNG or PDF, up to {MAX_FILE_MB} MB.</p>
+      )}
+    </div>
+  );
+}
+
+function checkFile(file, required) {
+  if (!file) return required ? 'Attach the OR/CR so campus security can verify the vehicle.' : null;
+  if (!ACCEPTED.includes(file.type)) return 'Use a JPG, PNG or PDF file.';
+  if (file.size > MAX_FILE_MB * 1024 * 1024) return `The file is larger than ${MAX_FILE_MB} MB.`;
+  return null;
+}
 
 export const MyVehiclesPage = () => {
+  const toast = useToast();
   const [vehicles, setVehicles] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [typeFilter, setTypeFilter] = useState('all');
-  const [dateFilter, setDateFilter] = useState(DEFAULT_DATE_FILTER);
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [toastMessage, setToastMessage] = useState(null);
-  const [toastType, setToastType] = useState('success');
+  const [error, setError] = useState(null);
 
-  const [plateNumber, setPlateNumber] = useState('');
-  const [type, setType] = useState('car');
-  const [make, setMake] = useState('');
-  const [model, setModel] = useState('');
-  const [color, setColor] = useState('');
-  const [orCrFile, setOrCrFile] = useState(null);
-  const [formError, setFormError] = useState(null);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('all');
+  const [type, setType] = useState('all');
 
-  const fetchVehicles = async () => {
+  const [editing, setEditing] = useState(null); // 'new' | vehicle
+  const [form, setForm] = useState(blank);
+  const [file, setFile] = useState(null);
+  const [errors, setErrors] = useState({});
+  const [viewing, setViewing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
     try {
-      setIsLoading(true);
-      setLoadError(null);
+      setError(null);
       const res = await api.getMyVehicles();
-      setVehicles(res.vehicles);
+      setVehicles(res.vehicles || []);
     } catch (err) {
-      setLoadError(err.message || 'Failed to fetch vehicles. Please try again.');
+      setError(err.message);
     } finally {
       setIsLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchVehicles();
   }, []);
 
-  const handleAddVehicle = async (e) => {
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const open = (vehicle) => {
+    setErrors({});
+    setFile(null);
+    setEditing(vehicle);
+    setForm(vehicle === 'new' ? blank : { plateNumber: vehicle.plateNumber, type: vehicle.type, make: vehicle.make || '', model: vehicle.model || '', color: vehicle.color || '' });
+  };
+
+  const isNew = editing === 'new';
+  const needsDoc = isNew || editing?.verificationStatus === 'rejected';
+
+  const submit = async (e) => {
     e.preventDefault();
-    setFormError(null);
+    const errs = {};
+    if (isNew && form.plateNumber.trim().length < 3) errs.plateNumber = 'Enter the plate number as it appears on the vehicle.';
+    const fileErr = checkFile(file, needsDoc);
+    if (fileErr) errs.file = fileErr;
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
 
-    if (!plateNumber.trim()) {
-      setFormError('Plate number is required.');
-      return;
-    }
-
-    setIsSubmitting(true);
+    setBusy(true);
     try {
-      const formData = new FormData();
-      formData.append('plateNumber', plateNumber.toUpperCase().trim());
-      formData.append('type', type);
-      if (make) formData.append('make', make);
-      if (model) formData.append('model', model);
-      if (color) formData.append('color', color);
-      if (orCrFile) formData.append('orCrDocument', orCrFile);
-
-      const res = await api.addVehicle(formData);
-      setToastType('success');
-      setToastMessage(res.message);
-      setIsAddModalOpen(false);
-
-      setPlateNumber('');
-      setMake('');
-      setModel('');
-      setColor('');
-      setOrCrFile(null);
-      await fetchVehicles();
+      let res;
+      if (isNew) {
+        const fd = new FormData();
+        Object.entries(form).forEach(([k, v]) => v && fd.append(k, k === 'plateNumber' ? v.toUpperCase().trim() : v.trim()));
+        fd.append('orCrDocument', file);
+        res = await api.addVehicle(fd);
+      } else if (file) {
+        const fd = new FormData();
+        ['make', 'model', 'color'].forEach((k) => fd.append(k, form[k].trim()));
+        fd.append('orCrDocument', file);
+        res = await api.updateVehicle(editing.id, fd);
+      } else {
+        res = await api.updateVehicle(editing.id, { make: form.make.trim(), model: form.model.trim(), color: form.color.trim() });
+      }
+      toast.success(res.message);
+      setEditing(null);
+      await load();
     } catch (err) {
-      setFormError(err.message || 'Failed to register vehicle.');
+      if (err.status === 409) setErrors({ plateNumber: err.message });
+      else toast.error(err.message);
     } finally {
-      setIsSubmitting(false);
+      setBusy(false);
     }
   };
 
-  const handleDeleteVehicle = async (id, plate) => {
-    if (!window.confirm(`Are you sure you want to remove vehicle ${plate} from your account?`)) {
-      return;
-    }
-
+  const remove = async () => {
+    setBusy(true);
     try {
-      const res = await api.deleteVehicle(id);
-      setToastType('success');
-      setToastMessage(res.message);
-      await fetchVehicles();
+      const res = await api.deleteVehicle(deleting.id);
+      toast.success(res.message);
+      setDeleting(null);
+      await load();
     } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Could not delete vehicle.');
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
     }
   };
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const hasActiveFilters = normalizedQuery !== '' || statusFilter !== 'all' || typeFilter !== 'all' || dateFilter.preset !== 'all';
-  const yearOptions = [
-    ...new Set(
-      vehicles
-        .map((v) => new Date(v.createdAt).getFullYear())
-        .filter((y) => !Number.isNaN(y))
-    ),
-  ].sort((a, b) => b - a);
-
-  const filteredVehicles = vehicles.filter((v) => {
-    if (statusFilter !== 'all' && v.verificationStatus !== statusFilter) return false;
-    if (typeFilter !== 'all' && v.type !== typeFilter) return false;
-    if (!matchesDateFilter(v.createdAt, dateFilter)) return false;
-    if (!normalizedQuery) return true;
-    const haystack = [v.plateNumber, v.make, v.model, v.color, v.type]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-    return haystack.includes(normalizedQuery);
+  const q = search.trim().toLowerCase();
+  const filtered = vehicles.filter((v) => {
+    if (status !== 'all' && v.verificationStatus !== status) return false;
+    if (type !== 'all' && v.type !== type) return false;
+    if (!q) return true;
+    return [v.plateNumber, v.make, v.model, v.color].filter(Boolean).join(' ').toLowerCase().includes(q);
   });
-
-  const clearFilters = () => {
-    setSearchQuery('');
-    setStatusFilter('all');
-    setTypeFilter('all');
-    setDateFilter(DEFAULT_DATE_FILTER);
+  const clear = () => {
+    setSearch('');
+    setStatus('all');
+    setType('all');
   };
+  const atLimit = vehicles.length >= MAX_VEHICLES;
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
-        <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>My Vehicles</h1>
-          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-            Registered vehicles for WMSU campus parking access (Max 3 vehicles)
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          icon="plus"
-          disabled={vehicles.length >= 3}
-          onClick={() => {
-            setFormError(null);
-            setIsAddModalOpen(true);
-          }}
-        >
-          Register Vehicle ({vehicles.length}/3)
-        </Button>
-      </div>
+    <div className="res-page">
+      <PageHeader
+        title="My vehicles"
+        description={`Campus security verifies each vehicle from its OR/CR before it can book. You can register up to ${MAX_VEHICLES}.`}
+        actions={
+          <Button icon="plus" onClick={() => open('new')} disabled={atLimit} title={atLimit ? `You already have ${MAX_VEHICLES} vehicles` : undefined}>
+            Add vehicle
+          </Button>
+        }
+      />
 
-      <div style={{ borderRadius: '12px', border: '1px solid var(--color-border)', background: '#fff', padding: '16px', fontSize: '12px', color: '#52525B', display: 'flex', alignItems: 'flex-start', gap: '12px', boxShadow: 'var(--shadow-card)' }}>
-        <div style={{ color: 'var(--color-primary)', marginTop: '2px', flexShrink: 0 }}>
-          <Icon name="shield" size={20} />
-        </div>
-        <div>
-          <span style={{ fontWeight: 700, color: 'var(--color-text)', display: 'block' }}>Vehicle Verification Policy:</span>
-          <p style={{ marginTop: '2px', lineHeight: 1.5, margin: 0 }}>
-            Per campus security policy, only <span style={{ fontWeight: 600, color: '#15803D' }}>Verified</span> vehicles with an approved LTO OR/CR document are permitted to reserve and enter campus parking slots. Unverified or rejected vehicles cannot make reservations.
-          </p>
-        </div>
-      </div>
-
-      {vehicles.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '1 1 240px', minWidth: '200px' }}>
-            <div style={{ position: 'absolute', left: '12px', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}>
-              <Icon name="search" size={16} />
-            </div>
-            <input
-              type="search"
-              className="res-input-field"
-              placeholder="Search by plate number, make, model, or color..."
-              aria-label="Search my vehicles"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ paddingLeft: '36px' }}
+      {error ? (
+        <ErrorState message={error} onRetry={load} />
+      ) : isLoading ? (
+        <SkeletonRows rows={3} height={110} />
+      ) : vehicles.length === 0 ? (
+        <EmptyState bordered icon="car" title="No vehicles yet" description="Add your car or motorcycle with its OR/CR. Verification usually takes one working day." actionLabel="Add vehicle" onAction={() => open('new')} />
+      ) : (
+        <div className="res-stack">
+          <div className="res-filter-bar">
+            <Input groupClassName="res-filter-bar__search res-form-group--flush" aria-label="Search my vehicles" type="search" leftIcon="search" placeholder="Plate, make, model or colour" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Select
+              groupClassName="res-form-group--flush"
+              aria-label="Filter vehicles by verification status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              options={[
+                { value: 'all', label: 'Any status' },
+                { value: 'verified', label: 'Verified' },
+                { value: 'pending', label: 'Pending review' },
+                { value: 'rejected', label: 'Rejected' },
+              ]}
+            />
+            <Select
+              groupClassName="res-form-group--flush"
+              aria-label="Filter vehicles by type"
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              options={[
+                { value: 'all', label: 'Any type' },
+                { value: 'car', label: 'Car' },
+                { value: 'motorcycle', label: 'Motorcycle' },
+              ]}
             />
           </div>
-
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '0 1 190px', minWidth: '160px' }}>
-            <select
-              className="res-select-field"
-              aria-label="Filter vehicles by verification status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="all">All Statuses</option>
-              <option value="verified">Verified</option>
-              <option value="pending">Pending</option>
-              <option value="rejected">Rejected</option>
-            </select>
-            <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
-              <Icon name="chevronDown" size={16} />
-            </div>
-          </div>
-
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '0 1 180px', minWidth: '150px' }}>
-            <select
-              className="res-select-field"
-              aria-label="Filter vehicles by type"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-            >
-              <option value="all">All Types</option>
-              <option value="car">Car</option>
-              <option value="motorcycle">Motorcycle</option>
-            </select>
-            <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
-              <Icon name="chevronDown" size={16} />
-            </div>
-          </div>
-
-          <DateFilter
-            value={dateFilter}
-            onChange={setDateFilter}
-            yearOptions={yearOptions}
-            ariaLabel="Filter vehicles by date added"
-            monthAriaLabel="Select vehicle month"
-            yearAriaLabel="Select vehicle year"
-          />
-
-          {hasActiveFilters && (
-            <Button variant="ghost" size="sm" icon="close" onClick={clearFilters}>
-              Clear Filters
-            </Button>
-          )}
-
-          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginLeft: 'auto' }}>
-            Showing {filteredVehicles.length} of {vehicles.length} vehicles
-          </span>
-        </div>
-      )}
-
-      {isLoading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-          {[1, 2].map((n) => (
-            <div key={n} style={{ height: '176px', borderRadius: '12px', border: '1px solid var(--color-border)', background: '#fff', padding: '20px', animation: 'res-pulse 1.5s ease-in-out infinite' }} />
-          ))}
-        </div>
-      ) : vehicles.length === 0 ? (
-        <div style={{ borderRadius: 'var(--radius-card)', border: '1px dashed var(--color-border)', background: '#fff', padding: '48px', textAlign: 'center' }}>
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px', color: 'var(--color-border)' }}>
-            <Icon name="car" size={40} />
-          </div>
-          <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#27272A', margin: 0 }}>No vehicles registered yet</h3>
-          <p style={{ marginTop: '4px', fontSize: '12px', color: 'var(--color-text-muted)', maxWidth: '380px', marginInline: 'auto' }}>
-            You must register your car or motorcycle and upload its OR/CR document before you can reserve a parking slot.
+          <p className="res-text-xs res-text-muted" aria-live="polite">
+            Showing {filtered.length} of {vehicles.length} vehicles
           </p>
-          <Button
-            variant="primary"
-            icon="plus"
-            style={{ marginTop: '20px' }}
-            onClick={() => setIsAddModalOpen(true)}
-          >
-            Register Your Vehicle Now
-          </Button>
-        </div>
-      ) : filteredVehicles.length === 0 ? (
-        <div style={{ borderRadius: 'var(--radius-card)', border: '1px dashed var(--color-border)', background: '#fff', padding: '48px', textAlign: 'center' }}>
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px', color: 'var(--color-border)' }}>
-            <Icon name="search" size={40} />
-          </div>
-          <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#27272A', margin: 0 }}>No vehicles match your filters</h3>
-          <p style={{ marginTop: '4px', fontSize: '12px', color: 'var(--color-text-muted)', maxWidth: '380px', marginInline: 'auto' }}>
-            Try a different search term, verification status, or vehicle type.
-          </p>
-          <Button variant="secondary" size="sm" style={{ marginTop: '20px' }} onClick={clearFilters}>
-            Clear Filters
-          </Button>
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-          {filteredVehicles.map((v) => (
-            <Card
-              key={v.id}
-              headerAction={
-                <Badge
-                  status={
-                    v.verificationStatus === 'verified'
-                      ? 'Verified'
-                      : v.verificationStatus === 'rejected'
-                      ? 'Rejected'
-                      : 'Pending'
-                  }
-                />
-              }
-            >
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <div style={{ display: 'flex', height: '36px', width: '36px', alignItems: 'center', justifyContent: 'center', borderRadius: '8px', background: '#F4F4F5', color: '#3F3F46' }}>
-                    <Icon name={v.type === 'motorcycle' ? 'motorcycle' : 'car'} size={20} />
-                  </div>
-                  <div>
-                    <h3 style={{ fontSize: '16px', fontWeight: 900, color: 'var(--color-text)', margin: 0 }}>
-                      {v.plateNumber}
-                    </h3>
-                    <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--color-text-muted)', textTransform: 'capitalize', margin: 0 }}>
-                      {v.type} {v.make ? `· ${v.make}` : ''} {v.model ? v.model : ''}
+
+          {filtered.length === 0 ? (
+            <EmptyState icon="search" title="No vehicles match your filters" actionLabel="Clear filters" onAction={clear} />
+          ) : (
+            <div className="res-grid-3">
+              {filtered.map((v) => (
+                <Card key={v.id} headerAction={<Badge status={v.verificationStatus} size="sm" />} title={<span className="res-code" style={{ fontSize: 'var(--font-size-md)' }}>{v.plateNumber}</span>}>
+                  <div className="res-stack res-stack--sm">
+                    <p className="res-text-sm res-text-muted">
+                      {[VEHICLE_TYPE_LABEL[v.type], v.make, v.model, v.color].filter(Boolean).join(' · ')}
                     </p>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', paddingTop: '8px', fontSize: '12px', color: '#52525B', borderTop: '1px solid #F4F4F5' }}>
-                  {v.color && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--color-text-muted)' }}>Color:</span>
-                      <span style={{ fontWeight: 500, color: 'var(--color-text)' }}>{v.color}</span>
+                    {v.verificationStatus === 'rejected' && (
+                      <Callout tone="danger" title="Not approved">
+                        {v.rejectionReason || 'The document could not be verified.'} Upload a new OR/CR to try again.
+                      </Callout>
+                    )}
+                    {v.verificationStatus === 'pending' && <p className="res-helper-text">Waiting for campus security. We’ll notify you when it’s checked.</p>}
+                    <p className="res-helper-text">Added {formatDate(v.createdAt, { withYear: true })}</p>
+                    <div className="res-cluster">
+                      <Button size="sm" variant={v.verificationStatus === 'rejected' ? 'primary' : 'outline'} icon={v.verificationStatus === 'rejected' ? 'refresh' : 'edit'} onClick={() => open(v)}>
+                        {v.verificationStatus === 'rejected' ? 'Resubmit' : 'Edit'}
+                      </Button>
+                      {v.orCrDocument && (
+                        <Button size="sm" variant="ghost" icon="eye" onClick={() => setViewing(v)}>
+                          Document
+                        </Button>
+                      )}
+                      <Button size="sm" variant="ghost" icon="trash" aria-label={`Remove ${v.plateNumber}`} onClick={() => setDeleting(v)} style={{ marginLeft: 'auto' }} />
                     </div>
-                  )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--color-text-muted)' }}>OR/CR Document:</span>
-                    <span style={{ fontWeight: 500, color: 'var(--color-text)' }}>
-                      {v.orCrDocument ? 'Uploaded (PDF/Image)' : 'None'}
-                    </span>
                   </div>
-                </div>
-
-                {v.verificationStatus === 'rejected' && v.rejectionReason && (
-                  <div style={{ marginTop: '12px', borderRadius: '8px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '10px', fontSize: '12px', color: 'var(--color-primary-dark)' }}>
-                    <span style={{ fontWeight: 700 }}>Rejection Reason:</span>
-                    <p style={{ margin: '2px 0 0 0' }}>{v.rejectionReason}</p>
-                  </div>
-                )}
-              </div>
-
-              <div style={{ marginTop: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid #F4F4F5', paddingTop: '12px' }}>
-                <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-                  Added on {new Date(v.createdAt).toLocaleDateString()}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon="trash"
-                  style={{ color: 'var(--color-primary)' }}
-                  onClick={() => handleDeleteVehicle(v.id, v.plateNumber)}
-                >
-                  Remove
-                </Button>
-              </div>
-            </Card>
-          ))}
+                </Card>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       <Modal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        title="Register Vehicle"
-        subtitle="Submit vehicle details and OR/CR for campus security verification"
+        isOpen={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        title={isNew ? 'Add a vehicle' : editing?.verificationStatus === 'rejected' ? `Resubmit ${editing?.plateNumber}` : `Edit ${editing?.plateNumber}`}
+        subtitle={!isNew && editing?.verificationStatus !== 'rejected' ? 'Uploading a new document sends the vehicle back for verification.' : undefined}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setIsAddModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={handleAddVehicle} isLoading={isSubmitting}>
-              Submit for Verification
+            <Button variant="outline" onClick={() => setEditing(null)} disabled={busy}>Cancel</Button>
+            <Button type="submit" form="vehicle-form" isLoading={busy}>
+              {isNew ? 'Submit for verification' : file ? 'Upload and resubmit' : 'Save changes'}
             </Button>
           </>
         }
       >
-        <form onSubmit={handleAddVehicle} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {formError && (
-            <div style={{ borderRadius: '8px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '12px', fontSize: '12px', color: 'var(--color-primary-dark)' }}>
-              {formError}
+        <form id="vehicle-form" onSubmit={submit} noValidate className="res-stack res-stack--sm">
+          {isNew ? (
+            <div className="res-grid-2" style={{ gap: 'var(--space-3)' }}>
+              <Input label="Plate number" value={form.plateNumber} onChange={(e) => setForm({ ...form, plateNumber: e.target.value.toUpperCase() })} error={errors.plateNumber} placeholder="ABC 1234" required autoComplete="off" />
+              <Select label="Type" value={form.type} onChange={set('type')} options={[{ value: 'car', label: 'Car' }, { value: 'motorcycle', label: 'Motorcycle' }]} />
             </div>
+          ) : (
+            <p className="res-text-sm res-text-muted">Plate number and type can’t be changed. Remove the vehicle and add it again if they’re wrong.</p>
           )}
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-            <Input
-              label="Plate Number *"
-              placeholder="e.g. ABC 1234"
-              required
-              value={plateNumber}
-              onChange={(e) => setPlateNumber(e.target.value)}
-            />
-
-            <Select
-              label="Vehicle Type *"
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              options={[
-                { value: 'car', label: 'Car (4-Wheel)' },
-                { value: 'motorcycle', label: 'Motorcycle / Scooter' },
-              ]}
-            />
+          <div className="res-grid-3" style={{ gap: 'var(--space-3)' }}>
+            <Input label="Make" optional value={form.make} onChange={set('make')} placeholder="Toyota" />
+            <Input label="Model" optional value={form.model} onChange={set('model')} placeholder="Vios" />
+            <Input label="Colour" optional value={form.color} onChange={set('color')} placeholder="Silver" />
           </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px' }}>
-            <Input
-              label="Make"
-              placeholder="e.g. Toyota"
-              value={make}
-              onChange={(e) => setMake(e.target.value)}
-            />
-            <Input
-              label="Model"
-              placeholder="e.g. Vios"
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-            />
-            <Input
-              label="Color"
-              placeholder="e.g. Red"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label style={{ marginBottom: '6px', display: 'block', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#3F3F46' }}>
-              Upload LTO OR/CR Document *
-            </label>
-            <div style={{ borderRadius: '12px', border: '1px dashed var(--color-border)', padding: '16px', textAlign: 'center' }}>
-              <input
-                type="file"
-                id="orCrFile"
-                accept=".pdf,.png,.jpg,.jpeg"
-                onChange={(e) => setOrCrFile(e.target.files?.[0] || null)}
-                style={{ display: 'none' }}
-              />
-              <label htmlFor="orCrFile" style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                <Icon name="file" size={32} />
-                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-primary)' }}>
-                  {orCrFile ? orCrFile.name : 'Click to select OR/CR file (PDF or Image)'}
-                </span>
-                <p style={{ fontSize: '10px', color: 'var(--color-text-muted)', margin: 0 }}>Maximum file size: 10MB</p>
-              </label>
-            </div>
-          </div>
+          <FileField file={file} onChange={setFile} error={errors.file} required={needsDoc} />
         </form>
       </Modal>
 
-      {toastMessage && (
-        <Toast
-          message={toastMessage}
-          type={toastType}
-          onClose={() => setToastMessage(null)}
-        />
-      )}
+      <Modal isOpen={Boolean(viewing)} onClose={() => setViewing(null)} maxWidth="lg" title={`OR/CR for ${viewing?.plateNumber}`}>
+        {viewing && <DocumentPreview vehicleId={viewing.id} />}
+      </Modal>
+
+      <ConfirmModal
+        isOpen={Boolean(deleting)}
+        onClose={() => setDeleting(null)}
+        onConfirm={remove}
+        isLoading={busy}
+        variant="danger"
+        title={`Remove ${deleting?.plateNumber}?`}
+        message="Its document is deleted too. Vehicles with an active booking can’t be removed."
+        confirmLabel="Remove vehicle"
+      />
     </div>
   );
 };

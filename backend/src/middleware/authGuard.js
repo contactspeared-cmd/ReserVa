@@ -36,11 +36,17 @@ export async function requireAuth(req, res, next) {
 
     const dbUser = await prisma.user.findUnique({
       where: { id: decoded.id },
-      select: { id: true, email: true, role: true, status: true, fullName: true, memberType: true, assignedZoneId: true },
+      select: { id: true, email: true, role: true, status: true, fullName: true, memberType: true, assignedZoneId: true, passwordChangedAt: true },
     });
 
     if (!dbUser) {
       res.status(401).json({ success: false, message: 'User account no longer exists.' });
+      return;
+    }
+
+    // Tokens issued before the last password change are no longer valid (1s clock leeway).
+    if (dbUser.passwordChangedAt && decoded.iat && decoded.iat * 1000 < dbUser.passwordChangedAt.getTime() - 1000) {
+      res.status(401).json({ success: false, code: 'SESSION_EXPIRED', message: 'Your password was changed. Please sign in again.' });
       return;
     }
 

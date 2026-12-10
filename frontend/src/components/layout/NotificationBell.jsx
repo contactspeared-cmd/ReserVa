@@ -1,313 +1,130 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { Icon } from '../common/Icon';
-import { Button } from '../common/Button';
-import { Modal } from '../common/Modal';
-
-const parseNotificationData = (raw) => {
-  if (!raw) return null;
-  try {
-    return typeof raw === 'string' ? JSON.parse(raw) : raw;
-  } catch {
-    return null;
-  }
-};
-
-const formatWhen = (iso) =>
-  new Date(iso).toLocaleString([], {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-
-const pad = (n) => String(n).padStart(2, '0');
+import { formatRelative } from '../../utils/format';
+import { notificationTarget, NOTIFICATION_ICON } from '../../utils/notifications';
 
 export const NotificationBell = () => {
   const { user, socket } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
+  const [items, setItems] = useState([]);
+  const [unread, setUnread] = useState(0);
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
 
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [isOpen, setIsOpen] = useState(false);
-  const [confirmNotification, setConfirmNotification] = useState(null);
-  const containerRef = useRef(null);
-
-  const loadNotifications = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!user) return;
     try {
-      const res = await api.getNotifications();
-      setNotifications(res.notifications || []);
-      setUnreadCount(res.unreadCount || 0);
-    } catch (err) {
-      console.warn('Failed to load notifications:', err.message);
+      const res = await api.getNotifications({ pageSize: 8 });
+      setItems(res.notifications || []);
+      setUnread(res.unreadCount || 0);
+    } catch {
+      /* the bell stays quiet on failure; the notifications page shows errors */
     }
   }, [user]);
 
   useEffect(() => {
-    loadNotifications();
-  }, [loadNotifications]);
+    load();
+  }, [load]);
 
   useEffect(() => {
-    if (!socket) return;
-
-    const handleNewNotification = (notification) => {
-      if (!notification?.id) return;
-      setNotifications((prev) => [notification, ...prev.filter((n) => n.id !== notification.id)].slice(0, 30));
-      setUnreadCount((count) => count + 1);
+    if (!socket) return undefined;
+    const onNew = (n) => {
+      if (n?.title) toast.info(n.title);
+      load();
     };
-
-    socket.on('notification:new', handleNewNotification);
-    return () => socket.off('notification:new', handleNewNotification);
-  }, [socket]);
+    socket.on('notification:new', onNew);
+    return () => socket.off('notification:new', onNew);
+  }, [socket, load, toast]);
 
   useEffect(() => {
-    if (!isOpen) return;
-
-    const handleClickOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) setIsOpen(false);
-    };
-    const handleEscape = (e) => {
-      if (e.key === 'Escape') setIsOpen(false);
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleEscape);
+    if (!open) return undefined;
+    const onDown = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
+    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleEscape);
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
     };
-  }, [isOpen]);
+  }, [open]);
 
-  if (!user) return null;
-
-  const markReadLocally = (notificationId) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n))
-    );
-    setUnreadCount((count) => Math.max(0, count - 1));
+  const openItem = async (n) => {
+    setOpen(false);
+    if (!n.isRead) {
+      api.markNotificationRead(n.id).catch(() => {});
+      setItems((list) => list.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
+      setUnread((c) => Math.max(0, c - 1));
+    }
+    const to = notificationTarget(n);
+    if (to) navigate(to);
   };
 
-  const handleNotificationClick = (notification) => {
-    if (!notification.isRead) {
-      markReadLocally(notification.id);
-      api.markNotificationRead(notification.id).catch(() => {});
-    }
-
-    const data = parseNotificationData(notification.data);
-    if (notification.type === 'waitlist_slot_available' && data) {
-      setIsOpen(false);
-      setConfirmNotification({ notification, data });
-    }
-  };
-
-  const handleMarkAllRead = async () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    setUnreadCount(0);
+  const markAll = async () => {
     try {
       await api.markAllNotificationsRead();
+      setItems((list) => list.map((x) => ({ ...x, isRead: true })));
+      setUnread(0);
     } catch (err) {
-      console.warn('Failed to mark notifications read:', err.message);
+      toast.error(err.message);
     }
-  };
-
-  const handleContinueBooking = () => {
-    if (!confirmNotification) return;
-    const { data } = confirmNotification;
-    const start = new Date(data.startTime);
-    const end = new Date(data.endTime);
-
-    const date = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
-    const startTime = `${pad(start.getHours())}:${pad(start.getMinutes())}`;
-    const duration = Math.max(1, Math.round((end.getTime() - start.getTime()) / (60 * 60 * 1000)));
-
-    setConfirmNotification(null);
-    navigate(
-      `/reserve?zoneId=${data.zoneId ?? ''}&slotId=${data.slotId ?? ''}&date=${date}&startTime=${startTime}&duration=${duration}`
-    );
   };
 
   return (
-    <div ref={containerRef} style={{ position: 'relative' }}>
+    <div ref={ref} style={{ position: 'relative' }}>
       <button
         type="button"
-        aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+        className="res-btn res-btn--ghost res-btn--icon"
+        aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+        aria-expanded={open}
         aria-haspopup="true"
-        aria-expanded={isOpen}
-        title="Notifications"
-        onClick={() => setIsOpen((open) => !open)}
-        style={{
-          position: 'relative',
-          width: 36,
-          height: 36,
-          borderRadius: '50%',
-          border: '1px solid var(--color-border)',
-          background: 'var(--color-surface)',
-          color: 'var(--color-text)',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+        onClick={() => setOpen((v) => !v)}
+        style={{ position: 'relative' }}
       >
-        <Icon name="bell" size={18} />
-        {unreadCount > 0 && (
-          <span
-            style={{
-              position: 'absolute',
-              top: -4,
-              right: -4,
-              minWidth: 16,
-              height: 16,
-              borderRadius: '999px',
-              background: 'var(--color-primary)',
-              color: '#fff',
-              fontSize: '10px',
-              fontWeight: 800,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '0 4px',
-            }}
-          >
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
-        )}
+        <Icon name="bell" size={19} />
+        {unread > 0 && <span className="res-bell__count" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
       </button>
 
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-label="Notifications"
-          style={{
-            position: 'absolute',
-            right: 0,
-            top: 'calc(100% + 8px)',
-            width: 'min(340px, calc(100vw - 32px))',
-            background: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            borderRadius: '12px',
-            boxShadow: 'var(--shadow-lg)',
-            zIndex: 200,
-            overflow: 'hidden',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', borderBottom: '1px solid var(--color-border-light)' }}>
-            <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-text)' }}>Notifications</span>
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={handleMarkAllRead}
-                style={{ border: 'none', background: 'transparent', color: 'var(--color-primary)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
-              >
-                Mark all read
+      {open && (
+        <div className="res-menu res-bell__panel" role="dialog" aria-label="Notifications">
+          <div className="res-cluster res-cluster--between res-menu__header">
+            <strong>Notifications</strong>
+            {unread > 0 && (
+              <button type="button" className="res-link-button res-text-xs" onClick={markAll}>
+                Mark all as read
               </button>
             )}
           </div>
-
-          <div style={{ maxHeight: '360px', overflowY: 'auto' }}>
-            {notifications.length === 0 ? (
-              <div style={{ padding: '28px 16px', textAlign: 'center', fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                No notifications yet.
-              </div>
-            ) : (
-              notifications.map((notification) => (
-                <button
-                  key={notification.id}
-                  type="button"
-                  onClick={() => handleNotificationClick(notification)}
-                  style={{
-                    display: 'block',
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '12px 14px',
-                    border: 'none',
-                    borderBottom: '1px solid var(--color-border-light)',
-                    background: notification.isRead ? 'transparent' : 'var(--color-primary-tint)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-                    <div style={{ marginTop: '1px', color: notification.isRead ? 'var(--color-text-muted)' : 'var(--color-primary)' }}>
-                      <Icon name={notification.type === 'waitlist_slot_available' ? 'ticket' : 'bell'} size={16} />
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <span style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--color-text)' }}>
-                        {notification.title}
-                      </span>
-                      <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '2px', lineHeight: 1.4 }}>
-                        {notification.message}
-                      </span>
-                      <span style={{ display: 'block', fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '4px' }}>
-                        {formatWhen(notification.createdAt)}
-                      </span>
-                    </div>
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
+          {items.length === 0 ? (
+            <p className="res-text-sm res-text-muted" style={{ padding: 'var(--space-4) var(--space-3)' }}>
+              You’re all caught up.
+            </p>
+          ) : (
+            <ul style={{ listStyle: 'none', maxHeight: 360, overflowY: 'auto' }}>
+              {items.map((n) => (
+                <li key={n.id}>
+                  <button type="button" className={`res-menu__item res-bell__item ${n.isRead ? '' : 'res-bell__item--unread'}`} onClick={() => openItem(n)}>
+                    <Icon name={NOTIFICATION_ICON[n.type] || 'bell'} size={16} />
+                    <span style={{ minWidth: 0 }}>
+                      <span className="res-cell-primary">{n.title}</span>
+                      <span className="res-cell-secondary" style={{ whiteSpace: 'normal' }}>{n.message}</span>
+                      <span className="res-cell-secondary">{formatRelative(n.createdAt)}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="res-menu__sep" />
+          <Link to="/notifications" className="res-menu__item" onClick={() => setOpen(false)}>
+            See all notifications
+          </Link>
         </div>
       )}
-
-      <Modal
-        isOpen={!!confirmNotification}
-        onClose={() => setConfirmNotification(null)}
-        title="A slot is available!"
-        subtitle="Your pre-booked parking window can now be booked"
-        maxWidth="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setConfirmNotification(null)}>
-              Not Now
-            </Button>
-            <Button variant="primary" icon="check" onClick={handleContinueBooking}>
-              Continue to Book
-            </Button>
-          </>
-        }
-      >
-        {confirmNotification && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px', color: 'var(--color-text)' }}>
-            <p style={{ margin: 0, color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
-              Do you want to continue and fully book this slot? It will be held for you only while you complete the
-              booking flow.
-            </p>
-            <div style={{ borderRadius: '10px', border: '1px solid var(--color-border)', background: 'var(--color-background)', padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--color-text-muted)' }}>Slot:</span>
-                <span style={{ fontWeight: 800 }}>{confirmNotification.data.slotNumber}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--color-text-muted)' }}>Zone:</span>
-                <span style={{ fontWeight: 600 }}>{confirmNotification.data.zoneName || 'Campus Parking'}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--color-text-muted)' }}>Vehicle:</span>
-                <span style={{ fontWeight: 600 }}>{confirmNotification.data.plateNumber}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--color-text-muted)' }}>Window:</span>
-                <span style={{ fontWeight: 600 }}>
-                  {new Date(confirmNotification.data.startTime).toLocaleString([], {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}{' '}
-                  –{' '}
-                  {new Date(confirmNotification.data.endTime).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 };

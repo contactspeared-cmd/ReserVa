@@ -1,404 +1,266 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
-import { Card } from '../../components/common/Card';
+import { useToast } from '../../context/ToastContext';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
+import { PageHeader } from '../../components/common/PageHeader';
+import { Tabs } from '../../components/common/Tabs';
 import { Badge } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
-import { Tabs } from '../../components/common/Tabs';
-import { Modal } from '../../components/common/Modal';
-import { Toast } from '../../components/common/Toast';
-import { Icon } from '../../components/common/Icon';
+import { Input } from '../../components/common/Input';
+import { Select } from '../../components/common/Select';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { EmptyState, ErrorState } from '../../components/common/EmptyState';
+import { SkeletonRows } from '../../components/common/Skeleton';
 import { DateFilter, DEFAULT_DATE_FILTER, matchesDateFilter } from '../../components/common/DateFilter';
+import { PAST_RESERVATION_STATUSES } from '../../constants/status';
+import { formatDay, formatTimeRange, referenceOf } from '../../utils/format';
+
+const isActiveNow = (r, now) =>
+  r.status === 'occupied' || (r.status === 'reserved' && new Date(r.startTime) <= now && new Date(r.endTime) > now);
+const isUpcoming = (r, now) => r.status === 'reserved' && new Date(r.startTime) > now;
+
+function BookingCard({ r, past }) {
+  return (
+    <Link to={`/my-reservations/${r.id}`} className={`res-booking-card ${past ? 'res-booking-card--past' : ''}`}>
+      <span className="res-booking-card__bay" aria-hidden="true">
+        <span className="res-text-xs res-text-muted">Slot</span>
+        <strong>{r.slot?.slotNumber}</strong>
+      </span>
+      <span style={{ minWidth: 0 }}>
+        <span className="res-cell-primary">
+          {formatDay(r.startTime)}, <span className="res-nums">{formatTimeRange(r.startTime, r.endTime)}</span>
+        </span>
+        <span className="res-cell-secondary res-truncate">
+          {r.slot?.zone?.name} · {r.vehicle?.plateNumber} · <span>{referenceOf(r)}</span>
+        </span>
+      </span>
+      <Badge status={r.status} size="sm" />
+    </Link>
+  );
+}
 
 export const MyReservationsPage = () => {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const [reservations, setReservations] = useState([]);
+  const [waitlist, setWaitlist] = useState([]);
   const [zones, setZones] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
-  const [activeTab, setActiveTab] = useState('all');
+  const [error, setError] = useState(null);
+
+  const activeTab = params.get('tab') || 'all';
+  const setActiveTab = (tab) => setParams(tab === 'all' ? {} : { tab }, { replace: true });
   const [searchQuery, setSearchQuery] = useState('');
   const [zoneFilter, setZoneFilter] = useState('all');
   const [dateFilter, setDateFilter] = useState(DEFAULT_DATE_FILTER);
-  const [cancelModalId, setCancelModalId] = useState(null);
-  const [isCancelling, setIsCancelling] = useState(false);
-  const [toastMessage, setToastMessage] = useState(null);
-  const [toastType, setToastType] = useState('success');
-  const navigate = useNavigate();
-  const { socket } = useAuth();
+  const [cancelling, setCancelling] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  const fetchReservations = async () => {
+  const load = useCallback(async () => {
     try {
-      setIsLoading(true);
-      setLoadError(null);
-      const res = await api.getMyReservations();
-      setReservations(res.reservations);
+      setError(null);
+      const [res, zoneRes, waitRes] = await Promise.all([
+        api.getMyReservations(),
+        api.getZones().catch(() => ({ zones: [] })),
+        (api.getMyPreBookings ? api.getMyPreBookings() : Promise.resolve({ preBookings: [] })).catch(() => ({ preBookings: [] })),
+      ]);
+      setReservations(res.reservations || []);
+      setZones(zoneRes.zones || []);
+      setWaitlist((waitRes.preBookings || []).filter((p) => ['waiting', 'notified'].includes(p.status)));
     } catch (err) {
-      setLoadError(err.message || 'Failed to load your reservations. Please try again.');
+      setError(err.message);
     } finally {
       setIsLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchReservations();
   }, []);
 
   useEffect(() => {
-    if (typeof api.getZones !== 'function') return;
-    api
-      .getZones()
-      .then((res) => setZones(res.zones || []))
-      .catch((err) => console.warn('Failed to load zones:', err.message));
-  }, []);
-
-  useEffect(() => {
-    if (!socket) return;
-    const handleUpdate = () => {
-      fetchReservations();
-    };
-    socket.on('reservation:changed', handleUpdate);
-    socket.on('slot:updated', handleUpdate);
-
-    return () => {
-      socket.off('reservation:changed', handleUpdate);
-      socket.off('slot:updated', handleUpdate);
-    };
-  }, [socket]);
-
-  const handleCancelReservation = async () => {
-    if (!cancelModalId) return;
-    setIsCancelling(true);
-    try {
-      const res = await api.cancelReservation(cancelModalId);
-      setToastType('success');
-      setToastMessage(res.message);
-      setCancelModalId(null);
-      await fetchReservations();
-    } catch (err) {
-      setToastType('error');
-      setToastMessage(err.message || 'Failed to cancel reservation.');
-    } finally {
-      setIsCancelling(false);
-    }
-  };
+    load();
+  }, [load]);
+  useLiveRefresh(['reservation:changed', 'notification:new'], load);
 
   const now = new Date();
+  const counts = useMemo(
+    () => ({
+      all: reservations.length,
+      upcoming: reservations.filter((r) => isUpcoming(r, now)).length,
+      active: reservations.filter((r) => isActiveNow(r, now)).length,
+      past: reservations.filter((r) => PAST_RESERVATION_STATUSES.includes(r.status)).length,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reservations]
+  );
 
-  const zoneNames = [
-    ...new Set([
-      ...zones.map((z) => z.name),
-      ...reservations.map((r) => r.slot?.zone?.name),
-    ]),
-  ].filter(Boolean);
-  const yearOptions = [
-    ...new Set(
-      reservations
-        .map((r) => new Date(r.startTime).getFullYear())
-        .filter((y) => !Number.isNaN(y))
-    ),
-  ].sort((a, b) => b - a);
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const hasActiveFilters = normalizedQuery !== '' || zoneFilter !== 'all' || dateFilter.preset !== 'all';
-
-  const matchesSearch = (r) => {
-    if (!normalizedQuery) return true;
-    const haystack = [
-      r.referenceCode,
-      `RSV-${String(r.id).padStart(5, '0')}`,
-      r.slot?.zone?.name,
-      r.slot?.slotNumber,
-      r.vehicle?.plateNumber,
-      r.vehicle?.make,
-      r.vehicle?.model,
-      r.vehicle?.type,
-      r.status,
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-    return haystack.includes(normalizedQuery);
-  };
-
-  const filteredReservations = reservations.filter((r) => {
-    if (activeTab === 'active' && !(r.status === 'occupied' || (r.status === 'reserved' && new Date(r.startTime) <= now && new Date(r.endTime) > now))) return false;
-    if (activeTab === 'upcoming' && !(r.status === 'reserved' && new Date(r.startTime) > now)) return false;
-    if (activeTab === 'past' && !(r.status === 'expired' || r.status === 'cancelled')) return false;
+  const query = searchQuery.trim().toLowerCase();
+  const filtered = reservations.filter((r) => {
+    if (activeTab === 'active' && !isActiveNow(r, now)) return false;
+    if (activeTab === 'upcoming' && !isUpcoming(r, now)) return false;
+    if (activeTab === 'past' && !PAST_RESERVATION_STATUSES.includes(r.status)) return false;
     if (zoneFilter !== 'all' && r.slot?.zone?.name !== zoneFilter) return false;
     if (!matchesDateFilter(r.startTime, dateFilter)) return false;
-    return matchesSearch(r);
+    if (!query) return true;
+    return [r.referenceCode, r.slot?.zone?.name, r.slot?.slotNumber, r.vehicle?.plateNumber, r.vehicle?.make, r.vehicle?.model, r.status]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(query);
   });
 
+  const hasFilters = Boolean(query) || zoneFilter !== 'all' || dateFilter.preset !== 'all';
   const clearFilters = () => {
     setSearchQuery('');
     setZoneFilter('all');
     setDateFilter(DEFAULT_DATE_FILTER);
   };
+  const years = [...new Set(reservations.map((r) => new Date(r.startTime).getFullYear()))];
+
+  const cancelWaitlist = async () => {
+    setBusy(true);
+    try {
+      await api.cancelPreBooking(cancelling.id);
+      toast.success('You’ve left the waitlist.');
+      setCancelling(null);
+      await load();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const tabs = [
+    { id: 'all', label: 'All', count: counts.all },
+    { id: 'upcoming', label: 'Upcoming', count: counts.upcoming },
+    { id: 'active', label: 'Now', count: counts.active },
+    { id: 'past', label: 'Past', count: counts.past },
+    { id: 'waitlist', label: 'Waitlist', count: waitlist.length },
+  ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
-        <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>My Reservations</h1>
-          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-            View your campus parking booking history, active passes, and schedule
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          icon="plus"
-          onClick={() => navigate('/reserve')}
-        >
-          Book New Slot
-        </Button>
-      </div>
-
-      {loadError && (
-        <div
-          role="alert"
-          style={{ borderRadius: '12px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '12px 16px', fontSize: '12px', color: 'var(--color-primary-dark)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}
-        >
-          <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Icon name="warning" size={16} />
-            <span>{loadError}</span>
-          </span>
-          <Button variant="outline" size="sm" onClick={fetchReservations}>
-            Retry
+    <div className="res-page">
+      <PageHeader
+        title="My bookings"
+        description="Open a booking to see its pass, check in or out, extend or cancel."
+        actions={
+          <Button icon="plus" onClick={() => navigate('/reserve')}>
+            Reserve a slot
           </Button>
-        </div>
-      )}
-
-      <Tabs
-        tabs={[
-          { id: 'all', label: 'All Bookings', count: reservations.length },
-          {
-            id: 'upcoming',
-            label: 'Upcoming',
-            count: reservations.filter((r) => r.status === 'reserved' && new Date(r.startTime) > now).length,
-          },
-          {
-            id: 'active',
-            label: 'Active Now',
-            count: reservations.filter((r) => r.status === 'occupied' || (r.status === 'reserved' && new Date(r.startTime) <= now && new Date(r.endTime) > now)).length,
-          },
-          {
-            id: 'past',
-            label: 'Past / Cancelled',
-            count: reservations.filter((r) => ['expired', 'cancelled'].includes(r.status)).length,
-          },
-        ]}
-        activeTab={activeTab}
-        onChange={setActiveTab}
+        }
       />
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '1 1 260px', minWidth: '220px' }}>
-          <div style={{ position: 'absolute', left: '12px', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}>
-            <Icon name="search" size={16} />
-          </div>
-          <input
-            type="search"
-            className="res-input-field"
-            placeholder="Search by reference code, plate, slot, zone, or status..."
-            aria-label="Search my reservations"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ paddingLeft: '36px' }}
+      <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} label="Booking status" />
+
+      {error ? (
+        <ErrorState message={error} onRetry={load} />
+      ) : isLoading ? (
+        <SkeletonRows rows={4} height={96} />
+      ) : activeTab === 'waitlist' ? (
+        waitlist.length === 0 ? (
+          <EmptyState
+            bordered
+            icon="clock"
+            title="You’re not on any waitlist"
+            description="When a zone is full for your time, join its waitlist from the booking page. We’ll notify you as soon as a slot opens."
           />
-        </div>
-
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '0 1 220px', minWidth: '180px' }}>
-          <select
-            className="res-select-field"
-            aria-label="Filter reservations by zone"
-            value={zoneFilter}
-            onChange={(e) => setZoneFilter(e.target.value)}
-          >
-            <option value="all">All Zones</option>
-            {zoneNames.map((zoneName) => (
-              <option key={zoneName} value={zoneName}>
-                {zoneName}
-              </option>
+        ) : (
+          <ul className="res-booking-list">
+            {waitlist.map((p) => (
+              <li key={p.id} className="res-booking-card">
+                <span className="res-booking-card__bay" aria-hidden="true">
+                  <span className="res-text-xs res-text-muted">Zone</span>
+                  <strong>{p.zone?.name?.split(' ')[1] || 'Any'}</strong>
+                </span>
+                <span style={{ minWidth: 0 }}>
+                  <span className="res-cell-primary">
+                    {formatDay(p.startTime)}, <span className="res-nums">{formatTimeRange(p.startTime, p.endTime)}</span>
+                  </span>
+                  <span className="res-cell-secondary">
+                    {p.zone?.name || 'Any zone'} · {p.vehicle?.plateNumber}
+                    {p.status === 'notified' && p.slot ? ` · slot ${p.slot.slotNumber} is being held for you` : ''}
+                  </span>
+                </span>
+                <span className="res-cluster">
+                  <Badge status={p.status} size="sm" />
+                  {p.status === 'notified' && p.slot && (
+                    <Button size="sm" onClick={() => navigate(`/reserve?zoneId=${p.zoneId || p.slot.zoneId || ''}&slotId=${p.slot.id}`)}>
+                      Book it
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost" onClick={() => setCancelling(p)}>
+                    Leave
+                  </Button>
+                </span>
+              </li>
             ))}
-          </select>
-          <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
-            <Icon name="chevronDown" size={16} />
+          </ul>
+        )
+      ) : reservations.length === 0 ? (
+        <EmptyState bordered icon="ticket" title="No bookings yet" description="Reserve a slot and your pass will appear here." actionLabel="Reserve a slot" onAction={() => navigate('/reserve')} />
+      ) : (
+        <div className="res-stack">
+          <div className="res-filter-bar">
+            <Input
+              groupClassName="res-filter-bar__search res-form-group--flush"
+              aria-label="Search my reservations"
+              type="search"
+              leftIcon="search"
+              placeholder="Reference, plate, slot or zone"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <Select
+              groupClassName="res-form-group--flush"
+              aria-label="Filter reservations by zone"
+              value={zoneFilter}
+              onChange={(e) => setZoneFilter(e.target.value)}
+              options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.name, label: z.name }))]}
+            />
+            <DateFilter
+              value={dateFilter}
+              onChange={setDateFilter}
+              yearOptions={years}
+              ariaLabel="Filter reservations by date"
+              monthAriaLabel="Select reservation month"
+              yearAriaLabel="Select reservation year"
+            />
           </div>
-        </div>
 
-        <DateFilter
-          value={dateFilter}
-          onChange={setDateFilter}
-          yearOptions={yearOptions}
-          ariaLabel="Filter reservations by date"
-          monthAriaLabel="Select reservation month"
-          yearAriaLabel="Select reservation year"
-        />
-
-        {hasActiveFilters && (
-          <Button variant="ghost" size="sm" icon="close" onClick={clearFilters}>
-            Clear Filters
-          </Button>
-        )}
-
-        <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginLeft: 'auto' }}>
-          Showing {filteredReservations.length} of {reservations.length} bookings
-        </span>
-      </div>
-
-      {isLoading ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {[1, 2].map((n) => (
-            <div key={n} style={{ height: '160px', borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', animation: 'res-pulse 1.5s ease-in-out infinite' }} />
-          ))}
-        </div>
-      ) : filteredReservations.length === 0 && !loadError ? (
-        <div style={{ borderRadius: 'var(--radius-card)', border: '1px dashed var(--color-border)', background: '#fff', padding: '48px', textAlign: 'center' }}>
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px', color: 'var(--color-border)' }}>
-            <Icon name={reservations.length === 0 ? 'ticket' : 'search'} size={40} />
-          </div>
-          <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#27272A', margin: 0 }}>
-            {reservations.length === 0 ? 'No reservations in this category' : 'No bookings match your filters'}
-          </h3>
-          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '4px', maxWidth: '380px', marginInline: 'auto' }}>
-            {reservations.length === 0
-              ? 'Book an available slot at Campus A or Campus B parking grounds.'
-              : 'Try a different search term, zone, or status tab.'}
+          <p className="res-text-xs res-text-muted" aria-live="polite">
+            Showing {filtered.length} of {reservations.length} bookings
           </p>
-          {reservations.length === 0 ? (
-            <Button
-              variant="primary"
-              icon="plus"
-              size="sm"
-              style={{ marginTop: '16px' }}
-              onClick={() => navigate('/reserve')}
-            >
-              Reserve a Slot
-            </Button>
+
+          {filtered.length === 0 ? (
+            <EmptyState
+              icon="search"
+              title="No bookings match your filters"
+              description="Try another tab, zone or date."
+              actionLabel={hasFilters ? 'Clear filters' : undefined}
+              onAction={clearFilters}
+            />
           ) : (
-            <Button
-              variant="secondary"
-              size="sm"
-              style={{ marginTop: '16px' }}
-              onClick={clearFilters}
-            >
-              Clear Filters
-            </Button>
+            <ul className="res-booking-list">
+              {filtered.map((r) => (
+                <li key={r.id}>
+                  <BookingCard r={r} past={PAST_RESERVATION_STATUSES.includes(r.status)} />
+                </li>
+              ))}
+            </ul>
           )}
         </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {filteredReservations.map((res) => {
-            const startTime = new Date(res.startTime);
-            const endTime = new Date(res.endTime);
-            const isCanCancel = res.status === 'reserved' && now < startTime;
-
-            return (
-              <Card
-                key={res.id}
-                headerAction={<Badge status={res.status} />}
-              >
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                      <span style={{ fontSize: '12px', fontFamily: 'monospace', fontWeight: 700, color: 'var(--color-primary)' }}>
-                        {res.referenceCode || `RSV-${String(res.id).padStart(5, '0')}`}
-                      </span>
-                      <span style={{ color: '#D4D4D8' }}>·</span>
-                      <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>
-                        {res.slot?.zone?.name || 'Campus Zone'}
-                      </span>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
-                      <span style={{ fontSize: '20px', fontWeight: 900, color: 'var(--color-text)' }}>
-                        Slot {res.slot?.slotNumber}
-                      </span>
-                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#52525B', background: '#F4F4F5', padding: '2px 8px', borderRadius: '6px' }}>
-                        {res.vehicle?.plateNumber} ({res.vehicle?.model || res.vehicle?.type})
-                      </span>
-                    </div>
-
-                    <div style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px', fontSize: '12px', color: '#52525B' }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 500 }}>
-                        <Icon name="calendar" size={16} />
-                        {startTime.toLocaleDateString('en-US', {
-                          weekday: 'short',
-                          month: 'short',
-                          day: 'numeric',
-                        })}
-                      </span>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 500 }}>
-                        <Icon name="clock" size={16} />
-                        {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {isCanCancel && (
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={() => setCancelModalId(res.id)}
-                      >
-                        Cancel Booking
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {res.status === 'reserved' && (
-                  <div style={{ marginTop: '16px', borderRadius: '12px', border: '1px solid #FDE68A', background: 'rgba(254, 243, 199, 0.7)', padding: '12px', fontSize: '12px', color: '#78350F', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Icon name="clock" size={16} />
-                      <span>
-                        <strong>15-Minute Grace Period:</strong> You must arrive and park within 15 minutes of {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.
-                      </span>
-                    </span>
-                    <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#92400E' }}>
-                      Arrival Window
-                    </span>
-                  </div>
-                )}
-              </Card>
-            );
-          })}
-        </div>
       )}
 
-      <Modal
-        isOpen={!!cancelModalId}
-        onClose={() => setCancelModalId(null)}
-        title="Cancel Parking Reservation"
-        subtitle="Free cancellation before scheduled start time"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setCancelModalId(null)}>
-              Keep Booking
-            </Button>
-            <Button
-              variant="danger"
-              isLoading={isCancelling}
-              onClick={handleCancelReservation}
-            >
-              Yes, Cancel Reservation
-            </Button>
-          </>
-        }
-      >
-        <p style={{ fontSize: '14px', color: '#52525B', margin: 0 }}>
-          Are you sure you want to cancel this reservation? The slot will be immediately released back to the campus pool for other students and staff.
-        </p>
-      </Modal>
-
-      {toastMessage && (
-        <Toast
-          message={toastMessage}
-          type={toastType}
-          onClose={() => setToastMessage(null)}
-        />
-      )}
+      <ConfirmModal
+        isOpen={Boolean(cancelling)}
+        onClose={() => setCancelling(null)}
+        onConfirm={cancelWaitlist}
+        isLoading={busy}
+        title="Leave this waitlist?"
+        message="You won’t be notified when a slot opens for this time. Any slot being held for you is passed to the next driver."
+        confirmLabel="Leave waitlist"
+        cancelLabel="Stay on it"
+      />
     </div>
   );
 };

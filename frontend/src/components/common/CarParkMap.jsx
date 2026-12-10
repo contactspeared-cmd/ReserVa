@@ -289,7 +289,12 @@ export const CarParkMap = ({
                     fontWeight: 700,
                   }}
                 >
-                  {zone.capacity} slots
+                  {(() => {
+                    const zs = slots.filter((sl) => sl.zoneId === zone.id);
+                    const total = zs.length || zone.totalSlots || zone.capacity;
+                    const free = zs.length ? zs.filter((sl) => sl.status === 'available').length : zone.availableSlots ?? 0;
+                    return `${free}/${total} free`;
+                  })()}
                 </span>
               </button>
             );
@@ -326,7 +331,7 @@ export const CarParkMap = ({
         style={{
           position: 'relative',
           width: '100%',
-          height: '620px',
+          height: 'clamp(280px, 48vh, 440px)',
           borderRadius: 'var(--radius-card)',
           overflow: 'hidden',
           border: '1px solid var(--color-border)',

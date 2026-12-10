@@ -5,6 +5,9 @@ import prisma from '../prisma.js';
 import { BUSINESS_RULES } from '../config/constants.js';
 import { uploadsDir } from '../middleware/uploadMiddleware.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
+import { audit, actorName } from '../services/auditService.js';
+import { notifyUser } from '../services/notificationService.js';
+import { emitToAdmins } from '../services/socketService.js';
 
 function unlinkUploadFile(filename) {
   if (!filename) return;
@@ -28,14 +31,28 @@ export const addVehicleSchema = z.object({
 });
 
 export const updateVehicleSchema = z.object({
-  make: z.string().optional(),
-  model: z.string().optional(),
-  color: z.string().optional(),
+  make: z.string().trim().max(50).optional(),
+  model: z.string().trim().max(50).optional(),
+  color: z.string().trim().max(30).optional(),
 });
 
 export const verifyVehicleSchema = z.object({
   action: z.enum(['approve', 'reject']),
-  rejectionReason: z.string().optional(),
+  rejectionReason: z.string().trim().max(300).optional(),
+});
+
+export const bulkVerifySchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1).max(100),
+  action: z.enum(['approve', 'reject']),
+  rejectionReason: z.string().trim().max(300).optional(),
+});
+
+export const adminVehiclesQuerySchema = z.object({
+  status: z.enum(['all', 'pending', 'verified', 'rejected']).default('all'),
+  type: z.enum(['all', 'car', 'motorcycle']).default('all'),
+  search: z.string().trim().max(100).default(''),
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().positive().max(200).default(25),
 });
 
 export async function getMyVehicles(req, res, next) {
@@ -94,6 +111,8 @@ export async function addVehicle(req, res, next) {
       },
     });
 
+    emitToAdmins('vehicle:submitted', { id: vehicle.id, plateNumber: vehicle.plateNumber });
+
     res.status(201).json({
       success: true,
       message: 'Vehicle registered successfully and submitted for admin verification.',
@@ -125,13 +144,28 @@ export async function updateVehicle(req, res, next) {
       return;
     }
 
+    // A rejected vehicle can only be fixed by uploading a new document; any new
+    // document sends the vehicle back to the verification queue.
+    if (vehicle.verificationStatus === 'rejected' && !req.file) {
+      res.status(400).json({
+        success: false,
+        message: 'Upload a new OR/CR document to resubmit this vehicle for verification.',
+      });
+      return;
+    }
+
+    const resubmitted = Boolean(req.file);
     const updated = await prisma.vehicle.update({
       where: { id: vehicleId },
       data: {
-        ...(make !== undefined && { make }),
-        ...(model !== undefined && { model }),
-        ...(color !== undefined && { color }),
-        ...(req.file && { orCrDocument: req.file.filename }),
+        ...(make !== undefined && { make: make || null }),
+        ...(model !== undefined && { model: model || null }),
+        ...(color !== undefined && { color: color || null }),
+        ...(resubmitted && {
+          orCrDocument: req.file.filename,
+          verificationStatus: 'pending',
+          rejectionReason: null,
+        }),
       },
     });
 
@@ -139,9 +173,15 @@ export async function updateVehicle(req, res, next) {
       unlinkUploadFile(vehicle.orCrDocument);
     }
 
+    if (resubmitted) {
+      emitToAdmins('vehicle:submitted', { id: updated.id, plateNumber: updated.plateNumber });
+    }
+
     res.json({
       success: true,
-      message: 'Vehicle information updated.',
+      message: resubmitted
+        ? 'New document uploaded. Your vehicle is back in the verification queue.'
+        : 'Vehicle information updated.',
       vehicle: updated,
     });
   } catch (err) {
@@ -234,33 +274,51 @@ export async function getVehicleDocument(req, res, next) {
 
 export async function getVehiclesAdmin(req, res, next) {
   try {
-    const status = req.query.status;
-    const search = req.query.search;
+    const { status, type, search, page, pageSize } = req.query;
 
-    const whereClause = {};
-    if (status && ['pending', 'verified', 'rejected'].includes(status)) {
-      whereClause.verificationStatus = status;
-    }
+    const base = {};
+    if (type !== 'all') base.type = type;
     if (search) {
-      whereClause.OR = [
+      base.OR = [
         { plateNumber: { contains: search, mode: 'insensitive' } },
+        { make: { contains: search, mode: 'insensitive' } },
         { model: { contains: search, mode: 'insensitive' } },
         { user: { fullName: { contains: search, mode: 'insensitive' } } },
         { user: { email: { contains: search, mode: 'insensitive' } } },
       ];
     }
+    const where = status === 'all' ? base : { ...base, verificationStatus: status };
 
-    const vehicles = await prisma.vehicle.findMany({
-      where: whereClause,
-      include: {
-        user: {
-          select: { id: true, fullName: true, email: true, memberType: true, phone: true, college: true },
+    const [vehicles, total, grouped] = await Promise.all([
+      prisma.vehicle.findMany({
+        where,
+        include: {
+          user: {
+            select: { id: true, fullName: true, email: true, memberType: true, phone: true, college: true },
+          },
         },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+        // Oldest pending first so the queue is worked in order; newest first otherwise.
+        orderBy: { createdAt: status === 'pending' ? 'asc' : 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.vehicle.count({ where }),
+      prisma.vehicle.groupBy({ by: ['verificationStatus'], where: base, _count: { _all: true } }),
+    ]);
 
-    res.json({ success: true, count: vehicles.length, vehicles });
+    const counts = { all: 0, pending: 0, verified: 0, rejected: 0 };
+    for (const g of grouped) {
+      counts[g.verificationStatus] = g._count._all;
+      counts.all += g._count._all;
+    }
+
+    res.json({
+      success: true,
+      count: vehicles.length,
+      vehicles,
+      counts,
+      pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
+    });
   } catch (err) {
     next(err);
   }
@@ -274,8 +332,6 @@ export async function verifyVehicle(req, res, next) {
       return;
     }
     const { action, rejectionReason } = req.body;
-    const adminId = req.user.id;
-
     const vehicle = await prisma.vehicle.findUnique({
       where: { id: vehicleId },
       include: { user: true },
@@ -297,20 +353,74 @@ export async function verifyVehicle(req, res, next) {
       },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        action: `VEHICLE_${action.toUpperCase()}`,
-        details: `Admin ${req.user.fullName} ${action}d vehicle ${vehicle.plateNumber} for user ${vehicle.user.fullName}.${
-          reason ? ` Reason: ${reason}` : ''
-        }`,
-        performedBy: adminId,
-      },
+    await audit(
+      req.user,
+      `VEHICLE_${action.toUpperCase()}`,
+      `${actorName(req.user)} ${action === 'approve' ? 'approved' : 'rejected'} vehicle ${vehicle.plateNumber} for ${vehicle.user.fullName}.${
+        reason ? ` Reason: ${reason}` : ''
+      }`,
+      { entityType: 'vehicle', entityId: vehicleId }
+    );
+
+    await notifyUser(vehicle.userId, {
+      type: action === 'approve' ? 'vehicle_verified' : 'vehicle_rejected',
+      title: action === 'approve' ? 'Vehicle verified' : 'Vehicle needs attention',
+      message:
+        action === 'approve'
+          ? `${vehicle.plateNumber} is verified. You can now reserve parking with it.`
+          : `${vehicle.plateNumber} was not approved: ${reason}. Upload a clearer OR/CR document to resubmit.`,
+      data: { vehicleId },
     });
 
     res.json({
       success: true,
       message: `Vehicle ${vehicle.plateNumber} has been ${newStatus}.`,
       vehicle: updated,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Approve or reject several vehicles at once (each is audited and its owner notified). */
+export async function bulkVerifyVehicles(req, res, next) {
+  try {
+    const { ids, action, rejectionReason } = req.body;
+    if (action === 'reject' && !rejectionReason) {
+      res.status(400).json({ success: false, message: 'Give a reason when rejecting vehicles.' });
+      return;
+    }
+    const newStatus = action === 'approve' ? 'verified' : 'rejected';
+    const vehicles = await prisma.vehicle.findMany({ where: { id: { in: ids } }, include: { user: true } });
+
+    for (const vehicle of vehicles) {
+      await prisma.vehicle.update({
+        where: { id: vehicle.id },
+        data: { verificationStatus: newStatus, rejectionReason: action === 'reject' ? rejectionReason : null },
+      });
+      await audit(
+        req.user,
+        `VEHICLE_${action.toUpperCase()}`,
+        `${actorName(req.user)} ${action === 'approve' ? 'approved' : 'rejected'} vehicle ${vehicle.plateNumber} for ${vehicle.user.fullName} (bulk).${
+          action === 'reject' ? ` Reason: ${rejectionReason}` : ''
+        }`,
+        { entityType: 'vehicle', entityId: vehicle.id }
+      );
+      await notifyUser(vehicle.userId, {
+        type: action === 'approve' ? 'vehicle_verified' : 'vehicle_rejected',
+        title: action === 'approve' ? 'Vehicle verified' : 'Vehicle needs attention',
+        message:
+          action === 'approve'
+            ? `${vehicle.plateNumber} is verified. You can now reserve parking with it.`
+            : `${vehicle.plateNumber} was not approved: ${rejectionReason}. Upload a clearer OR/CR document to resubmit.`,
+        data: { vehicleId: vehicle.id },
+      });
+    }
+
+    res.json({
+      success: true,
+      updated: vehicles.length,
+      message: `${vehicles.length} vehicle${vehicles.length === 1 ? '' : 's'} ${action === 'approve' ? 'approved' : 'rejected'}.`,
     });
   } catch (err) {
     next(err);

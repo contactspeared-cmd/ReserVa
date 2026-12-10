@@ -39,6 +39,7 @@ export const SlotGridCell = ({
       className={classes}
       style={style}
       aria-label={`Slot ${slotNumber}, ${vehicleType}, ${status}`}
+      aria-pressed={isSelected}
     >
       <div className="res-slot-cell__num">{slotNumber}</div>
       <div className="res-slot-cell__type">

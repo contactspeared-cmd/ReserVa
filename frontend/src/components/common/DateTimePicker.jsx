@@ -8,8 +8,6 @@ import {
   timeToMinutes,
 } from '../../utils/operatingHours';
 
-const MAX_DURATION_HOURS = 8;
-const DURATION_CHOICES = Array.from({ length: MAX_DURATION_HOURS }, (_, i) => i + 1);
 
 const formatIsoDate = (d) => {
   const year = d.getFullYear();
@@ -28,8 +26,10 @@ export const DateTimePicker = ({
   onDurationChange,
   maxDaysAhead = 3,
   operatingHours = DEFAULT_OPERATING_HOURS,
+  maxDurationHours = 8,
   error,
 }) => {
+  const durationChoices = Array.from({ length: maxDurationHours }, (_, i) => i + 1);
   const baseId = useId();
   const dateId = `${baseId}-date`;
   const startTimeId = `${baseId}-start-time`;
@@ -79,29 +79,23 @@ export const DateTimePicker = ({
     }
   }
 
+  const messages = [
+    noTimeRemaining ? 'No parking time is left today within opening hours. Choose a later date.' : null,
+    rangeError,
+    error,
+  ].filter(Boolean);
+
   return (
-    <div style={{ width: '100%', textAlign: 'left' }}>
-      {label && (
-        <span style={{ display: 'block', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--color-text)', marginBottom: '8px' }}>
-          {label}
-        </span>
-      )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-        <div className="res-form-group" style={{ margin: 0 }}>
-          <label htmlFor={dateId} className="res-label" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Date</label>
-          <input
-            id={dateId}
-            type="date"
-            value={selectedDate}
-            min={todayIso}
-            max={maxDateIso}
-            onChange={handleDateChange}
-            className="res-input-field"
-          />
+    <fieldset className="res-datetime" style={{ border: 0, minWidth: 0 }}>
+      {label && <legend className="res-label" style={{ marginBottom: 'var(--space-2)' }}>{label}</legend>}
+      <div className="res-datetime__grid">
+        <div className="res-form-group res-form-group--flush">
+          <label htmlFor={dateId} className="res-label">Date</label>
+          <input id={dateId} type="date" value={selectedDate} min={todayIso} max={maxDateIso} onChange={handleDateChange} className="res-input-field" />
         </div>
 
-        <div className="res-form-group" style={{ margin: 0 }}>
-          <label htmlFor={startTimeId} className="res-label" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Start Time</label>
+        <div className="res-form-group res-form-group--flush">
+          <label htmlFor={startTimeId} className="res-label">Start time</label>
           <input
             id={startTimeId}
             type="time"
@@ -110,60 +104,52 @@ export const DateTimePicker = ({
             min={minutesToTime(earliest)}
             max={latest >= earliest ? minutesToTime(latest) : undefined}
             onChange={(e) => onStartTimeChange(e.target.value)}
-            className="res-input-field"
+            className={`res-input-field ${rangeError ? 'res-input-field--error' : ''}`}
             disabled={noTimeRemaining}
+            aria-invalid={rangeError ? 'true' : undefined}
           />
         </div>
 
-        <div className="res-form-group" style={{ margin: 0 }}>
-          <label htmlFor={durationId} className="res-label" style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Duration</label>
-          <select
-            id={durationId}
-            value={durationHours}
-            onChange={(e) => onDurationChange(Number(e.target.value))}
-            className="res-select-field"
-            disabled={noTimeRemaining}
-          >
-            {noTimeRemaining ? (
-              <option value="">No duration available</option>
-            ) : (
-              DURATION_CHOICES.map((hrs) => (
-                <option key={hrs} value={hrs}>
-                  {hrs} {hrs === 1 ? 'hour' : 'hours'}
-                </option>
-              ))
-            )}
-          </select>
+        <div className="res-form-group res-form-group--flush">
+          <label htmlFor={durationId} className="res-label">Duration</label>
+          <div className="res-field">
+            <select
+              id={durationId}
+              value={durationHours}
+              onChange={(e) => onDurationChange(Number(e.target.value))}
+              className="res-select-field"
+              disabled={noTimeRemaining}
+            >
+              {noTimeRemaining ? (
+                <option value="">No duration available</option>
+              ) : (
+                durationChoices.map((hrs) => (
+                  <option key={hrs} value={hrs}>
+                    {hrs} {hrs === 1 ? 'hour' : 'hours'}
+                  </option>
+                ))
+              )}
+            </select>
+            <span className="res-field__icon res-field__icon--right">
+              <Icon name="chevronDown" size={16} />
+            </span>
+          </div>
         </div>
       </div>
 
       {!noTimeRemaining && (
-        <p className="res-helper-text" style={{ marginTop: '8px' }}>
-          Zone hours: {formatTimeLabel(operatingHours.open)} – {formatTimeLabel(minutesToTime(closeMin))}
-          {isToday ? ' · same-day bookings can only use the remaining time today' : ''}
+        <p className="res-helper-text" style={{ marginTop: 'var(--space-2)' }}>
+          Bookable {formatTimeLabel(operatingHours.open)} – {formatTimeLabel(minutesToTime(closeMin))}
+          {isToday ? '. For today, only the time that’s left can be booked.' : '.'}
         </p>
       )}
 
-      {noTimeRemaining && (
-        <p className="res-error-text" style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <Icon name="warning" size={12} />
-          <span>No remaining parking time today within operating hours. Please select a later date.</span>
+      {messages.map((m) => (
+        <p key={m} className="res-error-text" role="alert" style={{ marginTop: 'var(--space-2)' }}>
+          <Icon name="warning" size={13} />
+          <span>{m}</span>
         </p>
-      )}
-
-      {rangeError && (
-        <p className="res-error-text" style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <Icon name="warning" size={12} />
-          <span>{rangeError}</span>
-        </p>
-      )}
-
-      {error && (
-        <p className="res-error-text" style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <Icon name="warning" size={12} />
-          <span>{error}</span>
-        </p>
-      )}
-    </div>
+      ))}
+    </fieldset>
   );
 };

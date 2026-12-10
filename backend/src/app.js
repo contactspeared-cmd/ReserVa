@@ -14,6 +14,8 @@ import preBookingRoutes from './routes/prebookings.js';
 import notificationRoutes from './routes/notifications.js';
 import staffRoutes from './routes/staff.js';
 import adminRoutes from './routes/admin.js';
+import { publicRules } from './services/settingsService.js';
+import { HttpError } from './utils/httpError.js';
 
 const app = express();
 
@@ -49,6 +51,11 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/admin', adminRoutes);
 
+// Booking limits the driver app needs (public and read-only).
+app.get('/api/rules', (_req, res) => {
+  res.json({ success: true, rules: publicRules() });
+});
+
 app.get('/api/health', async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -76,6 +83,11 @@ app.use((_req, res) => {
 });
 
 app.use((err, _req, res, _next) => {
+  if (err instanceof HttpError) {
+    res.status(err.status).json({ success: false, message: err.message, ...(err.code && { code: err.code }) });
+    return;
+  }
+
   if (err?.message === 'Not allowed by CORS') {
     res.status(403).json({
       success: false,

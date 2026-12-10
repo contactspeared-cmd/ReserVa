@@ -18,7 +18,7 @@ router.use(requireAuth);
 
 router.get('/', getMyVehicles);
 router.post('/', uploadOrCr.single('orCrDocument'), validateBody(addVehicleSchema), addVehicle);
-router.put('/:id', validateBody(updateVehicleSchema), updateVehicle);
+router.put('/:id', uploadOrCr.single('orCrDocument'), validateBody(updateVehicleSchema), updateVehicle);
 router.delete('/:id', deleteVehicle);
 router.get('/:id/document', getVehicleDocument);
 

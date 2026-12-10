@@ -1,0 +1,271 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { api } from '../../services/api';
+import { useToast } from '../../context/ToastContext';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
+import { PageHeader } from '../../components/common/PageHeader';
+import { Button } from '../../components/common/Button';
+import { Badge } from '../../components/common/Badge';
+import { Callout } from '../../components/common/Callout';
+import { Modal } from '../../components/common/Modal';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { QRCodeSvg } from '../../components/common/QRCodeSvg';
+import { ErrorState } from '../../components/common/EmptyState';
+import { Skeleton } from '../../components/common/Skeleton';
+import { getGoogleMapsDirectionsUrl } from '../../components/common/CarParkMap';
+import { formatCountdown, formatDay, formatDuration, formatTime, formatTimeRange, referenceOf, VEHICLE_TYPE_LABEL } from '../../utils/format';
+
+const EXTEND_OPTIONS = [15, 30, 60, 120];
+
+function useNow(intervalMs = 30000) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
+
+/** What the driver should do next, and whether each action is allowed now. */
+export function passState(r, now = Date.now(), graceMinutes = 15) {
+  const start = new Date(r.startTime).getTime();
+  const end = new Date(r.endTime).getTime();
+  const checkInOpens = start - graceMinutes * 60000;
+  const checkInCloses = start + graceMinutes * 60000;
+  return {
+    canCheckIn: r.status === 'reserved' && now >= checkInOpens && now <= end,
+    canCheckOut: r.status === 'occupied',
+    canExtend: ['reserved', 'occupied'].includes(r.status) && now < end,
+    canCancel: r.status === 'reserved' && now < start,
+    checkInOpens,
+    checkInCloses,
+    start,
+    end,
+  };
+}
+
+export const ReservationPassPage = () => {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const now = useNow();
+
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const [extendOpen, setExtendOpen] = useState(false);
+  const [extendBy, setExtendBy] = useState(30);
+  const [confirm, setConfirm] = useState(null); // 'cancel' | 'checkout'
+
+  const load = useCallback(async () => {
+    try {
+      setError(null);
+      setData(await api.getReservation(id));
+    } catch (err) {
+      setError(err);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  useLiveRefresh(['reservation:changed'], load);
+
+  const run = async (key, fn, success) => {
+    setBusy(key);
+    try {
+      await fn();
+      toast.success(success);
+      setConfirm(null);
+      setExtendOpen(false);
+      await load();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (error && !data) {
+    return (
+      <div className="res-page">
+        <PageHeader title="Parking pass" backTo="/my-reservations" backLabel="My bookings" />
+        <ErrorState title={error.status === 404 ? 'Booking not found' : undefined} message={error.message} onRetry={error.status === 404 ? undefined : load} />
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="res-page" style={{ maxWidth: 560 }}>
+        <Skeleton height="28px" width="40%" />
+        <Skeleton height="420px" />
+      </div>
+    );
+  }
+
+  const r = data.reservation;
+  const grace = data.rules?.gracePeriodMinutes ?? 15;
+  const s = passState(r, now, grace);
+  const zone = r.slot?.zone;
+  const live = ['reserved', 'occupied'].includes(r.status);
+
+  let headline = null;
+  if (r.status === 'reserved') {
+    headline =
+      now < s.checkInOpens
+        ? `Check-in opens ${formatCountdown(s.checkInOpens, now)} (${formatTime(s.checkInOpens)}).`
+        : now <= s.checkInCloses
+          ? `Check in by ${formatTime(s.checkInCloses)} or the slot is released.`
+          : 'Check in now, or the booking will be marked as a no-show.';
+  } else if (r.status === 'occupied') {
+    headline = `You’re parked. Time ends ${formatCountdown(s.end, now)} at ${formatTime(s.end)}.`;
+  }
+
+  return (
+    <div className="res-page" style={{ maxWidth: 620 }}>
+      <PageHeader title="Parking pass" backTo="/my-reservations" backLabel="My bookings" />
+
+      {params.get('new') && r.status === 'reserved' && (
+        <Callout tone="success" title="You’re booked">
+          Show this pass at the gate, or check in yourself when you arrive. We’ve also sent it to your notifications.
+        </Callout>
+      )}
+
+      <article className="res-pass" aria-label={`Parking pass ${referenceOf(r)}`}>
+        <div className="res-pass__stripe" aria-hidden="true" />
+        <div className="res-pass__head">
+          <div>
+            <p className="res-text-xs res-text-muted">Slot</p>
+            <p className="res-pass__bay">{r.slot?.slotNumber}</p>
+            <p className="res-pass__zone">{zone?.name}</p>
+          </div>
+          <Badge status={r.status} />
+        </div>
+        <div className="res-pass__body">
+          <dl className="res-dl">
+            <div className="res-dl__row"><dt>Date</dt><dd>{formatDay(r.startTime)}</dd></div>
+            <div className="res-dl__row"><dt>Time</dt><dd className="res-nums">{formatTimeRange(r.startTime, r.endTime)}</dd></div>
+            <div className="res-dl__row"><dt>Duration</dt><dd>{formatDuration(r.startTime, r.endTime)}</dd></div>
+            <div className="res-dl__row"><dt>Vehicle</dt><dd className="res-code">{r.vehicle?.plateNumber}</dd></div>
+            <div className="res-dl__row"><dt>Type</dt><dd>{VEHICLE_TYPE_LABEL[r.vehicle?.type]}</dd></div>
+          </dl>
+          {live && (
+            <div className="res-pass__qr">
+              <QRCodeSvg value={r.referenceCode} size={148} label={`QR code for booking ${r.referenceCode}`} />
+            </div>
+          )}
+        </div>
+        <div className="res-pass__tear" aria-hidden="true" />
+        <div className="res-pass__foot">
+          <div>
+            <p className="res-text-xs res-text-muted">Reference</p>
+            <p className="res-pass__ref">{referenceOf(r)}</p>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon="copy"
+            onClick={() =>
+              navigator.clipboard
+                ?.writeText(r.referenceCode)
+                .then(() => toast.success('Reference copied.'))
+                .catch(() => toast.error('Couldn’t copy. Select the code instead.'))
+            }
+          >
+            Copy
+          </Button>
+        </div>
+      </article>
+
+      {headline && <Callout tone={r.status === 'reserved' && now > s.checkInCloses ? 'warning' : 'info'}>{headline}</Callout>}
+
+      {live && (
+        <div className="res-cluster">
+          {s.canCheckIn && (
+            <Button icon="check" isLoading={busy === 'in'} onClick={() => run('in', () => api.checkInReservation(r.id), 'Checked in. Enjoy your day.')}>
+              I’ve arrived, check me in
+            </Button>
+          )}
+          {s.canCheckOut && (
+            <Button icon="logout" onClick={() => setConfirm('checkout')}>
+              Check out
+            </Button>
+          )}
+          {s.canExtend && (
+            <Button variant="outline" icon="timer" onClick={() => setExtendOpen(true)}>
+              Extend
+            </Button>
+          )}
+          {zone && (
+            <a className="res-btn res-btn--outline" href={getGoogleMapsDirectionsUrl(zone)} target="_blank" rel="noopener noreferrer">
+              Directions
+            </a>
+          )}
+          {s.canCancel && (
+            <Button variant="ghost" onClick={() => setConfirm('cancel')} style={{ marginLeft: 'auto' }}>
+              Cancel booking
+            </Button>
+          )}
+        </div>
+      )}
+
+      {!live && (
+        <div className="res-cluster">
+          <Button onClick={() => navigate('/reserve')} icon="plus">
+            Book again
+          </Button>
+          <Link to="/my-reservations" className="res-btn res-btn--outline">
+            All bookings
+          </Link>
+        </div>
+      )}
+
+      <Modal
+        isOpen={extendOpen}
+        onClose={() => setExtendOpen(false)}
+        maxWidth="sm"
+        title="Extend your time"
+        subtitle={`Currently ends at ${formatTime(r.endTime)}. Extensions must stay within the zone’s hours and the daily cut-off.`}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setExtendOpen(false)}>Cancel</Button>
+            <Button isLoading={busy === 'extend'} onClick={() => run('extend', () => api.extendReservation(r.id, extendBy), `Extended by ${extendBy} minutes.`)}>
+              Extend to {formatTime(new Date(r.endTime).getTime() + extendBy * 60000)}
+            </Button>
+          </>
+        }
+      >
+        <div className="res-options" role="radiogroup" aria-label="Extend by" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+          {EXTEND_OPTIONS.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={extendBy === m} className="res-option" onClick={() => setExtendBy(m)}>
+              <span className="res-option__title">{m < 60 ? `${m} minutes` : `${m / 60} hour${m > 60 ? 's' : ''}`}</span>
+            </button>
+          ))}
+        </div>
+      </Modal>
+
+      <ConfirmModal
+        isOpen={confirm === 'cancel'}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => run('cancel', () => api.cancelReservation(r.id), 'Booking cancelled. The slot is free for others.')}
+        isLoading={busy === 'cancel'}
+        variant="danger"
+        title="Cancel this booking?"
+        message={`Slot ${r.slot?.slotNumber} on ${formatDay(r.startTime)} is released straight away.`}
+        confirmLabel="Cancel booking"
+        cancelLabel="Keep it"
+      />
+      <ConfirmModal
+        isOpen={confirm === 'checkout'}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => run('checkout', () => api.checkOutReservation(r.id), 'Checked out. Thanks for parking with ReserVa.')}
+        isLoading={busy === 'checkout'}
+        title="Check out now?"
+        message="Only check out once your vehicle has left the slot. It becomes free for the next driver straight away."
+        confirmLabel="Check out"
+      />
+    </div>
+  );
+};
