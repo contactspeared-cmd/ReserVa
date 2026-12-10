@@ -113,7 +113,7 @@ export const AdminUsersPage = () => {
     try {
       const res = await api.updateUserRole(roleTarget.id, {
         role: newRole,
-        zoneId: newRole === 'staff' ? Number(newZoneId) : null,
+        zoneId: (newRole === 'staff' || newRole === 'admin') && newZoneId ? Number(newZoneId) : null,
       });
       setToastType('success');
       setToastMessage(res.message);
@@ -358,16 +358,20 @@ export const AdminUsersPage = () => {
               ]}
             />
 
-            {newRole === 'staff' && (
+            {(newRole === 'staff' || newRole === 'admin') && (
               <Select
-                label="Assigned Parking Zone *"
+                label={newRole === 'staff' ? 'Assigned Parking Zone *' : 'Assigned Parking Zone (optional)'}
                 value={newZoneId}
                 onChange={(e) => setNewZoneId(e.target.value)}
                 options={[
                   { value: '', label: 'Select a zone...' },
                   ...zones.map((z) => ({ value: String(z.id), label: z.name })),
                 ]}
-                helperText="Staff can only manage slots and reservations in this zone."
+                helperText={
+                  newRole === 'staff'
+                    ? 'Staff can only manage slots and reservations in this zone.'
+                    : 'Assigning a zone lets this administrator also use the staff portal for it.'
+                }
               />
             )}
 

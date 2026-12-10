@@ -233,6 +233,13 @@ describe('CampusBookingModal Component', () => {
     expect(await screen.findByText('ZAM-1234')).toBeInTheDocument();
     expect(await screen.findByText(/Selected: A1-01/i)).toBeInTheDocument();
 
+    // Book tomorrow at a fixed time so the test is independent of the current time of day.
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowIso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: tomorrowIso } });
+    fireEvent.change(screen.getByLabelText('Start Time'), { target: { value: '08:00' } });
+
     const confirmBtn = screen.getByRole('button', { name: /confirm & book slot/i });
     fireEvent.click(confirmBtn);
 

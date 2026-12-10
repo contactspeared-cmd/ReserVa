@@ -112,7 +112,7 @@ export const Navbar = () => {
             </Link>
           )}
 
-          {isStaff && (
+          {(isStaff || (isAdmin && user?.assignedZoneId)) && (
             <Link to="/staff" style={{ textDecoration: 'none' }}>
               <Button variant="secondary" size="sm" icon="users">
                 Staff Portal

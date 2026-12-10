@@ -20,7 +20,9 @@ export const updateStaffReservationStatusSchema = z.object({
 function getScopedZoneId(req) {
   if (req.user.role === 'staff') return req.user.assignedZoneId || null;
   const requested = req.query.zoneId ?? req.body?.zoneId;
-  return requested ? parsePositiveIntId(requested) : null;
+  if (requested) return parsePositiveIntId(requested);
+  // Admins with a zone assignment can use the staff portal for that zone too.
+  return req.user.assignedZoneId || null;
 }
 
 async function resolveScopeZone(req, res) {

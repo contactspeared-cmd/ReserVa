@@ -204,6 +204,7 @@ export async function login(req, res, next) {
         college: user.college,
         phone: user.phone,
         status: user.status,
+        assignedZoneId: user.assignedZoneId,
       },
     });
   } catch (err) {
@@ -231,6 +232,7 @@ export async function getMe(req, res, next) {
         college: true,
         phone: true,
         status: true,
+        assignedZoneId: true,
         createdAt: true,
         vehicles: {
           select: {

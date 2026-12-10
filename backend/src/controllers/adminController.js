@@ -245,8 +245,8 @@ export async function updateUserRoleAdmin(req, res, next) {
     }
 
     let assignedZoneId = null;
-    if (role === 'staff') {
-      if (!zoneId) {
+    if (role === 'staff' || (role === 'admin' && zoneId)) {
+      if (role === 'staff' && !zoneId) {
         res.status(400).json({
           success: false,
           message: 'Staff accounts must be assigned to a parking zone.',
