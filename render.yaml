@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: reserva-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: npm install && npm run build
+    preDeployCommand: npm run db:deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: reserva-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_ADMIN_NAME
+        value: Campus Administrator
+      - key: GRACE_PERIOD_MINUTES
+        value: "15"
+      - key: MIN_RESERVATION_MINUTES
+        value: "15"
+      - key: MAX_RESERVATION_HOURS
+        value: "8"
+      - key: MAX_DAYS_AHEAD
+        value: "3"
+      - key: MAX_VEHICLES_PER_USER
+        value: "3"
+
+databases:
+  - name: reserva-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"

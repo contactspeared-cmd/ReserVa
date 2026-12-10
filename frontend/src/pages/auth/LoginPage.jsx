@@ -32,44 +32,22 @@ export const LoginPage = () => {
     }
   };
 
-  const setDemo = (role) => {
-    const creds = {
-      student: { email: 'student@wmsu.edu.ph', password: 'StudentPassword123!' },
-      staff: { email: 'staff@wmsu.edu.ph', password: 'StaffPassword123!' },
-      admin: { email: 'admin@wmsu.edu.ph', password: 'AdminPassword123!' },
-    };
-    setEmail(creds[role].email);
-    setPassword(creds[role].password);
-    setError(null);
-  };
-
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--color-background)', padding: '24px 16px' }}>
-      <div style={{ width: '100%', maxWidth: '440px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-          <div style={{ display: 'inline-block', marginBottom: '12px' }}>
+    <div className="res-auth-page">
+      <div className="res-auth-page__panel">
+        <div className="res-auth-page__brand">
+          <div className="res-auth-page__logo">
             <Logo size="lg" />
           </div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-text)', margin: 0 }}>
-            Sign In
-          </h1>
-          <p style={{ marginTop: '6px', fontSize: '13px', color: 'var(--color-text-muted)' }}>
+          <h1 className="res-auth-page__title">Sign In</h1>
+          <p className="res-auth-page__subtitle">
             Western Mindanao State University · Campus Parking Reservation
           </p>
         </div>
 
         <div className="res-card">
           {error && (
-            <div style={{
-              marginBottom: '20px',
-              padding: '12px 16px',
-              borderRadius: 'var(--radius-input)',
-              backgroundColor: 'var(--color-status-rejected-bg)',
-              border: '1px solid var(--color-status-rejected-border)',
-              color: 'var(--color-status-rejected)',
-              fontSize: '13px',
-              fontWeight: 500,
-            }}>
+            <div className="res-auth-alert" role="alert">
               {error}
             </div>
           )}
@@ -78,7 +56,7 @@ export const LoginPage = () => {
             <Input
               label="WMSU Email Address"
               type="email"
-              placeholder="e.g. student@wmsu.edu.ph"
+              placeholder="e.g. juan.delacruz@wmsu.edu.ph"
               leftIcon="user"
               required
               value={email}
@@ -103,28 +81,9 @@ export const LoginPage = () => {
             </Button>
           </form>
 
-          <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--color-border)' }}>
-            <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', textAlign: 'center', marginBottom: '10px' }}>
-              Demo credentials (click to fill):
-            </p>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {['student', 'staff', 'admin'].map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  onClick={() => setDemo(role)}
-                  className="res-chip"
-                  style={{ flex: 1, justifyContent: 'center' }}
-                >
-                  {role.charAt(0).toUpperCase() + role.slice(1)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <p style={{ marginTop: '20px', textAlign: 'center', fontSize: '13px', color: 'var(--color-text-muted)' }}>
+          <p className="res-auth-page__footer">
             Don't have an account?{' '}
-            <Link to="/register" style={{ color: 'var(--color-primary)', fontWeight: 600, textDecoration: 'none' }}>
+            <Link to="/register" className="res-auth-page__link">
               Register here
             </Link>
           </p>

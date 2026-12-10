@@ -4,14 +4,28 @@ import app from './app.js';
 import prisma from './prisma.js';
 import { initSocket, closeSocket } from './services/socketService.js';
 import { startAutoExpiryCron } from './services/cronService.js';
+import { bootstrapAdmin } from './services/bootstrapAdmin.js';
 
 const PORT = process.env.PORT || 5000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+const isProduction = process.env.NODE_ENV === 'production';
+
+if (isProduction && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)) {
+  console.error('[FATAL] JWT_SECRET must be set to a strong value (32+ chars) in production.');
+  process.exit(1);
+}
 
 async function bootstrap() {
   try {
     await prisma.$connect();
     console.log('[DB] Connected successfully to PostgreSQL database.');
+
+    const adminBootstrap = await bootstrapAdmin();
+    if (adminBootstrap.created) {
+      console.log(`[Bootstrap] Admin ready (${adminBootstrap.email}).`);
+    } else if (adminBootstrap.reason === 'missing_env' && isProduction) {
+      console.warn('[Bootstrap] No admin bootstrap env set. Register users normally; promote an admin via DB if needed.');
+    }
 
     const server = http.createServer(app);
     initSocket(server, CLIENT_ORIGIN);
@@ -19,8 +33,8 @@ async function bootstrap() {
 
     const cronTask = startAutoExpiryCron();
 
-    server.listen(PORT, () => {
-      console.log(`[HTTP] WMSU ReserVa API running on http://localhost:${PORT}`);
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(`[HTTP] WMSU ReserVa API running on port ${PORT}`);
     });
 
     let isShuttingDown = false;

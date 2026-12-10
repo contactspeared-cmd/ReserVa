@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
-import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -9,107 +8,6 @@ async function main() {
   await prisma.reservation.deleteMany({});
   await prisma.slot.deleteMany({});
   await prisma.zone.deleteMany({});
-  await prisma.vehicle.deleteMany({});
-  await prisma.user.deleteMany({});
-
-  const passwordSalt = 10;
-
-  const adminPasswordHash = await bcrypt.hash('AdminPassword123!', passwordSalt);
-  const admin = await prisma.user.create({
-    data: {
-      fullName: 'Engr. Ricardo D. Alvarez',
-      email: 'admin@wmsu.edu.ph',
-      passwordHash: adminPasswordHash,
-      role: 'admin',
-      memberType: 'staff',
-      idNumber: 'ADM-2024-001',
-      college: 'Security and General Services',
-      phone: '09171234567',
-      status: 'active',
-    },
-  });
-
-  const studentPasswordHash = await bcrypt.hash('StudentPassword123!', passwordSalt);
-  const student = await prisma.user.create({
-    data: {
-      fullName: 'Maria Clara Santos',
-      email: 'student@wmsu.edu.ph',
-      passwordHash: studentPasswordHash,
-      role: 'user',
-      memberType: 'student',
-      idNumber: '2022-01458',
-      college: 'College of Nursing',
-      phone: '09181112233',
-      status: 'active',
-    },
-  });
-
-  const staffPasswordHash = await bcrypt.hash('StaffPassword123!', passwordSalt);
-  const staff = await prisma.user.create({
-    data: {
-      fullName: 'Prof. Juan Dela Cruz',
-      email: 'staff@wmsu.edu.ph',
-      passwordHash: staffPasswordHash,
-      role: 'user',
-      memberType: 'staff',
-      idNumber: 'FAC-1998-042',
-      college: 'College of Engineering',
-      phone: '09209998877',
-      status: 'active',
-    },
-  });
-
-  const vehicleStudentCar = await prisma.vehicle.create({
-    data: {
-      userId: student.id,
-      plateNumber: 'ZAM-1234',
-      type: 'car',
-      make: 'Toyota',
-      model: 'Vios',
-      color: 'Crimson Red',
-      orCrDocument: 'orcr_zam1234.pdf',
-      verificationStatus: 'verified',
-    },
-  });
-
-  const vehicleStudentMoto = await prisma.vehicle.create({
-    data: {
-      userId: student.id,
-      plateNumber: 'MC-9999',
-      type: 'motorcycle',
-      make: 'Honda',
-      model: 'Click 125i',
-      color: 'Matte Black',
-      orCrDocument: 'orcr_mc9999.pdf',
-      verificationStatus: 'verified',
-    },
-  });
-
-  const vehicleStudentPending = await prisma.vehicle.create({
-    data: {
-      userId: student.id,
-      plateNumber: 'PEND-111',
-      type: 'car',
-      make: 'Nissan',
-      model: 'Almera',
-      color: 'Silver',
-      orCrDocument: 'orcr_pend111.pdf',
-      verificationStatus: 'pending',
-    },
-  });
-
-  const vehicleStaffCar = await prisma.vehicle.create({
-    data: {
-      userId: staff.id,
-      plateNumber: 'WMSU-5678',
-      type: 'car',
-      make: 'Mitsubishi',
-      model: 'Montero Sport',
-      color: 'Pearl White',
-      orCrDocument: 'orcr_wmsu5678.pdf',
-      verificationStatus: 'verified',
-    },
-  });
 
   const zoneA = await prisma.zone.create({
     data: {
@@ -227,30 +125,9 @@ async function main() {
 
   await prisma.slot.createMany({ data: slotsBData });
 
-  const slotA1 = await prisma.slot.findFirst({ where: { zoneId: zoneA.id, slotNumber: 'A1-01' } });
-  const slotA2 = await prisma.slot.findFirst({ where: { zoneId: zoneA.id, slotNumber: 'A1-02' } });
-
-  const now = new Date();
-  const startTime = new Date(now.getTime() + 60 * 60 * 1000);
-  const endTime = new Date(startTime.getTime() + 2 * 60 * 60 * 1000);
-
-  if (slotA1) {
-    await prisma.reservation.create({
-      data: {
-        userId: staff.id,
-        vehicleId: vehicleStaffCar.id,
-        slotId: slotA1.id,
-        startTime,
-        endTime,
-        status: 'reserved',
-        referenceCode: 'WMSU-RES-2401',
-      },
-    });
-    await prisma.slot.update({
-      where: { id: slotA1.id },
-      data: { status: 'reserved' },
-    });
-  }
+  const slotA2 = await prisma.slot.findFirst({
+    where: { zoneId: zoneA.id, slotNumber: 'A1-02' },
+  });
 
   if (slotA2) {
     await prisma.slot.update({
@@ -262,12 +139,11 @@ async function main() {
   await prisma.auditLog.create({
     data: {
       action: 'SYSTEM_INITIALIZED',
-      details: 'WMSU ReserVa platform seeded with sample campus topology and test accounts',
-      performedBy: admin.id,
+      details: 'WMSU ReserVa campus topology seeded (zones and slots only; no demo accounts)',
     },
   });
 
-  console.log('Database seeded successfully.');
+  console.log('Campus topology seeded successfully (no demo accounts).');
 }
 
 main()

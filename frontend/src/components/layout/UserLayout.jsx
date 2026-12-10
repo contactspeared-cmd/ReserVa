@@ -25,16 +25,9 @@ export const UserLayout = () => {
         <Outlet />
       </main>
 
-      <footer style={{
-        borderTop: '1px solid var(--color-border)',
-        backgroundColor: 'var(--color-surface)',
-        padding: '24px 16px',
-        textAlign: 'center',
-        fontSize: '12px',
-        color: 'var(--color-text-muted)',
-      }}>
+      <footer className="res-user-footer">
         <p>© 2026 Western Mindanao State University · WMSU ReserVa Campus Parking</p>
-        <p style={{ marginTop: '4px', fontSize: '11px', color: '#A1A1AA' }}>
+        <p className="res-user-footer__meta">
           Baliwasan, Zamboanga City, Philippines · Fighting Crimsons
         </p>
       </footer>

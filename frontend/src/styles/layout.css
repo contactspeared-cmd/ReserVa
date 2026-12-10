@@ -37,6 +37,89 @@
   box-sizing: border-box;
 }
 
+.res-user-footer {
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.res-user-footer__meta {
+  margin-top: var(--space-1);
+  font-size: 11px;
+  color: #A1A1AA;
+}
+
+.res-auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse at top left, rgba(166, 25, 46, 0.08), transparent 45%),
+    radial-gradient(ellipse at bottom right, rgba(122, 16, 32, 0.06), transparent 40%),
+    var(--color-background);
+  padding: var(--space-6) var(--space-4);
+}
+
+.res-auth-page__panel {
+  width: 100%;
+  max-width: 440px;
+}
+
+.res-auth-page__brand {
+  text-align: center;
+  margin-bottom: var(--space-8);
+}
+
+.res-auth-page__logo {
+  display: inline-block;
+  margin-bottom: var(--space-3);
+}
+
+.res-auth-page__title {
+  font-size: var(--font-size-lg);
+  font-weight: 800;
+  color: var(--color-text);
+  margin: 0;
+}
+
+.res-auth-page__subtitle {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.res-auth-page__footer {
+  margin-top: var(--space-5);
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.res-auth-page__link {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.res-auth-page__link:hover {
+  text-decoration: underline;
+}
+
+.res-auth-alert {
+  margin-bottom: var(--space-5);
+  padding: 12px 16px;
+  border-radius: var(--radius-input);
+  background-color: var(--color-status-rejected-bg);
+  border: 1px solid var(--color-status-rejected-border);
+  color: var(--color-status-rejected);
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .res-user-nav {
   background-color: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
@@ -271,7 +354,11 @@
   }
 
   .res-main-content {
-    padding-bottom: 80px;
+    padding-bottom: var(--space-4);
+  }
+
+  .res-user-footer {
+    padding-bottom: calc(60px + var(--space-6));
   }
 
   .res-admin-layout {
@@ -287,6 +374,11 @@
     flex-direction: row;
     overflow-x: auto;
     padding: var(--space-2);
+  }
+
+  .res-admin-nav-link {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .res-admin-main {

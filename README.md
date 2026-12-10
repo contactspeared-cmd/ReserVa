@@ -24,7 +24,7 @@ A modern, responsive, full-stack campus parking reservation platform built for *
 7. [API Catalog](#api-catalog)
 8. [Environment Variables](#environment-variables)
 9. [Getting Started & Local Setup](#getting-started--local-setup)
-10. [Seed Accounts & Demo Credentials](#seed-accounts--demo-credentials)
+10. [Deployment (Vercel + Render)](#deployment-vercel--render)
 11. [Automated Testing & Quality Verification](#automated-testing--quality-verification)
 12. [Intentional Scope Exclusions](#intentional-scope-exclusions)
 
@@ -44,13 +44,13 @@ WMSU ReserVa provides students, faculty, and administrative staff with a real-ti
 ┌────────────────────────────────────────────────────────┐
 │                   Frontend (React 19)                  │
 │  Vite • TypeScript • Plain CSS Tokens • BEM Components │
-│  Leaflet + OpenStreetMap • Hand-built SVG Charts       │
+│  Google Maps • Hand-built SVG Charts                   │
 │  User Portal (Responsive)   │ Admin Portal (Sidebar)   │
 └───────────────────────────┬────────────────────────────┘
                             │ REST API & WebSocket (ws://)
 ┌───────────────────────────▼────────────────────────────┐
 │                  Backend (Express.js)                  │
-│  TypeScript • JWT Auth • Socket.IO • node-cron         │
+│  JavaScript • JWT Auth • Socket.IO • node-cron         │
 │  Controllers • Middleware (Auth & RBAC) • Services     │
 └───────────────────────────┬────────────────────────────┘
                             │ Prisma ORM
@@ -60,8 +60,8 @@ WMSU ReserVa provides students, faculty, and administrative staff with a real-ti
 └────────────────────────────────────────────────────────┘
 ```
 
-- **Frontend**: React 19, TypeScript strict mode, Vite, plain CSS tokens (`tokens.css`), BEM component styles (`components.css`), layout styles (`layout.css`), Leaflet maps with OpenStreetMap tiles, hand-built SVG charts, Vitest + React Testing Library. **Zero Tailwind CSS and zero third-party UI component libraries.**
-- **Backend**: Express.js REST API, TypeScript, Socket.IO for real-time broadcasts, `node-cron` scheduled background worker (every 1 minute) for leeway checks and auto-expiry.
+- **Frontend**: React 19, Vite (JavaScript), plain CSS tokens (`tokens.css`), BEM component styles (`components.css`), layout styles (`layout.css`), Google Maps campus overlays, hand-built SVG charts, Vitest + React Testing Library. **Zero Tailwind CSS and zero third-party UI component libraries.**
+- **Backend**: Express.js REST API (JavaScript), Socket.IO for real-time broadcasts, `node-cron` scheduled background worker (every 1 minute) for leeway checks and auto-expiry.
 - **Database & Persistence**: PostgreSQL relational database with Prisma ORM (migrations, type-safe client, declarative schema).
 - **Security & Authorization**: JWT stateless tokens stored in browser storage, bcrypt password hashing (10 salt rounds), role-based middleware (`user` vs `admin`).
 
@@ -282,16 +282,20 @@ model AuditLog {
 ### Backend (`backend/.env`)
 ```ini
 PORT=5000
+NODE_ENV=development
 DATABASE_URL="postgresql://reserva_user:reserva_password@localhost:5432/reserva_db?schema=public"
-JWT_SECRET="wmsu-reserva-production-jwt-secret-key-2026"
-CORS_ORIGIN="http://localhost:5173"
-NODE_ENV="development"
+JWT_SECRET="wmsu_reserva_jwt_super_secret_dev_key_2026"
+CLIENT_ORIGIN="http://localhost:5173"
+BOOTSTRAP_ADMIN_EMAIL="admin@wmsu.edu.ph"
+BOOTSTRAP_ADMIN_PASSWORD="choose-a-strong-password"
+BOOTSTRAP_ADMIN_NAME="Campus Administrator"
 ```
 
 ### Frontend (`frontend/.env`)
 ```ini
 VITE_API_URL="http://localhost:5000/api"
 VITE_SOCKET_URL="http://localhost:5000"
+VITE_GOOGLE_MAPS_API_KEY="your_google_maps_api_key_here"
 ```
 
 ---
@@ -309,12 +313,12 @@ VITE_SOCKET_URL="http://localhost:5000"
    npm install
    ```
 
-2. **Initialize Database & Seed**:
+2. **Initialize Database & Campus Topology**:
    ```bash
    # Push schema to PostgreSQL
    npx prisma db push --schema=./backend/prisma/schema.prisma
 
-   # Seed campus zones (Campus A & B), 280 slots, demo users, verified vehicles
+   # Seed Campus A & B zones and 280 slots (no demo accounts)
    npm run seed
    ```
 
@@ -324,17 +328,24 @@ VITE_SOCKET_URL="http://localhost:5000"
    ```
    - Frontend: `http://localhost:5173`
    - Backend API: `http://localhost:5000`
-   - Design System Preview: `http://localhost:5173/design-system`
+
+Register a normal user account from `/register`. The first admin is created automatically when `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` are set and no admin exists yet.
 
 ---
 
-## Seed Accounts & Demo Credentials
+## Deployment (Vercel + Render)
 
-| Role | Email | Password | Details |
-| :--- | :--- | :--- | :--- |
-| **Administrator** | `admin@wmsu.edu.ph` | `AdminPassword123!` | Full access to Admin Portal, verification queue, KPI dashboard |
-| **Student** | `student@wmsu.edu.ph` | `StudentPassword123!` | 2 verified vehicles (`ZAM-1234` Car, `MC-9999` Moto), 1 pending (`PEND-111`) |
-| **Staff** | `staff@wmsu.edu.ph` | `StaffPassword123!` | 1 verified SUV (`WMSU-5678`) |
+### Backend on Render
+- Blueprint: `render.yaml` (web service `reserva-api` + Postgres `reserva-db`)
+- Build: `npm install && npm run build` (from `backend/`)
+- Pre-deploy: `npm run db:deploy` (schema push + campus topology seed)
+- Start: `npm start`
+- Required env: `CLIENT_ORIGIN` (Vercel URL), `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`
+
+### Frontend on Vercel
+- Root directory: `frontend`
+- Env: `VITE_API_URL`, `VITE_SOCKET_URL`, `VITE_GOOGLE_MAPS_API_KEY`
+- SPA rewrites are defined in `frontend/vercel.json`
 
 ---
 
