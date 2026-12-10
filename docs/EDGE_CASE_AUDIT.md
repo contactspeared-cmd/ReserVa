@@ -66,3 +66,17 @@ Current: **backend 76 tests**, **frontend 85 tests**, production build OK.
 - When touching reservation lifecycle code, run the backend suite: the lifecycle and
   status-transition tests are sensitive to changes in `reservationStatusService.js`.
 - Keep all existing tests green and add tests for behavior you change.
+
+---
+
+## Leaving: how check-out works
+
+1. **Leave the bay.** The driver taps Check out on their pass while driving off. The bay is freed at once and offered to the waitlist.
+2. **Drive to the gate.** The same QR works as an exit pass for 30 minutes. Staff see the car under "Heading to the gate".
+3. **Leave the zone.** A guard scans the pass and confirms the exit (`exitedAt`). This step is optional: the bay is already free.
+
+If the driver forgets: the pass asks "Have you left?" when location is already allowed and they are 200 m+ from the bay;
+the gate scan checks them out; after the end time the booking becomes an overstay (staff alerted, next driver moved);
+leftovers close at the end of the day. Code: `exitController.js`, `ReservationPassPage.jsx`, `StaffCheckInPage.jsx`.
+
+Run `npm run qa` in `backend` for the end-to-end scenarios (separate local database, `reserva_qa`).

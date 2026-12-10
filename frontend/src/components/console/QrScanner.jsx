@@ -23,7 +23,7 @@ export function QrScanner({ onScan, onClose }) {
         if (cancelled) return;
         const scanner = new Html5Qrcode(regionId, { verbose: false });
         scannerRef.current = scanner;
-        await scanner.start(
+        const starting = scanner.start(
           { facingMode: 'environment' },
           { fps: 10, qrbox: (w, h) => ({ width: Math.min(w, h) * 0.7, height: Math.min(w, h) * 0.7 }) },
           (text) => {
@@ -35,6 +35,9 @@ export function QrScanner({ onScan, onClose }) {
           },
           () => {}
         );
+        await starting;
+        // Closed while the camera was still starting: turn it off again.
+        if (cancelled) await scanner.stop().catch(() => {});
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -50,7 +53,12 @@ export function QrScanner({ onScan, onClose }) {
     return () => {
       cancelled = true;
       const s = scannerRef.current;
-      if (s) s.stop().then(() => s.clear()).catch(() => {});
+      // stop() throws (not rejects) when the camera never started, e.g. blocked or missing.
+      try {
+        if (s?.isScanning) s.stop().then(() => s.clear()).catch(() => {});
+      } catch {
+        // Nothing to stop.
+      }
     };
   }, [regionId]);
 

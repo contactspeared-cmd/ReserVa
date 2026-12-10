@@ -209,12 +209,6 @@ export const ReservationPassPage = () => {
           {(live || leaving) && (
             <div className="res-pass__qr">
               <QRCodeSvg value={r.referenceCode} size={148} label={`QR code for booking ${r.referenceCode}`} />
-              {r.status === 'reserved' && (
-                <p className="res-text-xs res-text-muted" style={{ marginTop: '8px', textAlign: 'center', maxWidth: 220 }}>
-                  Can’t check in at the gate? Show this QR or your reference code to the guard and they can confirm your
-                  arrival.
-                </p>
-              )}
             </div>
           )}
         </div>
@@ -261,7 +255,7 @@ export const ReservationPassPage = () => {
             {r.checkedInAt && <div className="res-dl__row"><dt>Parked</dt><dd>{formatTime(r.checkedInAt)}</dd></div>}
             <div className="res-dl__row"><dt>Left the bay</dt><dd>{formatTime(r.checkedOutAt)} {CHECKED_OUT_BY[r.checkOutMethod] || ''}</dd></div>
             {r.exitedAt && <div className="res-dl__row"><dt>Left the campus lot</dt><dd>{formatTime(r.exitedAt)}</dd></div>}
-            {r.checkedInAt && <div className="res-dl__row"><dt>Total stay</dt><dd>{formatDuration(r.checkedInAt, r.checkedOutAt)}</dd></div>}
+            {r.checkedInAt && <div className="res-dl__row"><dt>Total stay</dt><dd>{new Date(r.checkedOutAt) - new Date(r.checkedInAt) < 60000 ? 'Under a minute' : formatDuration(r.checkedInAt, r.checkedOutAt)}</dd></div>}
           </dl>
         </section>
       )}

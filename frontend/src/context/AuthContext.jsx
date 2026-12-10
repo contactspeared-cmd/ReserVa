@@ -4,7 +4,10 @@ import { api } from '../services/api';
 
 const AuthContext = createContext(undefined);
 
-const SOCKET_SERVER_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+// Live updates come from the API server unless configured otherwise.
+const SOCKET_SERVER_URL =
+  import.meta.env.VITE_SOCKET_URL ||
+  (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
