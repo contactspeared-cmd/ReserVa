@@ -357,10 +357,6 @@ export async function updateSlot(req, res, next) {
     const relocation =
       nextStatus === 'maintenance' && slot.status !== 'maintenance' ? await relocateFromSlots([updated], req.user) : null;
 
-    if (layoutRow !== undefined || layoutCol !== undefined || (vehicleType && vehicleType !== slot.vehicleType)) {
-      resyncBayPositionsSoon(slot.zoneId);
-    }
-
     const changes = [];
     if (slotNumber && slotNumber !== slot.slotNumber) changes.push(`renamed ${slot.slotNumber} → ${slotNumber}`);
     if (vehicleType && vehicleType !== slot.vehicleType) changes.push(`type ${slot.vehicleType} → ${vehicleType}`);
