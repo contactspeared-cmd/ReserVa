@@ -229,15 +229,7 @@ export const AdminVehiclesPage = () => {
             header: 'Verification Status',
             render: (v) => (
               <div>
-                <Badge
-                  status={
-                    v.verificationStatus === 'verified'
-                      ? 'Verified'
-                      : v.verificationStatus === 'rejected'
-                      ? 'Rejected'
-                      : 'Pending'
-                  }
-                />
+                <Badge status={v.verificationStatus} />
                 {v.rejectionReason && (
                   <p style={{ marginTop: '4px', fontSize: '11px', color: 'var(--color-primary-dark)', maxWidth: '300px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={v.rejectionReason}>
                     Reason: {v.rejectionReason}

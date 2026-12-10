@@ -1,6 +1,16 @@
 import { z } from 'zod';
 import prisma from '../prisma.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
+import { audit, actorName } from '../services/auditService.js';
+import { countSlots } from '../utils/slotStats.js';
+import { manilaDayRange, manilaMonthStart } from '../utils/time.js';
+
+export const usersQuerySchema = z.object({
+  role: z.enum(['all', 'user', 'staff', 'admin']).optional(),
+  memberType: z.string().trim().max(30).optional(),
+  status: z.enum(['all', 'active', 'suspended']).optional(),
+  search: z.string().trim().max(100).optional(),
+});
 
 export const updateUserStatusSchema = z.object({
   status: z.enum(['active', 'suspended']),
@@ -14,9 +24,9 @@ export const updateUserRoleSchema = z.object({
 export async function getDashboard(_req, res, next) {
   try {
     const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const { start: todayStart } = manilaDayRange();
     const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthStart = manilaMonthStart(now);
 
     const [totalSlots, availableSlots, occupiedSlots, reservedSlots, maintenanceSlots] = await Promise.all([
       prisma.slot.count(),
@@ -51,16 +61,21 @@ export async function getDashboard(_req, res, next) {
       },
     });
 
-    const zoneStats = zones.map((z) => ({
-      id: z.id,
-      name: z.name,
-      location: z.location,
-      capacity: z.capacity,
-      totalSlots: z.slots.length,
-      occupiedSlots: z.slots.filter((s) => s.status === 'occupied').length,
-      reservedSlots: z.slots.filter((s) => s.status === 'reserved').length,
-      availableSlots: z.slots.filter((s) => s.status === 'available').length,
-    }));
+    const zoneStats = zones.map((z) => {
+      const stats = countSlots(z.slots);
+      return {
+        id: z.id,
+        name: z.name,
+        location: z.location,
+        capacity: z.capacity,
+        status: z.status,
+        totalSlots: stats.total,
+        occupiedSlots: stats.occupied,
+        reservedSlots: stats.reserved,
+        availableSlots: stats.available,
+        maintenanceSlots: stats.maintenance,
+      };
+    });
 
     const recentReservations = await prisma.reservation.findMany({
       take: 6,
@@ -205,13 +220,12 @@ export async function updateUserStatusAdmin(req, res, next) {
       select: { id: true, fullName: true, email: true, status: true },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        action: `USER_${status.toUpperCase()}`,
-        details: `Administrator ${req.user.fullName} marked user ${user.fullName} (${user.email}) as ${status}.`,
-        performedBy: adminId,
-      },
-    });
+    await audit(
+      req.user,
+      `USER_${status.toUpperCase()}`,
+      `${actorName(req.user)} marked ${user.fullName} (${user.email}) as ${status}.`,
+      { entityType: 'user', entityId: targetUserId }
+    );
 
     res.json({
       success: true,
@@ -263,7 +277,7 @@ export async function updateUserRoleAdmin(req, res, next) {
 
     const updated = await prisma.user.update({
       where: { id: targetUserId },
-      data: { role, memberType: role, assignedZoneId },
+      data: { role, assignedZoneId },
       select: {
         id: true,
         fullName: true,
@@ -274,15 +288,14 @@ export async function updateUserRoleAdmin(req, res, next) {
       },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        action: 'USER_ROLE_UPDATED',
-        details: `Administrator ${req.user.fullName} changed ${user.fullName} (${user.email}) role from ${user.role} to ${role}${
-          updated.assignedZone ? ` (zone: ${updated.assignedZone.name})` : ''
-        }.`,
-        performedBy: req.user.id,
-      },
-    });
+    await audit(
+      req.user,
+      'USER_ROLE_UPDATED',
+      `${actorName(req.user)} changed ${user.fullName} (${user.email}) role from ${user.role} to ${role}${
+        updated.assignedZone ? ` (zone: ${updated.assignedZone.name})` : ''
+      }.`,
+      { entityType: 'user', entityId: targetUserId }
+    );
 
     res.json({
       success: true,

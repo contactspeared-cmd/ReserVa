@@ -58,7 +58,7 @@ export const ProfilePage = () => {
             Manage your personal details and university department credentials
           </p>
         </div>
-        <Badge status={user.status === 'active' ? 'Verified' : 'Rejected'} />
+        <Badge status={user.status || 'active'} />
       </div>
 
       <Card title="Account Overview" subtitle="Western Mindanao State University Verified Identity">

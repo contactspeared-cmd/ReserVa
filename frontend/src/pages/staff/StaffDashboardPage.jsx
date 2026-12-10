@@ -108,7 +108,7 @@ export const StaffDashboardPage = () => {
             </p>
           </div>
         </div>
-        <Badge status={zone.status === 'open' ? 'Available' : 'Occupied'} />
+        <Badge status={zone.status} />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '14px' }}>

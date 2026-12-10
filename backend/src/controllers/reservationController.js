@@ -2,8 +2,40 @@ import { z } from 'zod';
 import prisma from '../prisma.js';
 import { BUSINESS_RULES } from '../config/constants.js';
 import { emitSlotUpdate, emitReservationChange } from '../services/socketService.js';
-import { offerWaitlistForSlot } from '../services/waitlistService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
+import { changeReservationStatus } from '../services/reservationStatusService.js';
+import { notifyUser } from '../services/notificationService.js';
+import { manilaDayRange, isIsoDate } from '../utils/time.js';
+
+export const adminReservationsQuerySchema = z.object({
+  status: z.enum(['all', 'reserved', 'occupied', 'expired', 'cancelled', 'no_show']).optional(),
+  zoneId: z.coerce.number().int().positive().optional(),
+  search: z.string().trim().max(100).optional(),
+  date: z.string().refine((v) => v === '' || isIsoDate(v), 'date must be YYYY-MM-DD').optional(),
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().positive().max(200).default(25),
+});
+
+/** Builds the Prisma `where` for reservation list filters shared by admin and staff. */
+export function buildReservationFilter({ status, search, date }) {
+  const where = {};
+  if (status && status !== 'all') where.status = status;
+  if (date) {
+    const { start, end } = manilaDayRange(date);
+    where.startTime = { gte: start, lt: end };
+  }
+  const term = search?.trim();
+  if (term) {
+    where.OR = [
+      { referenceCode: { contains: term, mode: 'insensitive' } },
+      { slot: { slotNumber: { contains: term, mode: 'insensitive' } } },
+      { vehicle: { plateNumber: { contains: term, mode: 'insensitive' } } },
+      { user: { fullName: { contains: term, mode: 'insensitive' } } },
+      { user: { email: { contains: term, mode: 'insensitive' } } },
+    ];
+  }
+  return where;
+}
 
 export const createReservationSchema = z.object({
   vehicleId: z.number().int().positive('Vehicle selection is required'),
@@ -13,7 +45,8 @@ export const createReservationSchema = z.object({
 });
 
 export const updateReservationStatusSchema = z.object({
-  status: z.enum(['reserved', 'occupied', 'expired', 'cancelled']),
+  status: z.enum(['occupied', 'expired', 'cancelled', 'no_show']),
+  reason: z.string().trim().max(300).optional(),
 });
 
 export const extendReservationSchema = z.object({
@@ -269,8 +302,23 @@ export async function createReservation(req, res, next) {
       return newReservation;
     });
 
-    emitSlotUpdate(slotId, 'reserved', slot.zoneId);
-    emitReservationChange('created', reservation);
+    if (startTime <= now && endTime > now) {
+      emitSlotUpdate(slotId, 'reserved', slot.zoneId);
+    }
+    emitReservationChange('created', {
+      id: reservation.id,
+      status: reservation.status,
+      userId,
+      slotId,
+      zoneId: slot.zoneId,
+    });
+
+    await notifyUser(userId, {
+      type: 'reservation_confirmed',
+      title: 'Reservation confirmed',
+      message: `Slot ${slot.slotNumber} at ${slot.zone.name} is booked. Reference: ${reservation.referenceCode}. Check in within ${BUSINESS_RULES.GRACE_PERIOD_MINUTES} minutes of your start time.`,
+      data: { reservationId: reservation.id, referenceCode: reservation.referenceCode },
+    });
 
     // Any pre-booking offer for this window has now been acted on.
     await prisma.preBooking
@@ -342,17 +390,14 @@ export async function getMyReservations(req, res, next) {
 
 export async function cancelReservation(req, res, next) {
   try {
-    const userId = req.user.id;
     const reservationId = parsePositiveIntId(req.params.id);
     if (!reservationId) {
       res.status(400).json({ success: false, message: 'Invalid reservation ID.' });
       return;
     }
-    const now = new Date();
 
     const reservation = await prisma.reservation.findFirst({
-      where: { id: reservationId, userId },
-      include: { slot: true },
+      where: { id: reservationId, userId: req.user.id },
     });
 
     if (!reservation) {
@@ -368,7 +413,7 @@ export async function cancelReservation(req, res, next) {
       return;
     }
 
-    if (now >= reservation.startTime) {
+    if (new Date() >= reservation.startTime) {
       res.status(400).json({
         success: false,
         message: 'Cannot cancel after the reservation start time has elapsed.',
@@ -376,28 +421,17 @@ export async function cancelReservation(req, res, next) {
       return;
     }
 
-    await prisma.$transaction(async (tx) => {
-      await tx.reservation.update({
-        where: { id: reservationId },
-        data: { status: 'cancelled' },
-      });
-
-      await tx.slot.update({
-        where: { id: reservation.slotId },
-        data: { status: 'available' },
-      });
+    const updated = await changeReservationStatus({
+      reservationId,
+      status: 'cancelled',
+      actor: req.user,
+      ownerId: req.user.id,
     });
-
-    emitSlotUpdate(reservation.slotId, 'available', reservation.slot.zoneId);
-    emitReservationChange('cancelled', { id: reservationId });
-
-    await offerWaitlistForSlot(reservation.slotId).catch((err) =>
-      console.error('[Waitlist] Failed to offer slot:', err.message)
-    );
 
     res.json({
       success: true,
       message: 'Reservation cancelled successfully. The slot has been released.',
+      reservation: updated,
     });
   } catch (err) {
     next(err);
@@ -415,7 +449,6 @@ export async function checkInReservation(req, res, next) {
     const isAdmin = req.user.role === 'admin';
     const reservation = await prisma.reservation.findFirst({
       where: isAdmin ? { id: reservationId } : { id: reservationId, userId: req.user.id },
-      include: { slot: true },
     });
 
     if (!reservation) {
@@ -431,19 +464,10 @@ export async function checkInReservation(req, res, next) {
       return;
     }
 
-    const now = new Date();
-    if (now > reservation.endTime) {
-      res.status(400).json({
-        success: false,
-        message: 'Cannot check in: reservation end time has already passed.',
-      });
-      return;
-    }
-
     const earliestCheckIn = new Date(
       reservation.startTime.getTime() - BUSINESS_RULES.GRACE_PERIOD_MINUTES * 60 * 1000
     );
-    if (now < earliestCheckIn) {
+    if (new Date() < earliestCheckIn) {
       res.status(400).json({
         success: false,
         message: `Too early to check in. Check-in opens ${BUSINESS_RULES.GRACE_PERIOD_MINUTES} minutes before your reservation start time.`,
@@ -451,29 +475,13 @@ export async function checkInReservation(req, res, next) {
       return;
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      const updatedRes = await tx.reservation.update({
-        where: { id: reservationId },
-        data: { status: 'occupied' },
-        include: { slot: { include: { zone: true } }, vehicle: true },
-      });
-
-      await tx.slot.update({
-        where: { id: reservation.slotId },
-        data: { status: 'occupied' },
-      });
-
-      return updatedRes;
+    const updated = await changeReservationStatus({
+      reservationId,
+      status: 'occupied',
+      actor: req.user,
     });
 
-    emitSlotUpdate(reservation.slotId, 'occupied', reservation.slot.zoneId);
-    emitReservationChange('occupied', { id: reservationId, status: 'occupied' });
-
-    res.json({
-      success: true,
-      message: 'Checked in successfully.',
-      reservation: updated,
-    });
+    res.json({ success: true, message: 'Checked in successfully.', reservation: updated });
   } catch (err) {
     next(err);
   }
@@ -490,7 +498,6 @@ export async function checkOutReservation(req, res, next) {
     const isAdmin = req.user.role === 'admin';
     const reservation = await prisma.reservation.findFirst({
       where: isAdmin ? { id: reservationId } : { id: reservationId, userId: req.user.id },
-      include: { slot: true },
     });
 
     if (!reservation) {
@@ -506,33 +513,12 @@ export async function checkOutReservation(req, res, next) {
       return;
     }
 
-    const now = new Date();
-    const effectiveEndTime = now < reservation.endTime ? now : reservation.endTime;
-
-    const updated = await prisma.$transaction(async (tx) => {
-      const updatedRes = await tx.reservation.update({
-        where: { id: reservationId },
-        data: {
-          status: 'expired',
-          endTime: effectiveEndTime,
-        },
-        include: { slot: { include: { zone: true } }, vehicle: true },
-      });
-
-      await tx.slot.update({
-        where: { id: reservation.slotId },
-        data: { status: 'available' },
-      });
-
-      return updatedRes;
+    const updated = await changeReservationStatus({
+      reservationId,
+      status: 'expired',
+      actor: req.user,
+      reason: 'Checked out',
     });
-
-    emitSlotUpdate(reservation.slotId, 'available', reservation.slot.zoneId);
-    emitReservationChange('expired', { id: reservationId, status: 'expired', reason: 'checked_out' });
-
-    await offerWaitlistForSlot(reservation.slotId).catch((err) =>
-      console.error('[Waitlist] Failed to offer slot:', err.message)
-    );
 
     res.json({
       success: true,
@@ -604,7 +590,13 @@ export async function extendReservation(req, res, next) {
       });
     });
 
-    emitReservationChange('extended', updated);
+    emitReservationChange('extended', {
+      id: updated.id,
+      status: updated.status,
+      userId: updated.userId,
+      slotId: updated.slotId,
+      zoneId: updated.slot.zoneId,
+    });
 
     res.json({
       success: true,
@@ -649,44 +641,87 @@ export async function extendReservation(req, res, next) {
 
 export async function getReservationsAdmin(req, res, next) {
   try {
-    const { status, zoneId, search, date } = req.query;
+    const { zoneId, page, pageSize } = req.query;
+    const where = buildReservationFilter(req.query);
+    if (zoneId) where.slot = { zoneId };
 
-    const where = {};
-    if (status && status !== 'all') where.status = status;
-    if (zoneId) {
-      const parsedZoneId = parsePositiveIntId(zoneId);
-      if (!parsedZoneId) {
-        res.status(400).json({ success: false, message: 'Invalid zoneId query parameter.' });
-        return;
-      }
-      where.slot = { zoneId: parsedZoneId };
-    }
-    if (date) {
-      const dayStart = new Date(`${date}T00:00:00`);
-      const dayEnd = new Date(`${date}T23:59:59`);
-      where.startTime = { gte: dayStart, lte: dayEnd };
-    }
-    if (search) {
-      where.OR = [
-        { slot: { slotNumber: { contains: search, mode: 'insensitive' } } },
-        { vehicle: { plateNumber: { contains: search, mode: 'insensitive' } } },
-        { user: { fullName: { contains: search, mode: 'insensitive' } } },
-        { user: { email: { contains: search, mode: 'insensitive' } } },
-      ];
-    }
+    const [reservations, total] = await Promise.all([
+      prisma.reservation.findMany({
+        where,
+        include: {
+          user: { select: { id: true, fullName: true, email: true, memberType: true, phone: true } },
+          vehicle: { select: { id: true, plateNumber: true, model: true, color: true, type: true } },
+          slot: { include: { zone: { select: { id: true, name: true } } } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.reservation.count({ where }),
+    ]);
+
+    res.json({
+      success: true,
+      count: reservations.length,
+      reservations,
+      pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+function csvCell(value) {
+  const str = value === null || value === undefined ? '' : String(value);
+  // Neutralise spreadsheet formula injection and escape quotes.
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function toCsv(headers, rows) {
+  return [headers.map(csvCell).join(','), ...rows.map((r) => r.map(csvCell).join(','))].join('\r\n');
+}
+
+/** Streams every reservation matching the filters as CSV (no row cap). */
+export async function exportReservationsCsv(req, res, next) {
+  try {
+    const { zoneId } = req.query;
+    const where = buildReservationFilter(req.query);
+    if (zoneId) where.slot = { zoneId };
 
     const reservations = await prisma.reservation.findMany({
       where,
       include: {
-        user: { select: { id: true, fullName: true, email: true, memberType: true, phone: true } },
-        vehicle: { select: { id: true, plateNumber: true, model: true, color: true } },
-        slot: { include: { zone: { select: { name: true } } } },
+        user: { select: { fullName: true, email: true, memberType: true } },
+        vehicle: { select: { plateNumber: true, type: true } },
+        slot: { select: { slotNumber: true, zone: { select: { name: true } } } },
       },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
+      orderBy: { startTime: 'desc' },
     });
 
-    res.json({ success: true, count: reservations.length, reservations });
+    const fmt = (d) => new Date(d).toLocaleString('en-PH', { timeZone: 'Asia/Manila' });
+    const csv = toCsv(
+      ['Reference', 'Status', 'User', 'Email', 'Member Type', 'Plate', 'Vehicle Type', 'Zone', 'Slot', 'Start', 'End', 'Created'],
+      reservations.map((r) => [
+        r.referenceCode,
+        r.status,
+        r.user?.fullName,
+        r.user?.email,
+        r.user?.memberType,
+        r.vehicle?.plateNumber,
+        r.vehicle?.type,
+        r.slot?.zone?.name,
+        r.slot?.slotNumber,
+        fmt(r.startTime),
+        fmt(r.endTime),
+        fmt(r.createdAt),
+      ])
+    );
+
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="reserva-reservations-${stamp}.csv"`);
+    res.send(`\uFEFF${csv}`);
   } catch (err) {
     next(err);
   }
@@ -699,50 +734,19 @@ export async function updateReservationStatusAdmin(req, res, next) {
       res.status(400).json({ success: false, message: 'Invalid reservation ID.' });
       return;
     }
-    const { status } = req.body;
+    const { status, reason } = req.body;
 
-    const resRecord = await prisma.reservation.findUnique({
-      where: { id: reservationId },
-      include: { slot: true },
+    const reservation = await changeReservationStatus({
+      reservationId,
+      status,
+      actor: req.user,
+      reason,
     });
-
-    if (!resRecord) {
-      res.status(404).json({ success: false, message: 'Reservation not found.' });
-      return;
-    }
-
-    await prisma.$transaction(async (tx) => {
-      await tx.reservation.update({
-        where: { id: reservationId },
-        data: { status },
-      });
-
-      if (status === 'occupied') {
-        await tx.slot.update({
-          where: { id: resRecord.slotId },
-          data: { status: 'occupied' },
-        });
-      } else if (status === 'expired' || status === 'cancelled') {
-        await tx.slot.update({
-          where: { id: resRecord.slotId },
-          data: { status: 'available' },
-        });
-      }
-    });
-
-    const newSlotStatus = status === 'occupied' ? 'occupied' : 'available';
-    emitSlotUpdate(resRecord.slotId, newSlotStatus, resRecord.slot.zoneId);
-    emitReservationChange(status, { id: reservationId, status });
-
-    if (status === 'expired' || status === 'cancelled') {
-      await offerWaitlistForSlot(resRecord.slotId).catch((err) =>
-        console.error('[Waitlist] Failed to offer slot:', err.message)
-      );
-    }
 
     res.json({
       success: true,
-      message: `Reservation status updated to ${status}.`,
+      message: `Reservation ${reservation.referenceCode} updated to ${status.replace('_', '-')}.`,
+      reservation,
     });
   } catch (err) {
     next(err);

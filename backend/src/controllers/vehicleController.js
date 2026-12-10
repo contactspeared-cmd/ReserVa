@@ -5,6 +5,9 @@ import prisma from '../prisma.js';
 import { BUSINESS_RULES } from '../config/constants.js';
 import { uploadsDir } from '../middleware/uploadMiddleware.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
+import { audit, actorName } from '../services/auditService.js';
+import { notifyUser } from '../services/notificationService.js';
+import { emitToAdmins } from '../services/socketService.js';
 
 function unlinkUploadFile(filename) {
   if (!filename) return;
@@ -28,9 +31,9 @@ export const addVehicleSchema = z.object({
 });
 
 export const updateVehicleSchema = z.object({
-  make: z.string().optional(),
-  model: z.string().optional(),
-  color: z.string().optional(),
+  make: z.string().trim().max(50).optional(),
+  model: z.string().trim().max(50).optional(),
+  color: z.string().trim().max(30).optional(),
 });
 
 export const verifyVehicleSchema = z.object({
@@ -94,6 +97,8 @@ export async function addVehicle(req, res, next) {
       },
     });
 
+    emitToAdmins('vehicle:submitted', { id: vehicle.id, plateNumber: vehicle.plateNumber });
+
     res.status(201).json({
       success: true,
       message: 'Vehicle registered successfully and submitted for admin verification.',
@@ -125,13 +130,28 @@ export async function updateVehicle(req, res, next) {
       return;
     }
 
+    // A rejected vehicle can only be fixed by uploading a new document; any new
+    // document sends the vehicle back to the verification queue.
+    if (vehicle.verificationStatus === 'rejected' && !req.file) {
+      res.status(400).json({
+        success: false,
+        message: 'Upload a new OR/CR document to resubmit this vehicle for verification.',
+      });
+      return;
+    }
+
+    const resubmitted = Boolean(req.file);
     const updated = await prisma.vehicle.update({
       where: { id: vehicleId },
       data: {
-        ...(make !== undefined && { make }),
-        ...(model !== undefined && { model }),
-        ...(color !== undefined && { color }),
-        ...(req.file && { orCrDocument: req.file.filename }),
+        ...(make !== undefined && { make: make || null }),
+        ...(model !== undefined && { model: model || null }),
+        ...(color !== undefined && { color: color || null }),
+        ...(resubmitted && {
+          orCrDocument: req.file.filename,
+          verificationStatus: 'pending',
+          rejectionReason: null,
+        }),
       },
     });
 
@@ -139,9 +159,15 @@ export async function updateVehicle(req, res, next) {
       unlinkUploadFile(vehicle.orCrDocument);
     }
 
+    if (resubmitted) {
+      emitToAdmins('vehicle:submitted', { id: updated.id, plateNumber: updated.plateNumber });
+    }
+
     res.json({
       success: true,
-      message: 'Vehicle information updated.',
+      message: resubmitted
+        ? 'New document uploaded. Your vehicle is back in the verification queue.'
+        : 'Vehicle information updated.',
       vehicle: updated,
     });
   } catch (err) {
@@ -235,7 +261,7 @@ export async function getVehicleDocument(req, res, next) {
 export async function getVehiclesAdmin(req, res, next) {
   try {
     const status = req.query.status;
-    const search = req.query.search;
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
     const whereClause = {};
     if (status && ['pending', 'verified', 'rejected'].includes(status)) {
@@ -274,8 +300,6 @@ export async function verifyVehicle(req, res, next) {
       return;
     }
     const { action, rejectionReason } = req.body;
-    const adminId = req.user.id;
-
     const vehicle = await prisma.vehicle.findUnique({
       where: { id: vehicleId },
       include: { user: true },
@@ -297,14 +321,23 @@ export async function verifyVehicle(req, res, next) {
       },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        action: `VEHICLE_${action.toUpperCase()}`,
-        details: `Admin ${req.user.fullName} ${action}d vehicle ${vehicle.plateNumber} for user ${vehicle.user.fullName}.${
-          reason ? ` Reason: ${reason}` : ''
-        }`,
-        performedBy: adminId,
-      },
+    await audit(
+      req.user,
+      `VEHICLE_${action.toUpperCase()}`,
+      `${actorName(req.user)} ${action === 'approve' ? 'approved' : 'rejected'} vehicle ${vehicle.plateNumber} for ${vehicle.user.fullName}.${
+        reason ? ` Reason: ${reason}` : ''
+      }`,
+      { entityType: 'vehicle', entityId: vehicleId }
+    );
+
+    await notifyUser(vehicle.userId, {
+      type: action === 'approve' ? 'vehicle_verified' : 'vehicle_rejected',
+      title: action === 'approve' ? 'Vehicle verified' : 'Vehicle needs attention',
+      message:
+        action === 'approve'
+          ? `${vehicle.plateNumber} is verified. You can now reserve parking with it.`
+          : `${vehicle.plateNumber} was not approved: ${reason}. Upload a clearer OR/CR document to resubmit.`,
+      data: { vehicleId },
     });
 
     res.json({

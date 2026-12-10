@@ -158,9 +158,7 @@ export const AdminZonesPage = () => {
               title={z.name}
               subtitle={z.location}
               headerAction={
-                <Badge
-                  status={z.status === 'open' ? 'Available' : 'Maintenance'}
-                />
+                <Badge status={z.status} />
               }
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '8px', fontSize: '12px' }}>

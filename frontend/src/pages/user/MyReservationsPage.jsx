@@ -10,6 +10,7 @@ import { Modal } from '../../components/common/Modal';
 import { Toast } from '../../components/common/Toast';
 import { Icon } from '../../components/common/Icon';
 import { DateFilter, DEFAULT_DATE_FILTER, matchesDateFilter } from '../../components/common/DateFilter';
+import { PAST_RESERVATION_STATUSES } from '../../constants/status';
 
 export const MyReservationsPage = () => {
   const [reservations, setReservations] = useState([]);
@@ -123,7 +124,7 @@ export const MyReservationsPage = () => {
   const filteredReservations = reservations.filter((r) => {
     if (activeTab === 'active' && !(r.status === 'occupied' || (r.status === 'reserved' && new Date(r.startTime) <= now && new Date(r.endTime) > now))) return false;
     if (activeTab === 'upcoming' && !(r.status === 'reserved' && new Date(r.startTime) > now)) return false;
-    if (activeTab === 'past' && !(r.status === 'expired' || r.status === 'cancelled')) return false;
+    if (activeTab === 'past' && !PAST_RESERVATION_STATUSES.includes(r.status)) return false;
     if (zoneFilter !== 'all' && r.slot?.zone?.name !== zoneFilter) return false;
     if (!matchesDateFilter(r.startTime, dateFilter)) return false;
     return matchesSearch(r);
@@ -184,7 +185,7 @@ export const MyReservationsPage = () => {
           {
             id: 'past',
             label: 'Past / Cancelled',
-            count: reservations.filter((r) => ['expired', 'cancelled'].includes(r.status)).length,
+            count: reservations.filter((r) => PAST_RESERVATION_STATUSES.includes(r.status)).length,
           },
         ]}
         activeTab={activeTab}

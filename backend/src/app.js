@@ -14,6 +14,7 @@ import preBookingRoutes from './routes/prebookings.js';
 import notificationRoutes from './routes/notifications.js';
 import staffRoutes from './routes/staff.js';
 import adminRoutes from './routes/admin.js';
+import { HttpError } from './utils/httpError.js';
 
 const app = express();
 
@@ -76,6 +77,11 @@ app.use((_req, res) => {
 });
 
 app.use((err, _req, res, _next) => {
+  if (err instanceof HttpError) {
+    res.status(err.status).json({ success: false, message: err.message, ...(err.code && { code: err.code }) });
+    return;
+  }
+
   if (err?.message === 'Not allowed by CORS') {
     res.status(403).json({
       success: false,

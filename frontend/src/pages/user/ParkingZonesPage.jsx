@@ -214,9 +214,7 @@ export const ParkingZonesPage = () => {
               <Card
                 key={zone.id}
                 headerAction={
-                  <Badge
-                    status={isFull ? 'Occupied' : isFewLeft ? 'Maintenance' : 'Available'}
-                  />
+                  <Badge status={zone.status === 'closed' ? 'closed' : isFull ? 'full' : isFewLeft ? 'few_left' : 'available'} />
                 }
               >
                 <div>

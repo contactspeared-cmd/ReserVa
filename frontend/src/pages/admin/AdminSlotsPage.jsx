@@ -156,9 +156,9 @@ export const AdminSlotsPage = () => {
         payload.layoutCol = parseInt(editLayoutCol, 10);
       }
 
-      await api.updateSlot(editSlot.id, payload);
+      const res = await api.updateSlot(editSlot.id, payload);
       setToastType('success');
-      setToastMessage(`Slot ${payload.slotNumber} updated.`);
+      setToastMessage(res.message);
       setEditSlot(null);
       await fetchSlots();
     } catch (err) {

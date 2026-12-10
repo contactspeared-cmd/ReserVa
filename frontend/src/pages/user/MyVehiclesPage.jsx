@@ -278,15 +278,7 @@ export const MyVehiclesPage = () => {
             <Card
               key={v.id}
               headerAction={
-                <Badge
-                  status={
-                    v.verificationStatus === 'verified'
-                      ? 'Verified'
-                      : v.verificationStatus === 'rejected'
-                      ? 'Rejected'
-                      : 'Pending'
-                  }
-                />
+                <Badge status={v.verificationStatus} />
               }
             >
               <div>

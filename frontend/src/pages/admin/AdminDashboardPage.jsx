@@ -286,7 +286,7 @@ export const AdminDashboardPage = () => {
                     {member.assignedZone?.name || 'No zone assigned'}
                   </span>
                 </div>
-                <Badge status={member.status === 'active' ? 'Verified' : 'Rejected'} size="sm" />
+                <Badge status={member.status} size="sm" />
               </div>
             ))}
           </div>

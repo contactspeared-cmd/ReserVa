@@ -230,7 +230,7 @@ export const AdminUsersPage = () => {
           {
             key: 'status',
             header: 'Status',
-            render: (u) => <Badge status={u.status === 'active' ? 'Verified' : 'Rejected'} />,
+            render: (u) => <Badge status={u.status} />,
           },
           {
             key: 'actions',
@@ -295,7 +295,7 @@ export const AdminUsersPage = () => {
                 <div style={{ fontWeight: 800, fontSize: '16px', color: 'var(--color-text)' }}>{detailUser.fullName}</div>
                 <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{detailUser.email}</div>
               </div>
-              <Badge status={detailUser.status === 'active' ? 'Verified' : 'Rejected'} />
+              <Badge status={detailUser.status} />
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>

@@ -289,7 +289,12 @@ export const CarParkMap = ({
                     fontWeight: 700,
                   }}
                 >
-                  {zone.capacity} slots
+                  {(() => {
+                    const zs = slots.filter((sl) => sl.zoneId === zone.id);
+                    const total = zs.length || zone.totalSlots || zone.capacity;
+                    const free = zs.length ? zs.filter((sl) => sl.status === 'available').length : zone.availableSlots ?? 0;
+                    return `${free}/${total} free`;
+                  })()}
                 </span>
               </button>
             );

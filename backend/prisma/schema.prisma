@@ -113,6 +113,7 @@ model Reservation {
   endTime       DateTime
   status        String   @default("reserved")
   referenceCode String   @unique
+  reminderSentAt DateTime?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -129,8 +130,13 @@ model AuditLog {
   details     String?
   performedBy Int?
   user        User?    @relation(fields: [performedBy], references: [id], onDelete: SetNull)
+  entityType  String?
+  entityId    Int?
   createdAt   DateTime @default(now())
 
+  @@index([createdAt])
+  @@index([performedBy])
+  @@index([entityType, entityId])
   @@map("audit_logs")
 }
 

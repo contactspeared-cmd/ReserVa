@@ -810,7 +810,7 @@ export const ReserveFlowPage = () => {
               </div>
 
               {(() => {
-                const bookedZone = confirmedReservation.slot?.zone || selectedZoneObj;
+                const bookedZone = confirmedReservation.slot?.zone || selectedZone;
                 if (!bookedZone) return null;
                 const directionsUrl = getGoogleMapsDirectionsUrl(bookedZone);
                 return (

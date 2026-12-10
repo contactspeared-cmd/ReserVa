@@ -88,7 +88,7 @@ export const StaffZonePage = () => {
       <Card
         title={`${zone.name}`}
         subtitle={`${zone.location} · ${zone.totalSlots} slots`}
-        headerAction={<Badge status={zone.status === 'open' ? 'Available' : 'Occupied'} />}
+        headerAction={<Badge status={zone.status} />}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '12px', marginBottom: '20px' }}>
           {[
@@ -140,7 +140,7 @@ export const StaffZonePage = () => {
               <div key={member.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '10px', border: '1px solid #F4F4F5', padding: '10px 12px', fontSize: '12px' }}>
                 <span style={{ fontWeight: 700, color: 'var(--color-text)' }}>{member.fullName}</span>
                 <span style={{ color: 'var(--color-text-muted)' }}>{member.email}</span>
-                <Badge status={member.status === 'active' ? 'Verified' : 'Rejected'} />
+                <Badge status={member.status} />
               </div>
             ))}
           </div>

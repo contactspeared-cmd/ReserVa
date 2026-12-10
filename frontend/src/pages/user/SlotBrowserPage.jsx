@@ -242,12 +242,7 @@ export const SlotBrowserPage = () => {
         <CarParkMap
           slots={slots}
           zones={zones}
-          selectedSlot={selectedSlot}
-          onSelectSlot={(s) => setSelectedSlot(s)}
           onSelectCampus={(zone) => setSelectedCampusZone(zone)}
-          filterVehicleType={vehicleType}
-          filterStatus={status}
-          searchQuery={searchQuery}
         />
       ) : viewMode === 'grid' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

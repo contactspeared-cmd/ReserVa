@@ -99,7 +99,7 @@ export const Sidebar = ({ isOpen = false, onNavigate }) => {
             {group.items.map((item) => {
               const isExact = ['/admin', '/staff'].includes(item.to);
               const isActive = isExact
-                ? location.pathname === '/admin'
+                ? location.pathname === item.to || location.pathname === `${item.to}/`
                 : location.pathname.startsWith(item.to);
               return (
                 <Link

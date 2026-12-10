@@ -8,6 +8,7 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Modal } from '../../components/common/Modal';
 import { Toast } from '../../components/common/Toast';
+import { Pagination } from '../../components/common/Pagination';
 
 export const AdminReservationsPage = () => {
   const [reservations, setReservations] = useState([]);
@@ -17,6 +18,9 @@ export const AdminReservationsPage = () => {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [zoneId, setZoneId] = useState('all');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
+  const [isExporting, setIsExporting] = useState(false);
 
   const [selectedRes, setSelectedRes] = useState(null);
   const [newStatus, setNewStatus] = useState('occupied');
@@ -35,16 +39,14 @@ export const AdminReservationsPage = () => {
     }
   };
 
+  const filterParams = () => ({ search: search.trim(), status, zoneId });
+
   const fetchReservations = async () => {
     try {
       setIsLoading(true);
-      const params = {};
-      if (search.trim()) params.search = search.trim();
-      if (status !== 'all') params.status = status;
-      if (zoneId !== 'all') params.zoneId = zoneId;
-
-      const res = await api.getAdminReservations(params);
+      const res = await api.getAdminReservations({ ...filterParams(), page, pageSize: 25 });
       setReservations(res.reservations);
+      setPagination(res.pagination || { total: res.reservations.length, totalPages: 1 });
     } catch (err) {
       setToastType('error');
       setToastMessage(err.message || 'Failed to fetch reservations.');
@@ -58,8 +60,12 @@ export const AdminReservationsPage = () => {
   }, []);
 
   useEffect(() => {
-    fetchReservations();
+    setPage(1);
   }, [status, zoneId]);
+
+  useEffect(() => {
+    fetchReservations();
+  }, [status, zoneId, page]);
 
   useEffect(() => {
     if (!socket) return;
@@ -73,7 +79,7 @@ export const AdminReservationsPage = () => {
       socket.off('reservation:changed', handleUpdate);
       socket.off('slot:updated', handleUpdate);
     };
-  }, [socket, status, zoneId]);
+  }, [socket, status, zoneId, page]);
 
   const handleStatusUpdate = async () => {
     if (!selectedRes) return;
@@ -92,67 +98,18 @@ export const AdminReservationsPage = () => {
     }
   };
 
-  const handleExportCsv = () => {
-    if (reservations.length === 0) {
+  const handleExportCsv = async () => {
+    setIsExporting(true);
+    try {
+      await api.exportAdminReservations(filterParams());
+      setToastType('success');
+      setToastMessage(`Exported ${pagination.total} reservation(s) to CSV.`);
+    } catch (err) {
       setToastType('error');
-      setToastMessage('No reservations to export.');
-      return;
+      setToastMessage(err.message || 'Export failed.');
+    } finally {
+      setIsExporting(false);
     }
-
-    const escapeCsv = (val) => {
-      const str = val == null ? '' : String(val);
-      if (/[",\n\r]/.test(str)) {
-        return `"${str.replace(/"/g, '""')}"`;
-      }
-      return str;
-    };
-
-    const headers = [
-      'Reference Code',
-      'User Name',
-      'Email',
-      'Member Type',
-      'Zone',
-      'Slot Number',
-      'Vehicle Plate',
-      'Vehicle Model',
-      'Start Time',
-      'End Time',
-      'Status',
-      'Created At',
-    ];
-
-    const rows = reservations.map((r) => [
-      r.referenceCode || `RSV-${String(r.id).padStart(5, '0')}`,
-      r.user?.fullName || '',
-      r.user?.email || '',
-      r.user?.memberType || '',
-      r.slot?.zone?.name || '',
-      r.slot?.slotNumber || '',
-      r.vehicle?.plateNumber || '',
-      r.vehicle?.model || '',
-      new Date(r.startTime).toISOString(),
-      new Date(r.endTime).toISOString(),
-      r.status,
-      new Date(r.createdAt).toISOString(),
-    ]);
-
-    const csvContent = [headers, ...rows]
-      .map((row) => row.map(escapeCsv).join(','))
-      .join('\r\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `reservations-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    setToastType('success');
-    setToastMessage(`Exported ${reservations.length} reservation(s) to CSV.`);
   };
 
   return (
@@ -170,7 +127,8 @@ export const AdminReservationsPage = () => {
           variant="outline"
           icon="download"
           onClick={handleExportCsv}
-          disabled={isLoading || reservations.length === 0}
+          isLoading={isExporting}
+          disabled={isLoading || pagination.total === 0}
         >
           Export CSV
         </Button>
@@ -207,6 +165,7 @@ export const AdminReservationsPage = () => {
               { value: 'occupied', label: 'Occupied' },
               { value: 'expired', label: 'Expired' },
               { value: 'cancelled', label: 'Cancelled' },
+              { value: 'no_show', label: 'No-show' },
             ]}
           />
         </form>
@@ -278,23 +237,33 @@ export const AdminReservationsPage = () => {
           {
             key: 'actions',
             header: 'Action',
-            render: (r) => (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setSelectedRes(r);
-                  setNewStatus(r.status === 'reserved' ? 'occupied' : 'expired');
-                }}
-              >
-                Change Status
-              </Button>
-            ),
+            render: (r) =>
+              ['reserved', 'occupied'].includes(r.status) ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedRes(r);
+                    setNewStatus(r.status === 'reserved' ? 'occupied' : 'expired');
+                  }}
+                >
+                  Change Status
+                </Button>
+              ) : (
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Closed</span>
+              ),
           },
         ]}
         data={reservations}
         keyExtractor={(r) => String(r.id)}
       />
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+        <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+          {pagination.total} reservation{pagination.total === 1 ? '' : 's'} found
+        </span>
+        <Pagination currentPage={page} totalPages={pagination.totalPages} onPageChange={setPage} />
+      </div>
 
       {selectedRes && (
         <Modal
@@ -318,12 +287,15 @@ export const AdminReservationsPage = () => {
               label="Select New Reservation Status *"
               value={newStatus}
               onChange={(e) => setNewStatus(e.target.value)}
-              options={[
-                { value: 'reserved', label: 'Reserved (Pending Arrival)' },
-                { value: 'occupied', label: 'Occupied (Vehicle Parked)' },
-                { value: 'expired', label: 'Expired (Released)' },
-                { value: 'cancelled', label: 'Cancelled' },
-              ]}
+              options={
+                selectedRes.status === 'reserved'
+                  ? [
+                      { value: 'occupied', label: 'Check in (vehicle parked)' },
+                      { value: 'cancelled', label: 'Cancel reservation' },
+                      { value: 'no_show', label: 'Mark as no-show' },
+                    ]
+                  : [{ value: 'expired', label: 'Check out (complete & release slot)' }]
+              }
             />
             <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', margin: 0 }}>
               Note: Updating status to "Occupied" locks the slot. Updating to "Expired" or "Cancelled" immediately releases the slot back to Available status for other campus users.
