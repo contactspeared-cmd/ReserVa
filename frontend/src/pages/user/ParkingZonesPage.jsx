@@ -24,14 +24,19 @@ export function zoneAvailabilityStatus(z) {
 export const ParkingZonesPage = () => {
   const navigate = useNavigate();
   const [zones, setZones] = useState(null);
+  const [slots, setSlots] = useState([]);
   const [error, setError] = useState(null);
   const [view, setView] = useState('list');
 
   const load = useCallback(async () => {
     try {
       setError(null);
-      const res = await api.getZones();
-      setZones(res.zones || []);
+      const [zonesRes, slotsRes] = await Promise.all([
+        api.getZones(),
+        api.getSlots({ limit: 500 }).catch(() => ({ data: [] })),
+      ]);
+      setZones(zonesRes.zones || []);
+      setSlots(slotsRes.data || []);
     } catch (err) {
       setError(err.message);
     }
@@ -69,7 +74,7 @@ export const ParkingZonesPage = () => {
         <EmptyState bordered icon="map" title="No parking zones yet" description="The campus parking office hasn’t opened any zones for booking." />
       ) : view === 'map' ? (
         <Card flush>
-          <CarParkMap slots={[]} zones={zones} onSelectCampus={(zone) => navigate(`/zones/${zone.id}`)} />
+          <CarParkMap slots={slots} zones={zones} onSelectCampus={(zone) => navigate(`/zones/${zone.id}`)} />
         </Card>
       ) : (
         <div className="res-grid-2">
