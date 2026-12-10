@@ -1,0 +1,235 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { CarParkMap, CAMPUS_COORDINATES } from '../components/common/CarParkMap';
+import { CampusBookingModal } from '../components/common/CampusBookingModal';
+
+const setMapMock = vi.fn();
+const polygonMock = vi.fn().mockImplementation(() => ({
+  setMap: setMapMock,
+  addListener: vi.fn(),
+}));
+
+let createdMarkers = [];
+
+const createMockGoogleMaps = () => ({
+  Map: vi.fn().mockImplementation(() => ({
+    setMapTypeId: vi.fn(),
+    panTo: vi.fn(),
+    setZoom: vi.fn(),
+    setTilt: vi.fn(),
+  })),
+  Polygon: polygonMock,
+  Marker: vi.fn().mockImplementation((options) => {
+    const instance = {
+      options,
+      listeners: {},
+      setMap: setMapMock,
+      addListener: (event, cb) => {
+        instance.listeners[event] = cb;
+      },
+    };
+    createdMarkers.push(instance);
+    return instance;
+  }),
+  SymbolPath: { CIRCLE: 0 },
+});
+
+vi.mock('../utils/googleMapsLoader', () => ({
+  loadGoogleMaps: vi.fn(),
+}));
+
+vi.mock('../services/api', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      getMyVehicles: vi.fn(),
+      getSlots: vi.fn(),
+      createReservation: vi.fn(),
+    },
+  };
+});
+
+import { loadGoogleMaps } from '../utils/googleMapsLoader';
+import { api } from '../services/api';
+
+const sampleZones = [
+  {
+    id: 1,
+    name: 'Campus A Parking',
+    location: 'WMSU Main Campus, University Parking Lot',
+    capacity: 180,
+    operatingHours: '05:30 - 21:00',
+    allowedVehicleType: 'mixed',
+    status: 'open',
+    latitude: CAMPUS_COORDINATES.A.lat,
+    longitude: CAMPUS_COORDINATES.A.lng,
+  },
+  {
+    id: 2,
+    name: 'Campus B Parking',
+    location: 'WMSU Campus B, San Jose Road',
+    capacity: 100,
+    operatingHours: '06:00 - 20:00',
+    allowedVehicleType: 'mixed',
+    status: 'open',
+    latitude: CAMPUS_COORDINATES.B.lat,
+    longitude: CAMPUS_COORDINATES.B.lng,
+  },
+];
+
+const sampleSlots = [
+  {
+    id: 1,
+    slotNumber: 'A1-01',
+    zoneId: 1,
+    vehicleType: 'car',
+    status: 'available',
+    layoutRow: 1,
+    layoutCol: 1,
+  },
+  {
+    id: 2,
+    slotNumber: 'B1-01',
+    zoneId: 2,
+    vehicleType: 'car',
+    status: 'available',
+    layoutRow: 1,
+    layoutCol: 1,
+  },
+];
+
+describe('CarParkMap Component', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    createdMarkers = [];
+    loadGoogleMaps.mockResolvedValue(createMockGoogleMaps());
+  });
+
+  it('renders clickable campus pins without polygon grid overlays', async () => {
+    const onSelectCampus = vi.fn();
+
+    render(
+      <CarParkMap
+        slots={sampleSlots}
+        zones={sampleZones}
+        onSelectCampus={onSelectCampus}
+      />
+    );
+
+    await waitFor(() => {
+      expect(loadGoogleMaps).toHaveBeenCalledTimes(1);
+      expect(createdMarkers).toHaveLength(2);
+    });
+
+    expect(polygonMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('slots-availability-overlay')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /hide overlay/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('map-pin-hint')).toBeInTheDocument();
+
+    expect(createdMarkers[0].options.position).toEqual({
+      lat: 6.912794,
+      lng: 122.060675,
+    });
+    expect(createdMarkers[1].options.position).toEqual({
+      lat: 6.912679,
+      lng: 122.063213,
+    });
+
+    createdMarkers[1].listeners.click();
+    expect(onSelectCampus).toHaveBeenCalledWith(sampleZones[1]);
+  });
+
+  it('uses exact Campus A and B fallback coordinates when zone coordinates are omitted', async () => {
+    const zonesWithoutCoords = [
+      { ...sampleZones[0], latitude: undefined, longitude: undefined },
+      { ...sampleZones[1], latitude: undefined, longitude: undefined },
+    ];
+
+    render(<CarParkMap slots={sampleSlots} zones={zonesWithoutCoords} />);
+
+    await waitFor(() => {
+      expect(createdMarkers).toHaveLength(2);
+    });
+
+    expect(createdMarkers[0].options.position).toEqual({
+      lat: 6.912794,
+      lng: 122.060675,
+    });
+    expect(createdMarkers[1].options.position).toEqual({
+      lat: 6.912679,
+      lng: 122.063213,
+    });
+  });
+});
+
+describe('CampusBookingModal Component', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.getMyVehicles.mockResolvedValue({
+      vehicles: [
+        {
+          id: 10,
+          userId: 1,
+          plateNumber: 'ZAM-1234',
+          type: 'car',
+          verificationStatus: 'verified',
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+    });
+    api.getSlots.mockResolvedValue({
+      data: [sampleSlots[0]],
+    });
+    api.createReservation.mockResolvedValue({
+      reservation: {
+        id: 42,
+        referenceCode: 'WMSU-RES-0042',
+        userId: 1,
+        vehicleId: 10,
+        slotId: 1,
+        startTime: '2026-12-10T08:00:00.000Z',
+        endTime: '2026-12-10T10:00:00.000Z',
+        status: 'reserved',
+        createdAt: '2026-12-10T00:00:00.000Z',
+        slot: { id: 1, slotNumber: 'A1-01', vehicleType: 'car' },
+      },
+    });
+  });
+
+  it('loads vehicles and available slots and creates a reservation on confirm', async () => {
+    const onReservationCreated = vi.fn();
+
+    render(
+      <MemoryRouter>
+        <CampusBookingModal
+          isOpen={true}
+          zone={sampleZones[0]}
+          onClose={vi.fn()}
+          onReservationCreated={onReservationCreated}
+        />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('ZAM-1234')).toBeInTheDocument();
+    expect(await screen.findByText(/Selected: A1-01/i)).toBeInTheDocument();
+
+    const confirmBtn = screen.getByRole('button', { name: /confirm & book slot/i });
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(api.createReservation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vehicleId: 10,
+          slotId: 1,
+        })
+      );
+      expect(onReservationCreated).toHaveBeenCalledTimes(1);
+    });
+
+    expect(await screen.findByText('WMSU-RES-0042')).toBeInTheDocument();
+  });
+});

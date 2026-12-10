@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import app from '../dist/app.js';
-import { isOriginAllowed } from '../dist/config/cors.js';
-import { parsePositiveIntId } from '../dist/middleware/validate.js';
-import { createRateLimiter } from '../dist/middleware/rateLimit.js';
-import { signToken } from '../dist/middleware/authGuard.js';
-import { initSocket, closeSocket } from '../dist/services/socketService.js';
+import app from '../src/app.js';
+import { isOriginAllowed } from '../src/config/cors.js';
+import { parsePositiveIntId } from '../src/middleware/validate.js';
+import { createRateLimiter } from '../src/middleware/rateLimit.js';
+import { signToken } from '../src/middleware/authGuard.js';
+import { initSocket, closeSocket } from '../src/services/socketService.js';
 
 test('Backend Hardening Suite', async (t) => {
   let server;

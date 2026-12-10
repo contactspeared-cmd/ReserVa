@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import app from '../dist/app.js';
+import app from '../src/app.js';
 
 test('WMSU ReserVa Express REST API Endpoints', async (t) => {
   let server;
