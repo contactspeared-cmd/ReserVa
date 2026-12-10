@@ -62,10 +62,17 @@ test('WMSU ReserVa Core Business Rules Validation', async (t) => {
   });
 
   
-  await t.test('Rejects reservation attempt if user already has an active reservation', () => {
-    const userActiveReservations = [{ id: 101, status: 'reserved' }];
-    const canReserve = userActiveReservations.filter((r) => ['reserved', 'occupied'].includes(r.status)).length === 0;
-    assert.equal(canReserve, false);
+  await t.test('Rejects reservation attempt if user already has an active reservation (same or different vehicle/day)', () => {
+    const userActiveReservations = [{ id: 101, vehicleId: 1, status: 'reserved' }];
+    const hasBlockingReservation = (reservations) =>
+      reservations.some((r) => ['reserved', 'occupied'].includes(r.status));
+
+    assert.equal(hasBlockingReservation(userActiveReservations), true);
+
+    const afterCancelled = [{ id: 101, vehicleId: 1, status: 'cancelled' }];
+    const afterDone = [{ id: 101, vehicleId: 1, status: 'expired' }];
+    assert.equal(hasBlockingReservation(afterCancelled), false);
+    assert.equal(hasBlockingReservation(afterDone), false);
   });
 
   

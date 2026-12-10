@@ -13,9 +13,12 @@ const polygonMock = vi.fn().mockImplementation(() => ({
 
 let createdMarkers = [];
 
+const setOptionsMock = vi.fn();
+
 const createMockGoogleMaps = () => ({
   Map: vi.fn().mockImplementation(() => ({
     setMapTypeId: vi.fn(),
+    setOptions: setOptionsMock,
     panTo: vi.fn(),
     setZoom: vi.fn(),
     setTilt: vi.fn(),
@@ -109,7 +112,7 @@ describe('CarParkMap Component', () => {
     loadGoogleMaps.mockResolvedValue(createMockGoogleMaps());
   });
 
-  it('renders clickable campus pins without polygon grid overlays', async () => {
+  it('renders 2D street map with clickable campus pins and landmarks toggle', async () => {
     const onSelectCampus = vi.fn();
 
     render(
@@ -122,25 +125,36 @@ describe('CarParkMap Component', () => {
 
     await waitFor(() => {
       expect(loadGoogleMaps).toHaveBeenCalledTimes(1);
-      expect(createdMarkers).toHaveLength(2);
+      const campusMarkers = createdMarkers.filter((m) => m.options.clickable);
+      expect(campusMarkers).toHaveLength(2);
     });
 
     expect(polygonMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('slots-availability-overlay')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /hide overlay/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /3D/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Hybrid/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Satellite/i })).not.toBeInTheDocument();
     expect(screen.getByTestId('map-pin-hint')).toBeInTheDocument();
 
-    expect(createdMarkers[0].options.position).toEqual({
+    const campusMarkers = createdMarkers.filter((m) => m.options.clickable);
+    expect(campusMarkers[0].options.position).toEqual({
       lat: 6.912794,
       lng: 122.060675,
     });
-    expect(createdMarkers[1].options.position).toEqual({
+    expect(campusMarkers[1].options.position).toEqual({
       lat: 6.912679,
       lng: 122.063213,
     });
 
-    createdMarkers[1].listeners.click();
+    campusMarkers[1].listeners.click();
     expect(onSelectCampus).toHaveBeenCalledWith(sampleZones[1]);
+
+    const toggleBtn = screen.getByRole('button', { name: /hide landmarks/i });
+    fireEvent.click(toggleBtn);
+    expect(screen.getByRole('button', { name: /show landmarks/i })).toBeInTheDocument();
+    expect(setOptionsMock).toHaveBeenLastCalledWith({
+      styles: [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }],
+    });
   });
 
   it('uses exact Campus A and B fallback coordinates when zone coordinates are omitted', async () => {
@@ -152,14 +166,16 @@ describe('CarParkMap Component', () => {
     render(<CarParkMap slots={sampleSlots} zones={zonesWithoutCoords} />);
 
     await waitFor(() => {
-      expect(createdMarkers).toHaveLength(2);
+      const campusMarkers = createdMarkers.filter((m) => m.options.clickable);
+      expect(campusMarkers).toHaveLength(2);
     });
 
-    expect(createdMarkers[0].options.position).toEqual({
+    const campusMarkers = createdMarkers.filter((m) => m.options.clickable);
+    expect(campusMarkers[0].options.position).toEqual({
       lat: 6.912794,
       lng: 122.060675,
     });
-    expect(createdMarkers[1].options.position).toEqual({
+    expect(campusMarkers[1].options.position).toEqual({
       lat: 6.912679,
       lng: 122.063213,
     });
@@ -231,5 +247,10 @@ describe('CampusBookingModal Component', () => {
     });
 
     expect(await screen.findByText('WMSU-RES-0042')).toBeInTheDocument();
+    const directionsLink = screen.getByRole('link', { name: /open google maps directions/i });
+    expect(directionsLink).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/dir/?api=1&destination=6.912794,122.060675&travelmode=driving'
+    );
   });
 });

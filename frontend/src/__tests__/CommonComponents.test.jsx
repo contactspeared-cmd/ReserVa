@@ -44,6 +44,33 @@ describe('Modal & ConfirmModal Accessibility', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps focus on an input inside Modal across parent re-renders with new onClose references', () => {
+    const Wrapper = () => {
+      const [text, setText] = React.useState('');
+      return (
+        <Modal isOpen={true} onClose={() => {}} title="Typing Modal">
+          <input
+            aria-label="Plate input"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </Modal>
+      );
+    };
+
+    render(<Wrapper />);
+    const input = screen.getByLabelText('Plate input');
+    input.focus();
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.change(input, { target: { value: 'A' } });
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.change(input, { target: { value: 'AB' } });
+    expect(document.activeElement).toBe(input);
+    expect(input).toHaveValue('AB');
+  });
+
   it('renders ConfirmModal with danger variant and loading state', () => {
     const onConfirm = vi.fn();
     render(

@@ -8,6 +8,7 @@ import { Card } from '../../components/common/Card';
 import { Badge } from '../../components/common/Badge';
 import { SlotGridCell } from '../../components/common/SlotGridCell';
 import { Icon } from '../../components/common/Icon';
+import { getGoogleMapsDirectionsUrl } from '../../components/common/CarParkMap';
 
 export const ReserveFlowPage = () => {
   const [searchParams] = useSearchParams();
@@ -38,13 +39,24 @@ export const ReserveFlowPage = () => {
   );
 
   const [confirmedReservation, setConfirmedReservation] = useState(null);
+  const [activeReservation, setActiveReservation] = useState(null);
 
   useEffect(() => {
     async function loadData() {
       try {
-        const [vRes, zRes] = await Promise.all([api.getMyVehicles(), api.getZones()]);
+        const [vRes, zRes, rRes] = await Promise.all([
+          api.getMyVehicles(),
+          api.getZones(),
+          typeof api.getMyReservations === 'function'
+            ? api.getMyReservations().catch(() => ({ reservations: [] }))
+            : Promise.resolve({ reservations: [] }),
+        ]);
         setVehicles(vRes.vehicles);
         setZones(zRes.zones);
+        const active = (rRes?.reservations || []).find(
+          (r) => r.status === 'reserved' || r.status === 'occupied'
+        );
+        setActiveReservation(active || null);
 
         const verifiedVehicles = vRes.vehicles.filter((v) => v.verificationStatus === 'verified');
         if (verifiedVehicles.length > 0 && !selectedVehicleId) {
@@ -149,6 +161,23 @@ export const ReserveFlowPage = () => {
 
   return (
     <div style={{ maxWidth: '768px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {activeReservation && step < 5 && (
+        <div role="alert" style={{ borderRadius: 'var(--radius-card)', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px', color: 'var(--color-primary-dark)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
+            <Icon name="warning" size={18} />
+            <span>Active Reservation Limit Reached</span>
+          </div>
+          <span>
+            You already have an active reservation ({activeReservation.referenceCode || `#${activeReservation.id}`}{activeReservation.vehicle?.plateNumber ? ` · ${activeReservation.vehicle.plateNumber}` : ''}). Only one vehicle can be used per reservation—complete or cancel it before rebooking with the same or a different vehicle.
+          </span>
+          <div>
+            <Button variant="primary" onClick={() => navigate('/my-reservations')}>
+              Manage My Reservations
+            </Button>
+          </div>
+        </div>
+      )}
+
       {step < 5 && (
         <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', boxShadow: 'var(--shadow-card)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -553,6 +582,37 @@ export const ReserveFlowPage = () => {
                   </span>
                 </div>
               </div>
+
+              {(() => {
+                const bookedZone = confirmedReservation.slot?.zone || selectedZoneObj;
+                if (!bookedZone) return null;
+                const directionsUrl = getGoogleMapsDirectionsUrl(bookedZone);
+                return (
+                  <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--color-border)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>
+                      Google Maps Directions (From Current Location)
+                    </span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      <a
+                        href={directionsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="res-btn res-btn--outline"
+                        style={{ textDecoration: 'none', fontSize: '12px', padding: '6px 12px', minHeight: '34px' }}
+                      >
+                        Get Directions to {bookedZone.name}
+                      </a>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => navigator.clipboard?.writeText(directionsUrl)}
+                      >
+                        Copy Link
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div style={{ marginTop: '32px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>

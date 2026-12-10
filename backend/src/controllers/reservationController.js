@@ -139,18 +139,29 @@ export async function createReservation(req, res, next) {
     }
 
     const reservation = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM slots WHERE id = ${slotId} FOR UPDATE`;
 
       const existingActiveRes = await tx.reservation.findFirst({
         where: {
           userId,
           status: { in: ['reserved', 'occupied'] },
-          endTime: { gt: now },
         },
       });
 
       if (existingActiveRes) {
         throw new Error('ACTIVE_RESERVATION_EXISTS');
+      }
+
+      const vehicleActiveRes = await tx.reservation.findFirst({
+        where: {
+          vehicleId,
+          status: { in: ['reserved', 'occupied'] },
+        },
+      });
+
+      if (vehicleActiveRes) {
+        throw new Error('VEHICLE_ACTIVE_RESERVATION');
       }
 
       const conflict = await tx.reservation.findFirst({
@@ -212,7 +223,14 @@ export async function createReservation(req, res, next) {
     if (err.message === 'ACTIVE_RESERVATION_EXISTS') {
       res.status(409).json({
         success: false,
-        message: 'You already have an active parking reservation. Each user is limited to 1 active reservation at a time.',
+        message: 'You already have an active reservation. Only one vehicle can be used at a time, and you cannot rebook with the same or a different vehicle until your current reservation is completed or cancelled.',
+      });
+      return;
+    }
+    if (err.message === 'VEHICLE_ACTIVE_RESERVATION') {
+      res.status(409).json({
+        success: false,
+        message: 'This vehicle is already used in an active reservation. Complete or cancel it before rebooking.',
       });
       return;
     }

@@ -18,6 +18,17 @@ export function getZoneCoordinates(zone) {
   return isCampusBZone(zone) ? CAMPUS_COORDINATES.B : CAMPUS_COORDINATES.A;
 }
 
+export const CAMPUS_LANDMARKS = [
+  { name: 'WMSU Main Gate', lat: 6.91215, lng: 122.06115 },
+  { name: 'WMSU Museum & CED', lat: 6.91305, lng: 122.06045 },
+  { name: 'Science & ILS Quad', lat: 6.91295, lng: 122.06305 },
+];
+
+export function getGoogleMapsDirectionsUrl(zone) {
+  const { lat, lng } = getZoneCoordinates(zone);
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+}
+
 export const CarParkMap = ({
   slots,
   zones,
@@ -27,15 +38,13 @@ export const CarParkMap = ({
   const mapsApiRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersRef = useRef([]);
+  const landmarkMarkersRef = useRef([]);
 
   const [activeCampusId, setActiveCampusId] = useState(() => {
     return zones.length > 0 ? zones[0].id : 1;
   });
 
-  const [viewMode, setViewMode] = useState('2d');
-  const [baseMap, setBaseMap] = useState('hybrid');
-  const [tiltAngle, setTiltAngle] = useState(42);
-  const [rotationAngle, setRotationAngle] = useState(-8);
+  const [showLandmarks, setShowLandmarks] = useState(true);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(null);
 
@@ -68,6 +77,11 @@ export const CarParkMap = ({
     markersRef.current = [];
   };
 
+  const clearLandmarkMarkers = () => {
+    landmarkMarkersRef.current.forEach((marker) => marker.setMap(null));
+    landmarkMarkersRef.current = [];
+  };
+
   useEffect(() => {
     let isCancelled = false;
 
@@ -83,7 +97,7 @@ export const CarParkMap = ({
             zoom: zones.length > 1 ? 17 : 18,
             maxZoom: 21,
             minZoom: 15,
-            mapTypeId: baseMap,
+            mapTypeId: 'roadmap',
             mapTypeControl: false,
             streetViewControl: false,
             fullscreenControl: true,
@@ -108,6 +122,7 @@ export const CarParkMap = ({
   useEffect(() => {
     return () => {
       clearMarkers();
+      clearLandmarkMarkers();
       mapInstanceRef.current = null;
       mapsApiRef.current = null;
     };
@@ -115,15 +130,44 @@ export const CarParkMap = ({
 
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map) return;
-    map.setMapTypeId(baseMap);
-  }, [baseMap, mapReady]);
+    const maps = mapsApiRef.current;
+    if (!map || !maps || !mapReady) return;
 
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-    map.setTilt(viewMode === '3d' ? 45 : 0);
-  }, [viewMode, mapReady]);
+    map.setOptions?.({
+      styles: showLandmarks
+        ? []
+        : [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }],
+    });
+
+    clearLandmarkMarkers();
+
+    if (showLandmarks) {
+      CAMPUS_LANDMARKS.forEach((landmark) => {
+        const landmarkMarker = new maps.Marker({
+          position: { lat: landmark.lat, lng: landmark.lng },
+          map,
+          clickable: false,
+          title: landmark.name,
+          zIndex: 1,
+          label: {
+            text: landmark.name,
+            color: '#3F3F46',
+            fontSize: '11px',
+            fontWeight: '700',
+          },
+          icon: {
+            path: maps.SymbolPath.CIRCLE,
+            scale: 5,
+            fillColor: '#52525B',
+            fillOpacity: 0.9,
+            strokeColor: '#ffffff',
+            strokeWeight: 1.5,
+          },
+        });
+        landmarkMarkersRef.current.push(landmarkMarker);
+      });
+    }
+  }, [showLandmarks, mapReady]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -180,15 +224,6 @@ export const CarParkMap = ({
     if (mapInstanceRef.current) {
       mapInstanceRef.current.panTo(getZoneCoordinates(zone));
       mapInstanceRef.current.setZoom(18);
-    }
-  };
-
-  const handleResetCamera = () => {
-    setTiltAngle(42);
-    setRotationAngle(-8);
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.panTo(initialCenter);
-      mapInstanceRef.current.setZoom(zones.length > 1 ? 17 : 18);
     }
   };
 
@@ -262,180 +297,28 @@ export const CarParkMap = ({
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-          <div
+          <button
+            type="button"
+            onClick={() => setShowLandmarks((prev) => !prev)}
+            aria-pressed={showLandmarks}
             style={{
               display: 'flex',
               alignItems: 'center',
-              background: 'var(--color-background)',
-              padding: '2px',
+              gap: '6px',
+              padding: '6px 12px',
               borderRadius: '8px',
-              border: '1px solid var(--color-border)',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              border: showLandmarks ? '1px solid var(--color-primary)' : '1px solid var(--color-border)',
+              background: showLandmarks ? 'var(--color-primary-tint)' : '#fff',
+              color: showLandmarks ? 'var(--color-primary)' : 'var(--color-text)',
+              transition: 'all 0.15s ease',
             }}
           >
-            <button
-              type="button"
-              onClick={() => setViewMode('2d')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '4px 10px',
-                borderRadius: '6px',
-                fontSize: '11px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                border: 'none',
-                background: viewMode === '2d' ? '#fff' : 'transparent',
-                color: viewMode === '2d' ? 'var(--color-primary)' : 'var(--color-text-muted)',
-                boxShadow: viewMode === '2d' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-              }}
-            >
-              <Icon name="grid" size={13} />
-              <span>2D</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('3d')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '4px 10px',
-                borderRadius: '6px',
-                fontSize: '11px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                border: 'none',
-                background: viewMode === '3d' ? '#fff' : 'transparent',
-                color: viewMode === '3d' ? 'var(--color-primary)' : 'var(--color-text-muted)',
-                boxShadow: viewMode === '3d' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-              }}
-            >
-              <Icon name="car" size={13} />
-              <span>3D</span>
-            </button>
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              background: 'var(--color-background)',
-              padding: '2px',
-              borderRadius: '8px',
-              border: '1px solid var(--color-border)',
-            }}
-          >
-            {[
-              { id: 'hybrid', label: 'Hybrid' },
-              { id: 'satellite', label: 'Satellite' },
-              { id: 'roadmap', label: 'Street' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setBaseMap(item.id)}
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: '6px',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  border: 'none',
-                  background: baseMap === item.id ? '#fff' : 'transparent',
-                  color: baseMap === item.id ? 'var(--color-text)' : 'var(--color-text-muted)',
-                  boxShadow: baseMap === item.id ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          {viewMode === '3d' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <button
-                type="button"
-                onClick={() => setTiltAngle((prev) => Math.min(60, prev + 6))}
-                title="Tilt Camera Down"
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--color-border)',
-                  background: '#fff',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Tilt +
-              </button>
-              <button
-                type="button"
-                onClick={() => setTiltAngle((prev) => Math.max(18, prev - 6))}
-                title="Tilt Camera Up"
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--color-border)',
-                  background: '#fff',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Tilt -
-              </button>
-              <button
-                type="button"
-                onClick={() => setRotationAngle((prev) => prev - 15)}
-                title="Rotate Left"
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--color-border)',
-                  background: '#fff',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                ↺
-              </button>
-              <button
-                type="button"
-                onClick={() => setRotationAngle((prev) => prev + 15)}
-                title="Rotate Right"
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--color-border)',
-                  background: '#fff',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                ↻
-              </button>
-              <button
-                type="button"
-                onClick={handleResetCamera}
-                title="Reset Camera"
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--color-border)',
-                  background: '#fff',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Reset
-              </button>
-            </div>
-          )}
+            <Icon name="map" size={13} />
+            <span>{showLandmarks ? 'Hide Landmarks' : 'Show Landmarks'}</span>
+          </button>
         </div>
       </div>
 
@@ -449,8 +332,6 @@ export const CarParkMap = ({
           border: '1px solid var(--color-border)',
           background: '#18181B',
           boxShadow: 'var(--shadow-card)',
-          perspective: viewMode === '3d' ? '1200px' : 'none',
-          perspectiveOrigin: '50% 65%',
         }}
       >
         {mapError ? (
@@ -478,12 +359,6 @@ export const CarParkMap = ({
             style={{
               width: '100%',
               height: '100%',
-              transform:
-                viewMode === '3d'
-                  ? `rotateX(${tiltAngle}deg) rotateZ(${rotationAngle}deg)`
-                  : 'none',
-              transformStyle: 'preserve-3d',
-              transition: 'transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1)',
               zIndex: 1,
             }}
           />

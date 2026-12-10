@@ -6,6 +6,7 @@ import { Button } from './Button';
 import { DateTimePicker } from './DateTimePicker';
 import { SlotGridCell } from './SlotGridCell';
 import { Icon } from './Icon';
+import { getGoogleMapsDirectionsUrl } from './CarParkMap';
 
 function parseOperatingHours(hoursStr) {
   if (!hoursStr) return { open: '05:30', close: '21:00' };
@@ -40,6 +41,8 @@ export const CampusBookingModal = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [confirmedReservation, setConfirmedReservation] = useState(null);
+  const [copiedDirections, setCopiedDirections] = useState(false);
+  const [activeReservation, setActiveReservation] = useState(null);
 
   const computedEndTime = useMemo(() => {
     const [h, m] = selectedTime.split(':').map(Number);
@@ -54,18 +57,29 @@ export const CampusBookingModal = ({
 
     setError(null);
     setConfirmedReservation(null);
+    setCopiedDirections(false);
+    setActiveReservation(null);
     setSelectedSlotId(null);
 
     let cancelled = false;
     setIsLoadingVehicles(true);
 
-    api
-      .getMyVehicles()
-      .then((res) => {
+    Promise.all([
+      api.getMyVehicles(),
+      typeof api.getMyReservations === 'function'
+        ? api.getMyReservations().catch(() => ({ reservations: [] }))
+        : Promise.resolve({ reservations: [] }),
+    ])
+      .then(([res, resvRes]) => {
         if (cancelled) return;
         setVehicles(res.vehicles);
         const verified = res.vehicles.filter((v) => v.verificationStatus === 'verified');
         setSelectedVehicleId(verified.length > 0 ? verified[0].id : null);
+
+        const active = (resvRes?.reservations || []).find(
+          (r) => r.status === 'reserved' || r.status === 'occupied'
+        );
+        setActiveReservation(active || null);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -188,7 +202,7 @@ export const CampusBookingModal = ({
               variant="primary"
               icon="check"
               isLoading={isSubmitting}
-              disabled={!selectedVehicleId || !selectedSlotId || isLoadingVehicles}
+              disabled={!selectedVehicleId || !selectedSlotId || isLoadingVehicles || Boolean(activeReservation)}
               onClick={handleBook}
             >
               Confirm & Book Slot
@@ -228,9 +242,67 @@ export const CampusBookingModal = ({
               </span>
             </div>
           </div>
+
+          {(() => {
+            const directionsUrl = getGoogleMapsDirectionsUrl(zone);
+            return (
+              <div style={{ borderRadius: '12px', border: '1px solid var(--color-border)', background: '#fff', padding: '14px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Icon name="map" size={14} />
+                  <span>Directions from your current location</span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+                  <a
+                    href={directionsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="res-btn res-btn--primary"
+                    style={{ textDecoration: 'none', fontSize: '12px', padding: '8px 14px', minHeight: '36px' }}
+                  >
+                    Open Google Maps Directions
+                  </a>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(directionsUrl);
+                      setCopiedDirections(true);
+                      setTimeout(() => setCopiedDirections(false), 2000);
+                    }}
+                  >
+                    {copiedDirections ? 'Link Copied!' : 'Copy Directions Link'}
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          {activeReservation && (
+            <div style={{ borderRadius: '10px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '12px', fontSize: '12px', color: 'var(--color-primary-dark)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700 }}>
+                <Icon name="warning" size={16} />
+                <span>Active Reservation in Progress</span>
+              </div>
+              <span>
+                You already have an active reservation ({activeReservation.referenceCode || `#${activeReservation.id}`}{activeReservation.vehicle?.plateNumber ? ` · ${activeReservation.vehicle.plateNumber}` : ''}). Only one vehicle can be used per reservation—complete or cancel it before booking again with this or another vehicle.
+              </span>
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    onClose();
+                    navigate('/my-reservations');
+                  }}
+                >
+                  View or Cancel Active Reservation
+                </Button>
+              </div>
+            </div>
+          )}
+
           {error && (
             <div style={{ borderRadius: '10px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '12px', fontSize: '12px', color: 'var(--color-primary-dark)', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Icon name="warning" size={16} />

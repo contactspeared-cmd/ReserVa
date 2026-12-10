@@ -15,11 +15,11 @@ async function main() {
       location: 'WMSU Main Campus, University Parking Lot (Museum & CED)',
       latitude: 6.912794,
       longitude: 122.060675,
-      capacity: 180,
+      capacity: 50,
       allowedVehicleType: 'mixed',
       operatingHours: '05:30 - 21:00',
-      gridRows: 10,
-      gridCols: 18,
+      gridRows: 5,
+      gridCols: 10,
       status: 'open',
     },
   });
@@ -30,10 +30,10 @@ async function main() {
       location: 'WMSU Campus B, San Jose Road (Science & ILS Quad)',
       latitude: 6.912679,
       longitude: 122.063213,
-      capacity: 100,
+      capacity: 50,
       allowedVehicleType: 'mixed',
       operatingHours: '06:00 - 20:00',
-      gridRows: 10,
+      gridRows: 5,
       gridCols: 10,
       status: 'open',
     },
@@ -41,11 +41,11 @@ async function main() {
 
   const slotsAData = [];
   let indexA = 0;
-  for (let i = 1; i <= 60; i++) {
+  for (let i = 1; i <= 20; i++) {
     const numStr = String(i).padStart(2, '0');
-    const isPwd = i <= 10;
-    const row = Math.floor(indexA / 18) + 1;
-    const col = (indexA % 18) + 1;
+    const isPwd = i <= 4;
+    const row = Math.floor(indexA / 10) + 1;
+    const col = (indexA % 10) + 1;
     slotsAData.push({
       zoneId: zoneA.id,
       slotNumber: `A1-${numStr}`,
@@ -57,10 +57,10 @@ async function main() {
     indexA++;
   }
 
-  for (let i = 1; i <= 60; i++) {
+  for (let i = 1; i <= 20; i++) {
     const numStr = String(i).padStart(2, '0');
-    const row = Math.floor(indexA / 18) + 1;
-    const col = (indexA % 18) + 1;
+    const row = Math.floor(indexA / 10) + 1;
+    const col = (indexA % 10) + 1;
     slotsAData.push({
       zoneId: zoneA.id,
       slotNumber: `A2-${numStr}`,
@@ -72,10 +72,10 @@ async function main() {
     indexA++;
   }
 
-  for (let i = 1; i <= 60; i++) {
+  for (let i = 1; i <= 10; i++) {
     const numStr = String(i).padStart(2, '0');
-    const row = Math.floor(indexA / 18) + 1;
-    const col = (indexA % 18) + 1;
+    const row = Math.floor(indexA / 10) + 1;
+    const col = (indexA % 10) + 1;
     slotsAData.push({
       zoneId: zoneA.id,
       slotNumber: `A3-${numStr}`,
@@ -91,9 +91,9 @@ async function main() {
 
   const slotsBData = [];
   let indexB = 0;
-  for (let i = 1; i <= 50; i++) {
+  for (let i = 1; i <= 25; i++) {
     const numStr = String(i).padStart(2, '0');
-    const isPwd = i <= 6;
+    const isPwd = i <= 4;
     const row = Math.floor(indexB / 10) + 1;
     const col = (indexB % 10) + 1;
     slotsBData.push({
@@ -107,9 +107,9 @@ async function main() {
     indexB++;
   }
 
-  for (let i = 1; i <= 50; i++) {
+  for (let i = 1; i <= 25; i++) {
     const numStr = String(i).padStart(2, '0');
-    const isMoto = i > 30;
+    const isMoto = i > 15;
     const row = Math.floor(indexB / 10) + 1;
     const col = (indexB % 10) + 1;
     slotsBData.push({
