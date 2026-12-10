@@ -46,6 +46,10 @@ async function request(endpoint, options = {}) {
     if (response.status === 401 && localStorage.getItem('reserva_token') && !endpoint.startsWith('/auth/login')) {
       window.dispatchEvent(new CustomEvent('reserva:unauthorized', { detail: data }));
     }
+    // Role/zone may have changed on the server: let the app re-sync the session.
+    if (response.status === 403 && localStorage.getItem('reserva_token')) {
+      window.dispatchEvent(new CustomEvent('reserva:forbidden', { detail: data }));
+    }
     throw new ApiError(data.message || `Request failed with status ${response.status}`, response.status, data);
   }
 

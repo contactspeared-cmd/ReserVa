@@ -240,6 +240,19 @@ export async function updateUserStatusAdmin(req, res, next) {
       return;
     }
 
+    if (status === 'suspended' && user.role === 'admin') {
+      const otherActiveAdmins = await prisma.user.count({
+        where: { role: 'admin', status: 'active', id: { not: targetUserId } },
+      });
+      if (otherActiveAdmins === 0) {
+        res.status(409).json({
+          success: false,
+          message: 'This is the last active administrator and cannot be suspended.',
+        });
+        return;
+      }
+    }
+
     const suspendedReason = status === 'suspended' ? reason?.trim() || 'Suspended by the campus parking office.' : null;
 
     const updated = await prisma.user.update({
@@ -316,6 +329,19 @@ export async function updateUserRoleAdmin(req, res, next) {
         return;
       }
       assignedZoneId = zone.id;
+    }
+
+    if (user.role === 'admin' && user.status === 'active' && role !== 'admin') {
+      const otherActiveAdmins = await prisma.user.count({
+        where: { role: 'admin', status: 'active', id: { not: targetUserId } },
+      });
+      if (otherActiveAdmins === 0) {
+        res.status(409).json({
+          success: false,
+          message: 'This is the last active administrator. Promote another account to admin first.',
+        });
+        return;
+      }
     }
 
     const updated = await prisma.user.update({

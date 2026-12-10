@@ -149,11 +149,18 @@ export function startAutoExpiryCron() {
     if (running) return; // never overlap runs
     running = true;
     try {
-      const result = await runReservationSweep();
-      if (result.noShows || result.ended) {
-        console.log(
-          `[CRON] ${result.noShows} no-shows, ${result.ended} completed, ${result.reminders} reminders at ${new Date().toISOString()}`
-        );
+      // Only one server instance may sweep at a time.
+      const [{ locked }] = await prisma.$queryRaw`SELECT pg_try_advisory_lock(727001) AS locked`;
+      if (!locked) return;
+      try {
+        const result = await runReservationSweep();
+        if (result.noShows || result.ended) {
+          console.log(
+            `[CRON] ${result.noShows} no-shows, ${result.ended} completed, ${result.reminders} reminders at ${new Date().toISOString()}`
+          );
+        }
+      } finally {
+        await prisma.$queryRaw`SELECT pg_advisory_unlock(727001)`;
       }
     } catch (err) {
       console.error('[CRON] Error during reservation sweep:', err.message);

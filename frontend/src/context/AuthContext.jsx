@@ -125,6 +125,19 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // A 403 can mean the server-side role or zone changed under a cached session.
+  // Re-read the account so the portal guards react (they redirect from the role).
+  useEffect(() => {
+    const onForbidden = () => {
+      api
+        .getMe()
+        .then((res) => setUser(res.user))
+        .catch(() => {});
+    };
+    window.addEventListener('reserva:forbidden', onForbidden);
+    return () => window.removeEventListener('reserva:forbidden', onForbidden);
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{

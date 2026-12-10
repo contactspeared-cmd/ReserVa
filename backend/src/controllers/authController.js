@@ -14,7 +14,11 @@ const strongPasswordSchema = z
   .regex(/[A-Z]/, 'Password must contain at least 1 uppercase letter')
   .regex(/[a-z]/, 'Password must contain at least 1 lowercase letter')
   .regex(/\d/, 'Password must contain at least 1 digit')
-  .regex(/[^A-Za-z0-9]/, 'Password must contain at least 1 special character');
+  .regex(/[^A-Za-z0-9]/, 'Password must contain at least 1 special character')
+  .refine(
+    (value) => Buffer.byteLength(value, 'utf8') <= 72,
+    'Password must be at most 72 characters'
+  );
 
 /**
  * Composes a display full name from structured name parts.
@@ -60,8 +64,8 @@ export const registerSchema = z
     phone: z
       .string()
       .trim()
-      .refine((val) => val === '' || /^\d{10,11}$/.test(val), {
-        message: 'Phone number must be 10 to 11 digits',
+      .refine((val) => val === '' || /^09\d{9}$/.test(val), {
+        message: 'Phone number must be 11 digits starting with 09 (e.g. 09171234567)',
       })
       .optional(),
   })
@@ -83,8 +87,8 @@ export const updateProfileSchema = z.object({
   phone: z
     .string()
     .trim()
-    .refine((val) => val === '' || /^\d{10,11}$/.test(val), {
-      message: 'Phone number must be 10 to 11 digits',
+    .refine((val) => val === '' || /^09\d{9}$/.test(val), {
+      message: 'Phone number must be 11 digits starting with 09 (e.g. 09171234567)',
     })
     .optional(),
   college: z.string().trim().min(1, 'College/Department cannot be empty').optional(),

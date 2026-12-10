@@ -138,7 +138,7 @@ export const RegisterPage = () => {
       )}
 
       <form onSubmit={submit} noValidate>
-        {step === 0 && (
+        <div hidden={step !== 0}>
           <>
             <div className="res-grid-2" style={{ gap: 'var(--space-3)' }}>
               <Input label="First name" required autoComplete="given-name" value={form.firstName} onChange={set('firstName')} error={errors.firstName} />
@@ -156,9 +156,9 @@ export const RegisterPage = () => {
               <Select label="Suffix" optional value={form.suffix} onChange={set('suffix')} options={NAME_SUFFIX_OPTIONS} />
             </div>
           </>
-        )}
+        </div>
 
-        {step === 1 && (
+        <div hidden={step !== 1}>
           <>
             <Input label="WMSU email" type="email" required autoComplete="email" placeholder="name@wmsu.edu.ph" value={form.email} onChange={set('email')} error={errors.email} />
             <div className="res-grid-2" style={{ gap: 'var(--space-3)' }}>
@@ -185,9 +185,9 @@ export const RegisterPage = () => {
             </div>
             <Select label="College / Department" optional value={form.college} onChange={set('college')} options={WMSU_COLLEGE_OPTIONS} />
           </>
-        )}
+        </div>
 
-        {step === 2 && (
+        <div hidden={step !== 2}>
           <>
             <Input label="Password" required type="password" autoComplete="new-password" value={form.password} onChange={set('password')} error={errors.password} />
             <PasswordChecklist password={form.password} />
@@ -201,7 +201,7 @@ export const RegisterPage = () => {
               error={errors.confirmPassword}
             />
           </>
-        )}
+        </div>
 
         <div className="res-cluster" style={{ marginTop: 'var(--space-2)', flexWrap: 'nowrap' }}>
           {step > 0 && (

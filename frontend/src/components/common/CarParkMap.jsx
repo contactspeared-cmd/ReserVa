@@ -307,7 +307,7 @@ export const CarParkMap = ({
 
     placements.forEach(({ slot, path }) => {
       const statusKey = (slot.status || 'available').toLowerCase();
-      const style = SLOT_STATUS_STYLE[statusKey] || SLOT_STATUS_STYLE.available;
+      const style = SLOT_STATUS_STYLE[statusKey] || { fill: '#71717A', stroke: '#52525B', label: 'Unknown' };
 
       const polygon = new maps.Polygon({
         paths: path,

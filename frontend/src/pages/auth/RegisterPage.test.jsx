@@ -44,17 +44,17 @@ describe('RegisterPage', () => {
     renderRegisterPage();
 
     // Step 1: personal info only
-    expect(screen.getByLabelText(/First Name/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Middle Initial/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/WMSU Email/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/First Name/i)).toBeVisible();
+    expect(screen.getByLabelText(/Middle Initial/i)).toBeVisible();
+    expect(screen.getByLabelText(/WMSU Email/i)).not.toBeVisible();
     expect(screen.queryByRole('button', { name: /Back/i })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Member Type/i)).not.toBeInTheDocument();
 
     // Step 2: campus details
     fillStep1AndContinue();
-    expect(screen.getByLabelText(/WMSU Email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/College \/ Department/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/First Name/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/WMSU Email/i)).toBeVisible();
+    expect(screen.getByLabelText(/College \/ Department/i)).toBeVisible();
+    expect(screen.getByLabelText(/First Name/i)).not.toBeVisible();
 
     // Step 3: account security
     fireEvent.change(screen.getByLabelText(/WMSU Email/i), { target: { value: 'maria@wmsu.edu.ph' } });

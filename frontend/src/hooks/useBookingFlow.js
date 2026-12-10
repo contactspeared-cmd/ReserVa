@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
+import { toCampusDateString } from '../utils/format';
 import {
   DEFAULT_OPERATING_HOURS,
   getDefaultStartTime,
@@ -9,8 +10,8 @@ import {
   timeToMinutes,
 } from '../utils/operatingHours';
 
-const pad = (n) => String(n).padStart(2, '0');
-export const localIsoDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** Today's date in campus time (Asia/Manila), never the browser's local day. */
+export const localIsoDate = (d = new Date()) => toCampusDateString(d);
 
 /** Campus wall-clock time → ISO string (campus is UTC+8, no DST). */
 export function campusIso(date, time) {

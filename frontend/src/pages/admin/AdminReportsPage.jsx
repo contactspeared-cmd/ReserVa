@@ -132,7 +132,7 @@ export const AdminReportsPage = () => {
               data={data.hours
                 .filter((h) => h.n > 0 || (h.hour >= 5 && h.hour <= 17))
                 .map((h) => ({ label: `${h.hour % 12 || 12}${h.hour >= 12 ? 'p' : 'a'}`, value: h.n }))}
-              color="#52525B"
+              color="var(--color-text-muted)"
             />
           </Card>
 
