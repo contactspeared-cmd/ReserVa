@@ -164,6 +164,26 @@ w=await R(1,0,'reserved',-30,60);x=await call(staff,'PATCH',`/staff/reservations
 // reports in campus time
 await clear();await prisma.reservation.create({data:{userId:d[0].id,vehicleId:v[0].id,slotId:s0.id,startTime:new Date('2026-12-09T23:30:00Z'),endTime:new Date('2026-12-10T03:30:00Z'),checkedInAt:new Date('2026-12-09T23:30:00Z'),checkedOutAt:new Date('2026-12-10T00:30:00Z'),status:'expired',checkOutMethod:'self',referenceCode:'WMSU-RES-RPT'}});x=await call(admin,'GET','/admin/reports?from=2026-12-10&to=2026-12-10');ok(x.hours?.[7]?.n===1&&x.totals.total===1&&x.averageMinutes===60,'report',[x.hours?.filter(h=>h.n),x.totals,x.averageMinutes,x.message]);
 await clear();
+// ===== staff running several zones
+const setZones=(ids,role='staff')=>call(admin,'PATCH',`/admin/users/${staffB.id}/role`,{role,zoneIds:ids});
+r=await R(0,0,'reserved',-1,60);
+x=await call(staffB,'GET','/staff/reservations/lookup?q='+r.referenceCode);ok(x.count===0&&x.elsewhere?.name===zone.name,'other zone named',x);
+x=await call(staffB,'GET','/staff/reservations?zoneId='+zone.id);ok(x.s===403,'unassigned zone refused',x);
+x=await setZones([]);ok(x.s===400,'staff needs a zone',x);x=await setZones([zoneB.id,999999]);ok(x.s===404,'unknown zone',x);
+x=await setZones([zoneB.id,zone.id,zone.id]);ok(x.s===200&&x.user.zones.length===2,'two zones',x);
+x=await call(staffB,'GET','/auth/me');ok(x.user?.zones?.length===2,'me zones',x);
+x=await call(staffB,'GET','/staff/reservations?status=active&zoneId='+zone.id);ok(x.s===200&&x.reservations[0]?.user?.fullName,'sees drivers in second zone',x);
+x=await call(staffB,'GET','/staff/reservations?zoneId='+zoneB.id);ok(x.s===200&&x.count===0,'scoped to one zone',x);
+x=await call(staffB,'GET','/staff/reservations/lookup?q='+r.referenceCode+'&zoneId='+zoneB.id);ok(x.count===1,'scan finds any own zone',x);
+x=await call(staffB,'PATCH',`/staff/reservations/${r.id}/status?zoneId=${zoneB.id}`,{status:'occupied'});ok(x.s===200,'check in across own zones',x);
+x=await call(staffB,'POST','/staff/bays/scan',{token:signBayToken(s0.id)});ok(x.s===200,'bay sticker second zone',x);
+x=await call(admin,'GET','/admin/users?role=staff');ok(x.users.find(q=>q.id===staffB.id)?.zones.length===2,'admin list zones',x);
+x=await setZones([zoneB.id]);x=await call(staffB,'GET','/staff/reservations?zoneId='+zone.id);ok(x.s===403,'zone removed',x);
+x=await call(staffB,'POST',`/staff/reservations/${r.id}/exit`);ok(x.s===404,'no longer theirs',x);
+x=await call(staff,'GET','/staff/reservations');ok(x.s===200&&x.count===1,'older single-zone staff still work',x);
+x=await call(admin,'POST','/admin/users',{firstName:'Q',lastName:'A',email:'qa.multi@wmsu.edu.ph',role:'staff',zoneIds:[zone.id,zoneB.id]});ok(x.s===201&&(await prisma.user.findFirst({where:{email:'qa.multi@wmsu.edu.ph'},include:{staffZones:true}})).staffZones.length===2,'create with zones',x);
+x=await setZones([zoneB.id],'user');ok(x.s===200&&x.user.zones.length===0,'demoted loses zones',x);
+await clear();
 // rate limit last
 let last;for(let i=0;i<45;i++)last=await call(d[5],'PATCH','/reservations/1/cancel');ok(last.s===429,'rate limit',last);x=await call(d[2],'PATCH','/reservations/1/cancel');ok(x.s===404,'per-user',x);
 }catch(e){fail++;console.log('CRASH',e.stack)}

@@ -1,4 +1,5 @@
 import prisma from '../prisma.js';
+import { staffOfZone } from '../utils/staffZones.js';
 import { emitNotification } from './socketService.js';
 import { isMailConfigured, sendMail } from './mailService.js';
 
@@ -29,7 +30,7 @@ export async function notifyUser(userId, { type, title, message, data = null }) 
 /** Alerts everyone looking after a zone: its staff and all administrators. */
 export async function notifyZoneStaff(zoneId, payload) {
   const staff = await prisma.user.findMany({
-    where: { status: 'active', OR: [{ role: 'admin' }, { role: 'staff', assignedZoneId: zoneId }] },
+    where: { status: 'active', OR: [{ role: 'admin' }, staffOfZone(zoneId)] },
     select: { id: true },
   });
   for (const u of staff) await notifyUser(u.id, payload);

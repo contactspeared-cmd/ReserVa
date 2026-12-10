@@ -7,7 +7,7 @@ import { changeReservationStatus, syncSlotStatus, timingError, UNDO_CHECKOUT_MS 
 import { emitReservationChange, emitSlotUpdate } from '../services/socketService.js';
 import { audit, actorName } from '../services/auditService.js';
 import { verifyPresence } from './reservationController.js';
-import { resolveScopeZone } from './staffController.js';
+import { zoneOfReservation } from './staffController.js';
 
 /**
  * The bay is physically empty but the last driver never checked out. Closes
@@ -57,7 +57,7 @@ export async function driverBayEmpty(req, res, next) {
 export async function staffBayEmpty(req, res, next) {
   try {
     const id = parsePositiveIntId(req.params.id);
-    const zone = await resolveScopeZone(req, res);
+    const zone = await zoneOfReservation(req, res);
     if (!zone) return;
     const r = id ? await prisma.reservation.findFirst({ where: { id, slot: { zoneId: zone.id } }, include: withSlot }) : null;
     if (!r) throw new HttpError(404, 'Reservation not found in your assigned zone.');

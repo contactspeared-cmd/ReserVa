@@ -14,6 +14,7 @@ import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { Pagination } from '../../components/common/Pagination';
 import { Callout } from '../../components/common/Callout';
 import { ErrorState, EmptyState } from '../../components/common/EmptyState';
+import { ZoneChecklist } from '../../components/console/ZoneChecklist';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { formatDate, initialsOf, ROLE_LABEL } from '../../utils/format';
 
@@ -36,12 +37,12 @@ export const AdminUsersPage = () => {
   const [zones, setZones] = useState([]);
 
   const [detail, setDetail] = useState(null);
-  const [roleEdit, setRoleEdit] = useState(null); // { user, role, zoneId }
+  const [roleEdit, setRoleEdit] = useState(null); // { user, role, zoneIds }
   const [statusTarget, setStatusTarget] = useState(null);
   const [suspendReason, setSuspendReason] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const emptyCreateForm = { firstName: '', lastName: '', email: '', role: 'user', zoneId: '', idNumber: '', college: '', phone: '' };
+  const emptyCreateForm = { firstName: '', lastName: '', email: '', role: 'user', zoneIds: [], idNumber: '', college: '', phone: '' };
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState(emptyCreateForm);
   const [createResult, setCreateResult] = useState(null);
@@ -79,7 +80,7 @@ export const AdminUsersPage = () => {
     try {
       const res = await api.updateUserRole(roleEdit.user.id, {
         role: roleEdit.role,
-        zoneId: roleEdit.zoneId ? Number(roleEdit.zoneId) : null,
+        zoneIds: roleEdit.zoneIds,
       });
       toast.success(res.message);
       setRoleEdit(null);
@@ -118,7 +119,7 @@ export const AdminUsersPage = () => {
         lastName: createForm.lastName.trim(),
         email: createForm.email.trim(),
         role: createForm.role,
-        zoneId: createForm.role !== 'user' && createForm.zoneId ? Number(createForm.zoneId) : null,
+        zoneIds: createForm.role === 'staff' ? createForm.zoneIds : [],
         idNumber: createForm.idNumber.trim() || undefined,
         college: createForm.college.trim() || undefined,
         phone: createForm.phone.trim() || undefined,
@@ -157,7 +158,7 @@ export const AdminUsersPage = () => {
       render: (u) => (
         <div>
           <span className="res-cell-primary">{ROLE_LABEL[u.role] || u.role}</span>
-          {u.assignedZone && <span className="res-cell-secondary">{u.assignedZone.name}</span>}
+          {u.role === 'staff' && <span className="res-cell-secondary">{u.zones?.map((z) => z.name).join(', ') || 'No zone'}</span>}
         </div>
       ),
     },
@@ -271,7 +272,7 @@ export const AdminUsersPage = () => {
               <Button variant={detail.status === 'active' ? 'danger' : 'outline'} onClick={() => setStatusTarget(detail)}>
                 {detail.status === 'active' ? 'Suspend account' : 'Reactivate account'}
               </Button>
-              <Button onClick={() => setRoleEdit({ user: detail, role: detail.role, zoneId: detail.assignedZone?.id ? String(detail.assignedZone.id) : '' })}>
+              <Button onClick={() => setRoleEdit({ user: detail, role: detail.role, zoneIds: (detail.zones || []).map((z) => z.id) })}>
                 Change role
               </Button>
             </>
@@ -283,7 +284,7 @@ export const AdminUsersPage = () => {
             {isSelf && <Callout tone="info">You can’t change your own role or status. Ask another administrator.</Callout>}
             <dl className="res-dl">
               <div className="res-dl__row"><dt>Role</dt><dd>{ROLE_LABEL[detail.role]}</dd></div>
-              {detail.assignedZone && <div className="res-dl__row"><dt>Zone</dt><dd>{detail.assignedZone.name}</dd></div>}
+              {detail.role === 'staff' && <div className="res-dl__row"><dt>Zones</dt><dd>{detail.zones?.map((z) => z.name).join(', ') || 'None'}</dd></div>}
               <div className="res-dl__row"><dt>Status</dt><dd><Badge status={detail.status} size="sm" /></dd></div>
               <div className="res-dl__row"><dt>ID number</dt><dd>{detail.idNumber || '—'}</dd></div>
               <div className="res-dl__row"><dt>College or office</dt><dd>{detail.college || '—'}</dd></div>
@@ -306,7 +307,7 @@ export const AdminUsersPage = () => {
             <Button variant="outline" onClick={() => setRoleEdit(null)} disabled={busy}>
               Cancel
             </Button>
-            <Button onClick={saveRole} isLoading={busy} disabled={roleEdit?.role === 'staff' && !roleEdit?.zoneId}>
+            <Button onClick={saveRole} isLoading={busy} disabled={roleEdit?.role === 'staff' && !roleEdit?.zoneIds.length}>
               Save role
             </Button>
           </>
@@ -320,18 +321,16 @@ export const AdminUsersPage = () => {
               onChange={(e) => setRoleEdit({ ...roleEdit, role: e.target.value })}
               options={[
                 { value: 'user', label: 'Driver: books parking' },
-                { value: 'staff', label: 'Parking staff: runs one zone' },
+                { value: 'staff', label: 'Parking staff: runs the zones you choose' },
                 { value: 'admin', label: 'Administrator: full access' },
               ]}
             />
-            {roleEdit.role !== 'user' && (
-              <Select
-                label={roleEdit.role === 'staff' ? 'Assigned zone' : 'Home zone'}
-                optional={roleEdit.role === 'admin'}
-                value={roleEdit.zoneId}
-                onChange={(e) => setRoleEdit({ ...roleEdit, zoneId: e.target.value })}
-                options={[{ value: '', label: roleEdit.role === 'staff' ? 'Choose a zone' : 'None' }, ...zones.map((z) => ({ value: String(z.id), label: z.name }))]}
-                helperText={roleEdit.role === 'staff' ? 'Staff only see and manage this zone.' : undefined}
+            {roleEdit.role === 'staff' && (
+              <ZoneChecklist
+                zones={zones}
+                value={roleEdit.zoneIds}
+                onChange={(zoneIds) => setRoleEdit({ ...roleEdit, zoneIds })}
+                helperText="They only see and manage the zones you tick."
               />
             )}
           </div>
@@ -455,19 +454,15 @@ export const AdminUsersPage = () => {
                   { value: 'admin', label: 'Administrator' },
                 ]}
               />
-              {createForm.role !== 'user' && (
-                <Select
-                  label={createForm.role === 'staff' ? 'Assigned zone *' : 'Home zone'}
-                  optional={createForm.role === 'admin'}
-                  value={createForm.zoneId}
-                  onChange={(e) => setCreateForm({ ...createForm, zoneId: e.target.value })}
-                  options={[
-                    { value: '', label: 'Choose a zone' },
-                    ...zones.map((z) => ({ value: String(z.id), label: z.name })),
-                  ]}
-                />
-              )}
             </div>
+            {createForm.role === 'staff' && (
+              <ZoneChecklist
+                zones={zones}
+                value={createForm.zoneIds}
+                onChange={(zoneIds) => setCreateForm({ ...createForm, zoneIds })}
+                helperText="They only see and manage the zones you tick."
+              />
+            )}
             <div className="res-grid-2">
               <Input
                 label="ID number"

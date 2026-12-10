@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import prisma from '../prisma.js';
+import { withZones, zonesOf, zonesSelect } from '../utils/staffZones.js';
 import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { signToken } from '../middleware/authGuard.js';
 import { sendMail } from '../services/mailService.js';
@@ -196,6 +197,7 @@ export async function login(req, res, next) {
     }
 
     const token = signToken(user);
+    const zoneInfo = await prisma.user.findUnique({ where: { id: user.id }, select: zonesSelect });
 
     res.json({
       success: true,
@@ -216,6 +218,7 @@ export async function login(req, res, next) {
         phone: user.phone,
         status: user.status,
         assignedZoneId: user.assignedZoneId,
+        zones: zonesOf(zoneInfo),
       },
     });
   } catch (err) {
@@ -244,6 +247,7 @@ export async function getMe(req, res, next) {
         phone: true,
         status: true,
         assignedZoneId: true,
+        ...zonesSelect,
         createdAt: true,
         vehicles: {
           select: {
@@ -274,7 +278,7 @@ export async function getMe(req, res, next) {
 
     res.json({
       success: true,
-      user,
+      user: withZones(user),
     });
   } catch (err) {
     next(err);

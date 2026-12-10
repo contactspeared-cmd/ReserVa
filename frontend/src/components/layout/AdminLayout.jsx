@@ -13,14 +13,14 @@ import { getStoredTheme, applyTheme } from '../../utils/theme';
 
 function ZonePicker() {
   const { isAdmin, zones, zoneId, setZoneId } = useStaffScope();
-  if (!isAdmin || zones.length === 0) return null;
+  if (zones.length < (isAdmin ? 1 : 2)) return null;
   return (
     <label className="res-cluster" style={{ flexWrap: 'nowrap', gap: 6 }}>
       <span className="res-text-xs res-text-muted res-admin-topbar__label">Zone</span>
       <span className="res-field">
         <select
           className="res-select-field"
-          style={{ minHeight: 36, width: 'auto', maxWidth: 200 }}
+          style={{ minHeight: 36, width: 'auto', maxWidth: 'min(200px, 28vw)' }}
           value={zoneId || ''}
           onChange={(e) => setZoneId(Number(e.target.value))}
           aria-label="Zone you are operating"

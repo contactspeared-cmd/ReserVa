@@ -155,6 +155,8 @@ export const AdminReportsPage = () => {
           <Card title="Daily detail" flush>
             <Table
               caption="Daily bookings"
+              pageSize={14}
+              noun="day"
               columns={[
                 { key: 'day', header: 'Day' },
                 { key: 'total', header: 'Bookings', align: 'right', render: (d) => <span className="res-nums">{d.total}</span> },

@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useBookingFlow, zoneAllowsVehicle } from '../../hooks/useBookingFlow';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useToast } from '../../context/ToastContext';
 import { PageHeader } from '../../components/common/PageHeader';
 import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
+import { Modal } from '../../components/common/Modal';
 import { Callout } from '../../components/common/Callout';
 import { EmptyState, ErrorState } from '../../components/common/EmptyState';
 import { SkeletonRows } from '../../components/common/Skeleton';
@@ -56,6 +57,10 @@ export const ReserveFlowPage = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const [params] = useSearchParams();
+  const location = useLocation();
+  // Shown each time someone with a booking comes here to reserve.
+  const [bookedNotice, setBookedNotice] = useState(true);
+  useEffect(() => setBookedNotice(true), [location.key]);
   const rules = useRules();
   const flow = useBookingFlow({ initialZoneId: params.get('zoneId'), initialSlotId: params.get('slotId') });
   const [step, setStep] = useState(params.get('zoneId') ? 1 : 0);
@@ -157,6 +162,31 @@ export const ReserveFlowPage = () => {
           {referenceOf(r)} · slot {r.slot?.slotNumber} at {r.slot?.zone?.name}, {formatDay(r.startTime)} {formatTimeRange(r.startTime, r.endTime)}.
           You can hold one booking at a time; cancel or finish it to book again.
         </Callout>
+        <Modal
+          isOpen={bookedNotice}
+          onClose={() => setBookedNotice(false)}
+          maxWidth="sm"
+          title="You already have a booking"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setBookedNotice(false)}>Close</Button>
+              <Button onClick={() => navigate(`/my-reservations/${r.id}`)}>Open pass</Button>
+            </>
+          }
+        >
+          <div className="res-stack res-stack--sm">
+            <dl className="res-dl">
+              <div className="res-dl__row"><dt>Slot</dt><dd>{r.slot?.slotNumber}, {r.slot?.zone?.name}</dd></div>
+              <div className="res-dl__row"><dt>When</dt><dd>{formatDay(r.startTime)}, {formatTimeRange(r.startTime, r.endTime)}</dd></div>
+              <div className="res-dl__row"><dt>Vehicle</dt><dd>{r.vehicle?.plateNumber}</dd></div>
+            </dl>
+            <p>
+              {r.status === 'reserved'
+                ? 'You can hold one booking at a time. Cancel this one to book another.'
+                : 'You can hold one booking at a time. Check out of this one to book another.'}
+            </p>
+          </div>
+        </Modal>
       </div>
     );
   }

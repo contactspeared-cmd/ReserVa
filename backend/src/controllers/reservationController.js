@@ -919,7 +919,7 @@ export async function getReservationById(req, res, next) {
         user: { select: { id: true, fullName: true, email: true } },
       },
     });
-    if (!reservation || (req.user.role === 'staff' && reservation.slot.zoneId !== req.user.assignedZoneId)) {
+    if (!reservation || (req.user.role === 'staff' && !req.user.zoneIds.includes(reservation.slot.zoneId))) {
       res.status(404).json({ success: false, message: 'Reservation not found.' });
       return;
     }

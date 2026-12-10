@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import prisma from '../prisma.js';
+import { zonesData } from '../utils/staffZones.js';
 import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { audit, actorName } from '../services/auditService.js';
@@ -244,7 +245,7 @@ export async function sendAnnouncement(req, res, next) {
 
 export async function getAnnouncements(_req, res, next) {
   try {
-    const announcements = await prisma.announcement.findMany({ orderBy: { createdAt: 'desc' }, take: 50 });
+    const announcements = await prisma.announcement.findMany({ orderBy: { createdAt: 'desc' }, take: 200 });
     const senders = await prisma.user.findMany({
       where: { id: { in: [...new Set(announcements.map((a) => a.sentBy).filter(Boolean))] } },
       select: { id: true, fullName: true },
@@ -330,25 +331,26 @@ export const createUserSchema = z
       .email('Enter a valid email')
       .refine((v) => v.toLowerCase().endsWith('@wmsu.edu.ph'), 'Use an @wmsu.edu.ph address'),
     role: z.enum(['user', 'staff', 'admin']),
-    zoneId: z.number().int().positive().nullable().optional(),
+    zoneIds: z.array(z.number().int().positive()).max(50).default([]),
     idNumber: z.string().trim().max(20).optional(),
     college: z.string().trim().max(120).optional(),
     phone: z.string().trim().regex(/^(\d{10,11})?$/, 'Phone must be 10 or 11 digits').optional(),
   })
-  .refine((v) => v.role !== 'staff' || v.zoneId, { message: 'Staff accounts need a zone', path: ['zoneId'] });
+  .refine((v) => v.role !== 'staff' || v.zoneIds.length, { message: 'Staff accounts need at least one zone', path: ['zoneIds'] });
 
 const SETUP_TTL_HOURS = 72;
 
 /** Creates an account and emails a one-time link to set the password. */
 export async function createUserAdmin(req, res, next) {
   try {
-    const { firstName, lastName, role, zoneId, idNumber, college, phone } = req.body;
+    const { firstName, lastName, role, idNumber, college, phone } = req.body;
+    const zoneIds = role === 'staff' ? [...new Set(req.body.zoneIds)] : [];
     const email = req.body.email.toLowerCase();
     if (await prisma.user.findUnique({ where: { email } })) {
       res.status(409).json({ success: false, message: 'An account with this email already exists.' });
       return;
     }
-    if (zoneId && !(await prisma.zone.findFirst({ where: { id: zoneId } }))) {
+    if (zoneIds.length && (await prisma.zone.count({ where: { id: { in: zoneIds }, archivedAt: null } })) !== zoneIds.length) {
       res.status(404).json({ success: false, message: 'Selected zone not found.' });
       return;
     }
@@ -364,7 +366,7 @@ export async function createUserAdmin(req, res, next) {
         passwordHash,
         role,
         memberType: role === 'user' ? 'user' : role,
-        assignedZoneId: role === 'user' ? null : zoneId || null,
+        ...zonesData(zoneIds, 'connect'),
         idNumber: idNumber || null,
         college: college || null,
         phone: phone || null,

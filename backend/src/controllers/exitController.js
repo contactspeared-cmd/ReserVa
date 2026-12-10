@@ -4,7 +4,7 @@ import { parsePositiveIntId } from '../middleware/validate.js';
 import { changeReservationStatus } from '../services/reservationStatusService.js';
 import { emitReservationChange } from '../services/socketService.js';
 import { audit, actorName } from '../services/auditService.js';
-import { resolveScopeZone } from './staffController.js';
+import { resolveScopeZone, zoneOfReservation } from './staffController.js';
 
 /** A driver has this long to drive from the bay to the gate. */
 export const LEAVING_WINDOW_MINUTES = 30;
@@ -45,7 +45,7 @@ export async function confirmExit(req, res, next) {
   try {
     const id = parsePositiveIntId(req.params.id);
     if (!id) throw new HttpError(400, 'Invalid reservation ID.');
-    const zone = await resolveScopeZone(req, res);
+    const zone = await zoneOfReservation(req, res);
     if (!zone) return;
 
     const r = await prisma.reservation.findFirst({ where: { id, slot: { zoneId: zone.id } } });

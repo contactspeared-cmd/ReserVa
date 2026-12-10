@@ -2,6 +2,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import { createCorsOriginValidator } from '../config/cors.js';
 import { verifyToken } from '../middleware/authGuard.js';
 import prisma from '../prisma.js';
+import { zonesOf, zonesSelect } from '../utils/staffZones.js';
 
 let io = null;
 
@@ -33,7 +34,7 @@ export function initSocket(server, allowedOrigin) {
       // would otherwise get no live updates until they signed in again.
       const user = await prisma.user.findUnique({
         where: { id },
-        select: { id: true, role: true, status: true, assignedZoneId: true },
+        select: { id: true, role: true, status: true, ...zonesSelect },
       });
       if (!user || user.status === 'suspended') return next(new Error('Account unavailable'));
       socket.data.user = user;
@@ -67,7 +68,7 @@ export function initSocket(server, allowedOrigin) {
 
     // Staff receive reservation events for their assigned zone.
     if (user?.id && user.role === 'staff') {
-      if (user.assignedZoneId) socket.join(`zone:${user.assignedZoneId}`);
+      for (const z of zonesOf(user)) socket.join(`zone:${z.id}`);
     }
   });
 

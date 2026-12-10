@@ -95,6 +95,7 @@ export const StaffSlotsPage = () => {
         <ErrorState message={error} onRetry={() => load()} />
       ) : (
         <SlotsTable
+          pageSize={20}
           rows={slots}
           isLoading={isLoading}
           busyId={busyId}

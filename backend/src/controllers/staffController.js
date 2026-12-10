@@ -8,6 +8,7 @@ import { changeReservationStatus, syncSlotStatus } from '../services/reservation
 import { audit, actorName } from '../services/auditService.js';
 import { buildReservationFilter, validateReservationTimeWindow } from './reservationController.js';
 import { manilaDayRange, isIsoDate } from '../utils/time.js';
+import { staffOfZone } from '../utils/staffZones.js';
 import { countSlots } from '../utils/slotStats.js';
 import { operatingHoursSchema } from '../utils/operatingHours.js';
 import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
@@ -20,6 +21,17 @@ export const updateStaffZoneSchema = z
     operatingHours: operatingHoursSchema.optional(),
     status: z.enum(['open', 'closed']).optional(),
   });
+
+/** The zone a booking is in, when this staff member or admin looks after it. */
+export async function zoneOfReservation(req, res) {
+  const id = parsePositiveIntId(req.params.id);
+  const r = id ? await prisma.reservation.findFirst({ where: { id }, select: { slot: { select: { zone: true } } } }) : null;
+  if (!r || (req.user.role === 'staff' && !req.user.zoneIds.includes(r.slot.zone.id))) {
+    res.status(404).json({ success: false, message: 'Reservation not found in your assigned zones.' });
+    return null;
+  }
+  return r.slot.zone;
+}
 
 export const updateStaffSlotSchema = z.object({
   status: z.enum(['available', 'maintenance']),
@@ -61,7 +73,7 @@ export const staffLookupQuerySchema = z.object({
  */
 export async function resolveScopeZone(req, res) {
   if (req.user.role === 'staff') {
-    if (!req.user.assignedZoneId) {
+    if (!req.user.zoneIds.length) {
       res.status(400).json({
         success: false,
         code: 'NO_ZONE_ASSIGNED',
@@ -69,7 +81,12 @@ export async function resolveScopeZone(req, res) {
       });
       return null;
     }
-    const zone = await prisma.zone.findFirst({ where: { id: req.user.assignedZoneId } });
+    const wanted = parsePositiveIntId(req.query.zoneId ?? req.body?.zoneId);
+    if (wanted && !req.user.zoneIds.includes(wanted)) {
+      res.status(403).json({ success: false, message: 'That parking zone isn’t assigned to you.' });
+      return null;
+    }
+    const zone = await prisma.zone.findFirst({ where: { id: wanted || req.user.zoneIds[0] } });
     if (!zone) {
       res.status(404).json({ success: false, message: 'Assigned parking zone not found.' });
       return null;
@@ -131,7 +148,7 @@ export async function getStaffDashboard(req, res, next) {
           },
         }),
         prisma.user.findMany({
-          where: { role: 'staff', assignedZoneId: zone.id },
+          where: staffOfZone(zone.id),
           select: { id: true, fullName: true, email: true, status: true },
           orderBy: { fullName: 'asc' },
         }),
@@ -295,7 +312,7 @@ export async function updateStaffSlot(req, res, next) {
 const staffReservationInclude = {
   user: { select: { id: true, fullName: true, email: true, phone: true, memberType: true, idNumber: true, college: true } },
   vehicle: { select: { id: true, plateNumber: true, model: true, color: true, type: true } },
-  slot: { select: { id: true, slotNumber: true, vehicleType: true } },
+  slot: { select: { id: true, slotNumber: true, vehicleType: true, zone: { select: { id: true, name: true } } } },
 };
 
 export async function getStaffReservations(req, res, next) {
@@ -341,7 +358,8 @@ export async function lookupStaffReservation(req, res, next) {
     const term = req.query.q;
     const reservations = await prisma.reservation.findMany({
       where: {
-        slot: { zoneId: zone.id },
+        // A guard running several zones can scan a pass for any of them.
+        ...(req.user.role === 'staff' ? { slot: { zoneId: { in: req.user.zoneIds } } } : {}),
         OR: [
           { referenceCode: { equals: term, mode: 'insensitive' } },
           { referenceCode: { contains: term, mode: 'insensitive' } },
@@ -384,7 +402,7 @@ export async function updateStaffReservationStatus(req, res, next) {
       return;
     }
 
-    const zone = await resolveScopeZone(req, res);
+    const zone = await zoneOfReservation(req, res);
     if (!zone) return;
 
     const { status, reason, override } = req.body;

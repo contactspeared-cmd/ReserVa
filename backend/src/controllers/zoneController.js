@@ -180,6 +180,7 @@ export async function deleteZone(req, res, next) {
         prisma.slot.updateMany({ where: { zoneId }, data: { archivedAt: now } }),
         prisma.zone.update({ where: { id: zoneId }, data: { archivedAt: now, status: 'closed' } }),
         prisma.user.updateMany({ where: { assignedZoneId: zoneId }, data: { assignedZoneId: null } }),
+        prisma.zone.update({ where: { id: zoneId }, data: { zoneStaff: { set: [] } } }),
         prisma.preBooking.updateMany({ where: { zoneId, status: { in: ['waiting', 'notified'] } }, data: { status: 'cancelled' } }),
       ]);
     } else {

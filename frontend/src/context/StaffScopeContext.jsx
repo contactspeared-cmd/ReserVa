@@ -6,13 +6,15 @@ const StaffScopeContext = createContext(null);
 const KEY = 'reserva_staff_zone';
 
 /**
- * Staff are locked to their assigned zone (the server enforces it). Admins using
- * the staff portal pick which zone to operate; the choice is remembered.
+ * Staff work in the zones assigned to them (the server enforces it); admins in any.
+ * With more than one, they pick which to look at, and the choice is remembered.
  */
 export function StaffScopeProvider({ children }) {
   const { user, socket } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const [zones, setZones] = useState([]);
+  const [allZones, setZones] = useState([]);
+  const myZones = user?.zones;
+  const zones = useMemo(() => (isAdmin ? allZones : myZones || []), [isAdmin, allZones, myZones]);
   const [zoneId, setZoneIdState] = useState(() => {
     const stored = Number(localStorage.getItem(KEY));
     return Number.isSafeInteger(stored) && stored > 0 ? stored : null;
@@ -26,11 +28,11 @@ export function StaffScopeProvider({ children }) {
         setZones(res.zones || []);
         setZoneIdState((current) => {
           if (current && res.zones?.some((z) => z.id === current)) return current;
-          return user.assignedZoneId || res.zones?.[0]?.id || null;
+          return res.zones?.[0]?.id || null;
         });
       })
       .catch(() => setZones([]));
-  }, [isAdmin, user?.assignedZoneId]);
+  }, [isAdmin]);
 
   useEffect(() => {
     if (isAdmin && socket && zoneId) socket.emit('zone:watch', zoneId);
@@ -45,16 +47,17 @@ export function StaffScopeProvider({ children }) {
         /* ignore */
       }
     };
+    const current = isAdmin ? zoneId : (zones.find((z) => z.id === zoneId) || zones[0])?.id ?? null;
     return {
       isAdmin,
       zones,
-      zoneId: isAdmin ? zoneId : user?.assignedZoneId ?? null,
+      zoneId: current,
       setZoneId,
-      // Query params for /staff endpoints. Staff send nothing; the server uses their assignment.
-      scope: isAdmin && zoneId ? { zoneId } : {},
+      // Query params for /staff endpoints.
+      scope: current ? { zoneId: current } : {},
       ready: !isAdmin || Boolean(zoneId) || zones.length === 0,
     };
-  }, [isAdmin, zones, zoneId, user?.assignedZoneId]);
+  }, [isAdmin, zones, zoneId]);
 
   return <StaffScopeContext.Provider value={value}>{children}</StaffScopeContext.Provider>;
 }

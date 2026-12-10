@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import prisma from '../prisma.js';
 import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
+import { withZones, zonesData, zonesOf, zonesSelect } from '../utils/staffZones.js';
 import { refreshUserSockets } from '../services/socketService.js';
 import { cancelUpcoming } from '../services/relocationService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
@@ -25,7 +26,7 @@ export const updateUserStatusSchema = z.object({
 
 export const updateUserRoleSchema = z.object({
   role: z.enum(['user', 'staff', 'admin']),
-  zoneId: z.number().int().positive().nullable().optional(),
+  zoneIds: z.array(z.number().int().positive()).max(50).default([]),
 });
 
 export async function getDashboard(_req, res, next) {
@@ -110,7 +111,7 @@ export async function getDashboard(_req, res, next) {
           fullName: true,
           email: true,
           status: true,
-          assignedZone: { select: { id: true, name: true } },
+          ...zonesSelect,
         },
         orderBy: { fullName: 'asc' },
       }),
@@ -140,7 +141,7 @@ export async function getDashboard(_req, res, next) {
         monthlyParkings,
       },
       zones: zoneStats,
-      staff: staffUsers,
+      staff: staffUsers.map(withZones),
       recentActivity: {
         reservations: recentReservations,
         auditLogs: recentAuditLogs,
@@ -186,7 +187,7 @@ export async function getUsersAdmin(req, res, next) {
         phone: true,
         status: true,
         createdAt: true,
-        assignedZone: { select: { id: true, name: true } },
+        ...zonesSelect,
         _count: {
           select: {
             vehicles: true,
@@ -211,7 +212,7 @@ export async function getUsersAdmin(req, res, next) {
     res.json({
       success: true,
       count: users.length,
-      users,
+      users: users.map(withZones),
       counts,
       pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
     });
@@ -308,7 +309,8 @@ export async function updateUserRoleAdmin(req, res, next) {
       return;
     }
 
-    const { role, zoneId } = req.body;
+    const { role } = req.body;
+    const zoneIds = role === 'staff' ? [...new Set(req.body.zoneIds)] : [];
 
     const user = await prisma.user.findUnique({ where: { id: targetUserId } });
     if (!user) {
@@ -316,21 +318,13 @@ export async function updateUserRoleAdmin(req, res, next) {
       return;
     }
 
-    let assignedZoneId = null;
-    if (role === 'staff' || (role === 'admin' && zoneId)) {
-      if (role === 'staff' && !zoneId) {
-        res.status(400).json({
-          success: false,
-          message: 'Staff accounts must be assigned to a parking zone.',
-        });
-        return;
-      }
-      const zone = await prisma.zone.findFirst({ where: { id: zoneId } });
-      if (!zone) {
-        res.status(404).json({ success: false, message: 'Selected parking zone not found.' });
-        return;
-      }
-      assignedZoneId = zone.id;
+    if (role === 'staff' && !zoneIds.length) {
+      res.status(400).json({ success: false, message: 'Staff accounts must be assigned to at least one parking zone.' });
+      return;
+    }
+    if (zoneIds.length && (await prisma.zone.count({ where: { id: { in: zoneIds }, archivedAt: null } })) !== zoneIds.length) {
+      res.status(404).json({ success: false, message: 'Selected parking zone not found.' });
+      return;
     }
 
     if (user.role === 'admin' && user.status === 'active' && role !== 'admin') {
@@ -348,23 +342,24 @@ export async function updateUserRoleAdmin(req, res, next) {
 
     const updated = await prisma.user.update({
       where: { id: targetUserId },
-      data: { role, assignedZoneId },
+      data: { role, ...zonesData(zoneIds) },
       select: {
         id: true,
         fullName: true,
         email: true,
         role: true,
         memberType: true,
-        assignedZone: { select: { id: true, name: true } },
+        ...zonesSelect,
       },
     });
     refreshUserSockets(targetUserId);
 
+    const zoneNames = zonesOf(updated).map((z) => z.name).join(', ');
     await audit(
       req.user,
       'USER_ROLE_UPDATED',
       `${actorName(req.user)} changed ${user.fullName} (${user.email}) role from ${user.role} to ${role}${
-        updated.assignedZone ? ` (zone: ${updated.assignedZone.name})` : ''
+        zoneNames ? ` (zones: ${zoneNames})` : ''
       }.`,
       { entityType: 'user', entityId: targetUserId }
     );
@@ -372,13 +367,13 @@ export async function updateUserRoleAdmin(req, res, next) {
     res.json({
       success: true,
       message: `${user.fullName} is now ${
-        role === 'staff' && updated.assignedZone
-          ? `staff for ${updated.assignedZone.name}`
+        role === 'staff'
+          ? `staff for ${zoneNames}`
           : role === 'admin'
           ? 'an administrator'
           : 'a regular user'
       }.`,
-      user: updated,
+      user: withZones(updated),
     });
   } catch (err) {
     next(err);

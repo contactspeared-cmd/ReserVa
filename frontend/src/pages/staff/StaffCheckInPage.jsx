@@ -16,6 +16,7 @@ import { Callout } from '../../components/common/Callout';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { EmptyState } from '../../components/common/EmptyState';
 import { SkeletonRows } from '../../components/common/Skeleton';
+import { usePaged } from '../../hooks/usePaged';
 import { parseScan } from '../../utils/qr';
 import { QrScanner } from '../../components/console/QrScanner';
 import { reservationActions } from '../../components/console/ReservationsTable';
@@ -60,6 +61,7 @@ function ResultCard({ r, highlight, onAction, busyId, onWalkIn, onExit, exitingI
         </span>
         <span className="res-cell-secondary">
           {referenceOf(r)} · {formatDay(r.startTime)} {formatTimeRange(r.startTime, r.endTime)}
+          {r.slot?.zone?.name ? ` · ${r.slot.zone.name}` : ''}
         </span>
         {late && <Callout tone="warning">Past the {gracePeriodMinutes}-minute grace period. Check in only if the driver is here now.</Callout>}
         {isTerminal && (
@@ -222,7 +224,7 @@ function WalkInDialog({ isOpen, onClose, scope, onDone }) {
 }
 
 export const StaffCheckInPage = () => {
-  const { scope, zoneId, ready, isAdmin, setZoneId } = useStaffScope();
+  const { scope, zoneId, ready, zones, setZoneId } = useStaffScope();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState(null);
   const [searching, setSearching] = useState(false);
@@ -245,14 +247,18 @@ export const StaffCheckInPage = () => {
   const [elsewhere, setElsewhere] = useState(null);
   const lastQuery = useRef('');
 
+  const arrivalsPage = usePaged(arrivals || [], 8, 'driver');
+  const leavingPage = usePaged(leaving, 8, 'car');
+  const parkedPage = usePaged(parked, 8, 'car');
+
   const loadLists = useCallback(async () => {
     if (!ready) return;
     try {
       const today = toCampusDateString();
       const [due, here, late, out] = await Promise.all([
-        api.getStaffReservations({ ...scope, status: 'reserved', sort: 'startTime', dir: 'asc', pageSize: 50 }),
-        api.getStaffReservations({ ...scope, status: 'occupied', sort: 'startTime', dir: 'asc', pageSize: 50 }),
-        api.getStaffReservations({ ...scope, status: 'overstay', sort: 'startTime', dir: 'asc', pageSize: 50 }),
+        api.getStaffReservations({ ...scope, status: 'reserved', sort: 'startTime', dir: 'asc', pageSize: 200 }),
+        api.getStaffReservations({ ...scope, status: 'occupied', sort: 'startTime', dir: 'asc', pageSize: 200 }),
+        api.getStaffReservations({ ...scope, status: 'overstay', sort: 'startTime', dir: 'asc', pageSize: 200 }),
         api.getStaffLeaving(scope),
       ]);
       const isToday = (r) => toCampusDateString(r.startTime) <= today;
@@ -320,7 +326,7 @@ export const StaffCheckInPage = () => {
       onScan(askedBay);
       return;
     }
-    if (isAdmin && askedZone && askedZone !== zoneId) {
+    if (askedZone && askedZone !== zoneId && zones.some((z) => z.id === askedZone)) {
       setZoneId(askedZone);
       return;
     }
@@ -429,25 +435,15 @@ export const StaffCheckInPage = () => {
             </Card>
           )}
           {results && results.length === 0 && elsewhere && (
-            <Callout
-              tone="warning"
-              title={`This booking is for ${elsewhere.name}`}
-              action={
-                isAdmin ? (
-                  <Button size="sm" variant="outline" onClick={() => setParams({ q: lastQuery.current, zone: String(elsewhere.id) })}>
-                    Switch to it
-                  </Button>
-                ) : undefined
-              }
-            >
-              {isAdmin ? 'You’re viewing a different zone.' : 'Send the driver to that zone. Its staff can check them in.'}
+            <Callout tone="warning" title={`This booking is for ${elsewhere.name}`}>
+              Send the driver to that zone. Its staff can check them in.
             </Callout>
           )}
           {results && results.length === 0 && !elsewhere && (
             <EmptyState
               bordered
               icon="search"
-              title="No booking found in this zone"
+              title="No booking found"
               description="Check the reference or plate. If the driver has no booking, use Walk-in."
               actionLabel="Walk-in"
               onAction={() => setWalkIn(true)}
@@ -470,7 +466,7 @@ export const StaffCheckInPage = () => {
               <p className="res-text-sm res-text-muted">No more arrivals expected today.</p>
             ) : (
               <ul className="res-stack res-stack--sm" style={{ listStyle: 'none' }}>
-                {arrivals.map((r) => (
+                {arrivalsPage.visible.map((r) => (
                   <li key={r.id} className="res-cluster res-cluster--between" style={{ flexWrap: 'nowrap' }}>
                     <button type="button" className="res-notice__body" onClick={() => { setQuery(r.referenceCode); setResults([r]); lastQuery.current = r.referenceCode; }}>
                       <span className="res-cell-primary"><span className="res-code">{r.slot?.slotNumber}</span> · {r.vehicle?.plateNumber} · {r.user?.fullName}</span>
@@ -481,11 +477,12 @@ export const StaffCheckInPage = () => {
                 ))}
               </ul>
             )}
+            {arrivalsPage.pager}
           </Card>
           {leaving.length > 0 && (
             <Card title="Heading to the gate" subtitle="Left their bay in the last 30 minutes">
               <ul className="res-stack res-stack--sm" style={{ listStyle: 'none' }}>
-                {leaving.map((r) => (
+                {leavingPage.visible.map((r) => (
                   <li key={r.id} className="res-cluster res-cluster--between" style={{ flexWrap: 'nowrap' }}>
                     <span style={{ minWidth: 0 }}>
                       <span className="res-cell-primary">{r.vehicle?.plateNumber} · <span className="res-code">{r.slot?.slotNumber}</span></span>
@@ -495,6 +492,7 @@ export const StaffCheckInPage = () => {
                   </li>
                 ))}
               </ul>
+              {leavingPage.pager}
             </Card>
           )}
           {later.length > 0 && (
@@ -518,7 +516,7 @@ export const StaffCheckInPage = () => {
               <p className="res-text-sm res-text-muted">Nobody is checked in right now.</p>
             ) : (
               <ul className="res-stack res-stack--sm" style={{ listStyle: 'none' }}>
-                {parked.map((r) => (
+                {parkedPage.visible.map((r) => (
                   <li key={r.id} className="res-cluster res-cluster--between" style={{ flexWrap: 'nowrap' }}>
                     <span style={{ minWidth: 0 }}>
                       <span className="res-cell-primary"><span className="res-code">{r.slot?.slotNumber}</span> · {r.vehicle?.plateNumber} · {r.user?.fullName}</span>
@@ -533,6 +531,7 @@ export const StaffCheckInPage = () => {
                 ))}
               </ul>
             )}
+            {parkedPage.pager}
           </Card>
         </div>
       </div>

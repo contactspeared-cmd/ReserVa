@@ -13,6 +13,7 @@ import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { EmptyState, ErrorState } from '../../components/common/EmptyState';
 import { SkeletonRows } from '../../components/common/Skeleton';
 import { DateFilter, DEFAULT_DATE_FILTER, matchesDateFilter } from '../../components/common/DateFilter';
+import { usePaged } from '../../hooks/usePaged';
 import { PAST_RESERVATION_STATUSES } from '../../constants/status';
 import { formatDay, formatTimeRange, referenceOf } from '../../utils/format';
 
@@ -107,6 +108,8 @@ export const MyReservationsPage = () => {
       .toLowerCase()
       .includes(query);
   });
+
+  const bookingsPage = usePaged(filtered, 10, 'booking', [activeTab, query, zoneFilter, JSON.stringify(dateFilter)].join('|'));
 
   const hasFilters = Boolean(query) || zoneFilter !== 'all' || dateFilter.preset !== 'all';
   const clearFilters = () => {
@@ -241,13 +244,14 @@ export const MyReservationsPage = () => {
             />
           ) : (
             <ul className="res-booking-list">
-              {filtered.map((r) => (
+              {bookingsPage.visible.map((r) => (
                 <li key={r.id}>
                   <BookingCard r={r} past={PAST_RESERVATION_STATUSES.includes(r.status)} />
                 </li>
               ))}
             </ul>
           )}
+          {bookingsPage.pager}
         </div>
       )}
 

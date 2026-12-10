@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import prisma from '../prisma.js';
+import { zonesOf, zonesSelect } from '../utils/staffZones.js';
 
 /**
  * Production must set JWT_SECRET (server.js refuses to boot otherwise). In
@@ -53,7 +54,7 @@ export async function requireAuth(req, res, next) {
 
     const dbUser = await prisma.user.findUnique({
       where: { id: decoded.id },
-      select: { id: true, email: true, role: true, status: true, fullName: true, memberType: true, assignedZoneId: true, passwordChangedAt: true },
+      select: { id: true, email: true, role: true, status: true, fullName: true, memberType: true, assignedZoneId: true, passwordChangedAt: true, ...zonesSelect },
     });
 
     if (!dbUser) {
@@ -79,6 +80,7 @@ export async function requireAuth(req, res, next) {
       fullName: dbUser.fullName,
       memberType: dbUser.memberType,
       assignedZoneId: dbUser.assignedZoneId,
+      zoneIds: zonesOf(dbUser).map((z) => z.id),
     };
 
     next();

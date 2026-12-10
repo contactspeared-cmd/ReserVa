@@ -15,7 +15,7 @@ export function StaffList({ members = [], showZone = false, emptyText = 'No staf
           <div style={{ flex: 1, minWidth: 0 }}>
             <span className="res-cell-primary res-truncate">{m.fullName}</span>
             <span className="res-cell-secondary res-truncate">
-              {showZone ? m.assignedZone?.name || 'No zone assigned' : m.email}
+              {showZone ? m.zones?.map((z) => z.name).join(', ') || 'No zone assigned' : m.email}
             </span>
           </div>
           <Badge status={m.status} size="sm" />

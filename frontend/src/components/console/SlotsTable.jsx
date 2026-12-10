@@ -12,6 +12,7 @@ export function SlotsTable({
   rows,
   isLoading,
   showZone = false,
+  pageSize,
   onToggleMaintenance,
   onEdit,
   onDelete,
@@ -90,6 +91,8 @@ export function SlotsTable({
       isRowSelectable={(s) => ['available', 'maintenance'].includes(s.status)}
       empty={empty}
       caption="Parking slots"
+      pageSize={pageSize}
+      noun="slot"
     />
   );
 }

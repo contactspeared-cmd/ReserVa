@@ -159,6 +159,8 @@ export const AdminAnnouncementsPage = () => {
         ) : (
           <Table
             caption="Sent announcements"
+            pageSize={10}
+            noun="announcement"
             isLoading={isLoading}
             columns={[
               {

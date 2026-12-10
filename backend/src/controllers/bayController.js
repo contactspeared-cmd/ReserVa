@@ -76,7 +76,7 @@ export async function scanBayQr(req, res, next) {
       return;
     }
 
-    if (req.user.role === 'staff' && req.user.assignedZoneId !== slot.zoneId) {
+    if (req.user.role === 'staff' && !req.user.zoneIds.includes(slot.zoneId)) {
       res.status(403).json({ success: false, message: `Bay ${slot.slotNumber} is not in your assigned zone.` });
       return;
     }

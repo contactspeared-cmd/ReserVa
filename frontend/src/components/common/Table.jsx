@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { usePaged } from '../../hooks/usePaged';
 import { Icon } from './Icon';
 import { Skeleton } from './Skeleton';
 
@@ -16,6 +17,7 @@ function compare(a, b) {
  * - columns: [{ key, header, render?, sortable?, sortValue?(row), className?, align? }]
  * - Sorting is client-side unless `onSortChange` is given (then `sort` is controlled).
  * - `selectable` adds checkboxes; selection is controlled via selectedKeys/onSelectionChange.
+ * - `pageSize` pages rows that are all loaded already (after sorting).
  * - On phones rows become cards (labels from `header`), unless cardsOnMobile={false}.
  */
 export function Table({
@@ -37,11 +39,13 @@ export function Table({
   cardsOnMobile = true,
   maxHeight,
   caption,
+  pageSize,
+  noun,
 }) {
   const [localSort, setLocalSort] = useState(defaultSort);
   const sort = onSortChange ? controlledSort : localSort;
 
-  const rows = useMemo(() => {
+  const sortedRows = useMemo(() => {
     if (!sort || onSortChange) return data;
     const col = columns.find((c) => c.key === sort.key);
     if (!col) return data;
@@ -49,6 +53,8 @@ export function Table({
     const sorted = [...data].sort((a, b) => compare(get(a), get(b)));
     return sort.dir === 'desc' ? sorted.reverse() : sorted;
   }, [data, sort, columns, onSortChange]);
+  const paged = usePaged(sortedRows, pageSize || Infinity, noun, `${sort?.key}:${sort?.dir}`);
+  const rows = pageSize ? paged.visible : sortedRows;
 
   const toggleSort = (key) => {
     const next = !sort || sort.key !== key ? { key, dir: 'asc' } : sort.dir === 'asc' ? { key, dir: 'desc' } : null;
@@ -72,7 +78,7 @@ export function Table({
   const colCount = columns.length + (selectable ? 1 : 0);
   const labelOf = (col) => (typeof col.header === 'string' ? col.header : col.label || '');
 
-  return (
+  const table = (
     <div
       className={`res-table-wrap ${cardsOnMobile ? 'res-table-wrap--cards' : ''} ${className}`.trim()}
       style={maxHeight ? { '--table-max-height': maxHeight } : undefined}
@@ -168,5 +174,12 @@ export function Table({
         </tbody>
       </table>
     </div>
+  );
+  if (!pageSize || !paged.pager) return table;
+  return (
+    <>
+      {table}
+      {paged.pager}
+    </>
   );
 }
