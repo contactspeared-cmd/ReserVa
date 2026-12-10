@@ -22,6 +22,18 @@ export const CAMPUS_COORDINATES = {
   B: { lat: 6.912679, lng: 122.063213 },
 };
 
+/** Main vehicle entrances, surveyed at the gate. */
+export const CAMPUS_GATES = {
+  A: { lat: 6.912193523549156, lng: 122.06024666166098 },
+  B: { lat: 6.913344247886586, lng: 122.06366297474064 },
+};
+
+/** Gate coordinates for a zone (or campus key). */
+export function getCampusGate(zoneOrKey) {
+  const key = typeof zoneOrKey === 'string' ? zoneOrKey : campusKey(zoneOrKey);
+  return key ? CAMPUS_GATES[key] : null;
+}
+
 function isCampusBZone(zone) {
   return campusKey(zone) === 'B';
 }
@@ -53,11 +65,16 @@ export function getDirectionsPoint(target) {
 
 /**
  * Google Maps directions to a zone, a slot (uses its exact bay coordinates when
- * known), or any { lat, lng }. Passing a slot gives bay-level accuracy.
+ * known), or any { lat, lng }. When the campus is known, the gate is added as a
+ * waypoint so the route enters through the correct entrance before the bay.
  */
-export function getGoogleMapsDirectionsUrl(target) {
+export function getGoogleMapsDirectionsUrl(target, zone = null) {
   const { lat, lng } = getDirectionsPoint(target);
-  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+  const gate = getCampusGate(zone || target?.zone || target);
+
+  const parts = ['api=1', `destination=${lat},${lng}`, 'travelmode=driving'];
+  if (gate) parts.push(`waypoints=${gate.lat},${gate.lng}`);
+  return `https://www.google.com/maps/dir/?${parts.join('&')}`;
 }
 
 export const CarParkMap = ({
@@ -569,7 +586,7 @@ export const CarParkMap = ({
             {selectedSlot && (
               <a
                 className="res-btn res-btn--outline res-btn--md res-btn--pill"
-                href={getGoogleMapsDirectionsUrl(selectedSlot)}
+                href={getGoogleMapsDirectionsUrl(selectedSlot, zones.find((z) => z.id === selectedSlot.zoneId))}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={`Directions to bay ${selectedSlot.slotNumber}`}

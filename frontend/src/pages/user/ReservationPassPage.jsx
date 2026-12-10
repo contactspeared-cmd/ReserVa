@@ -226,7 +226,7 @@ export const ReservationPassPage = () => {
             </Button>
           )}
           {directionsTarget && (
-            <a className="res-btn res-btn--outline" href={getGoogleMapsDirectionsUrl(directionsTarget)} target="_blank" rel="noopener noreferrer">
+            <a className="res-btn res-btn--outline" href={getGoogleMapsDirectionsUrl(directionsTarget, zone)} target="_blank" rel="noopener noreferrer">
               {bayHasCoords ? `Directions to bay ${r.slot.slotNumber}` : 'Directions'}
             </a>
           )}

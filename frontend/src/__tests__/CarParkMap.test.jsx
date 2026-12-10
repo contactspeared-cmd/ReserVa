@@ -133,6 +133,18 @@ describe('CarParkMap Component', () => {
     expect(getGoogleMapsDirectionsUrl(zone)).toContain('destination=6.912794,122.060675');
   });
 
+  it('routes through the campus gate before the bay', () => {
+    const slot = { id: 7, slotNumber: 'A1-07', zoneId: 1, latitude: 6.91293, longitude: 122.06087 };
+    const zoneA = { id: 1, name: 'Campus A Parking' };
+    const zoneB = { id: 2, name: 'Campus B Parking' };
+
+    const urlA = getGoogleMapsDirectionsUrl(slot, zoneA);
+    expect(urlA).toContain('waypoints=6.912193523549156,122.06024666166098');
+
+    const urlB = getGoogleMapsDirectionsUrl({ ...slot, zoneId: 2 }, zoneB);
+    expect(urlB).toContain('waypoints=6.913344247886586,122.06366297474064');
+  });
+
   it('renders 2D street map with clickable campus pins and landmarks toggle', async () => {
     const onSelectCampus = vi.fn();
 
