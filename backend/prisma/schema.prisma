@@ -22,6 +22,8 @@ model User {
   college      String?
   phone        String?
   status       String        @default("active")
+  assignedZoneId Int?
+  assignedZone   Zone?       @relation("ZoneStaff", fields: [assignedZoneId], references: [id], onDelete: SetNull)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -73,6 +75,7 @@ model Zone {
 
   slots              Slot[]
   preBookings        PreBooking[]
+  staffMembers       User[]       @relation("ZoneStaff")
 
   @@map("zones")
 }

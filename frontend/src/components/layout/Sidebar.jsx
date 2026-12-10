@@ -9,7 +9,9 @@ export const Sidebar = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const groups = [
+  const isStaffPortal = location.pathname.startsWith('/staff');
+
+  const adminGroups = [
     {
       title: 'OVERVIEW',
       items: [
@@ -28,7 +30,7 @@ export const Sidebar = () => {
       items: [
         { to: '/admin/vehicles', label: 'Vehicle Verification', icon: 'shield' },
         { to: '/admin/reservations', label: 'Reservations', icon: 'ticket' },
-        { to: '/admin/users', label: 'User Accounts', icon: 'users' },
+        { to: '/admin/users', label: 'User & Staff Accounts', icon: 'users' },
       ],
     },
     {
@@ -39,6 +41,31 @@ export const Sidebar = () => {
       ],
     },
   ];
+
+  const staffGroups = [
+    {
+      title: 'OVERVIEW',
+      items: [
+        { to: '/staff', label: 'Dashboard', icon: 'grid' },
+      ],
+    },
+    {
+      title: 'MY ZONE',
+      items: [
+        { to: '/staff/zone', label: 'Zone Settings', icon: 'map' },
+        { to: '/staff/slots', label: 'Slot Management', icon: 'car' },
+        { to: '/staff/reservations', label: 'Reservations', icon: 'ticket' },
+      ],
+    },
+    {
+      title: 'SYSTEM',
+      items: [
+        { to: '/zones', label: 'User Portal', icon: 'arrow' },
+      ],
+    },
+  ];
+
+  const groups = isStaffPortal ? staffGroups : adminGroups;
 
   return (
     <aside className="res-admin-sidebar">
@@ -62,7 +89,7 @@ export const Sidebar = () => {
               {group.title}
             </span>
             {group.items.map((item) => {
-              const isExact = item.to === '/admin';
+              const isExact = ['/admin', '/staff'].includes(item.to);
               const isActive = isExact
                 ? location.pathname === '/admin'
                 : location.pathname.startsWith(item.to);
@@ -94,7 +121,7 @@ export const Sidebar = () => {
               {user?.fullName || 'Admin'}
             </span>
             <span style={{ display: 'block', fontSize: '11px', color: 'rgba(255,255,255,0.5)' }}>
-              Administrator
+              {user?.role === 'admin' ? 'Administrator' : 'Parking Staff'}
             </span>
           </div>
           <button

@@ -10,6 +10,7 @@ import { getGoogleMapsDirectionsUrl } from './CarParkMap';
 import {
   parseOperatingHours,
   timeToMinutes,
+  getDefaultStartTime,
   RESERVATION_CLOSE_CAP_MINUTES,
 } from '../../utils/operatingHours';
 
@@ -59,6 +60,14 @@ export const CampusBookingModal = ({
     setCopiedDirections(false);
     setActiveReservation(null);
     setSelectedSlotId(null);
+
+    const hours = parseOperatingHours(zone.operatingHours);
+    const defaultStart = getDefaultStartTime(hours);
+    setSelectedTime(defaultStart);
+
+    const remainingMinutes =
+      Math.min(timeToMinutes(hours.close), RESERVATION_CLOSE_CAP_MINUTES) - timeToMinutes(defaultStart);
+    setDurationHours((prev) => Math.max(1, Math.min(prev, Math.floor(remainingMinutes / 60))));
 
     let cancelled = false;
     setIsLoadingVehicles(true);

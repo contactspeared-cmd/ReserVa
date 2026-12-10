@@ -1,4 +1,4 @@
-import React, { useEffect, useId } from 'react';
+import React, { useId } from 'react';
 import { Icon } from './Icon';
 import {
   DEFAULT_OPERATING_HOURS,
@@ -9,6 +9,7 @@ import {
 } from '../../utils/operatingHours';
 
 const MAX_DURATION_HOURS = 8;
+const DURATION_CHOICES = Array.from({ length: MAX_DURATION_HOURS }, (_, i) => i + 1);
 
 const formatIsoDate = (d) => {
   const year = d.getFullYear();
@@ -48,22 +49,8 @@ export const DateTimePicker = ({
     now,
   });
 
-  // Duration is capped by whatever is left between the earliest usable start
-  // and closing time, so a same-day booking can never exceed remaining hours.
-  const maxDurationHours = Math.max(
-    0,
-    Math.min(MAX_DURATION_HOURS, Math.floor((closeMin - earliest) / 60))
-  );
-  const durationOptions = Array.from({ length: maxDurationHours }, (_, i) => i + 1);
-  const noTimeRemaining = durationOptions.length === 0;
-
-  // Keep duration within the remaining window when constraints tighten
-  // (e.g. switching the date to today late in the day).
-  useEffect(() => {
-    if (maxDurationHours >= 1 && durationHours > maxDurationHours) {
-      onDurationChange(maxDurationHours);
-    }
-  }, [durationHours, maxDurationHours, onDurationChange]);
+  const remainingMinutes = Math.max(0, closeMin - earliest);
+  const noTimeRemaining = remainingMinutes < 60;
 
   const handleDateChange = (e) => {
     const value = e.target.value;
@@ -75,20 +62,13 @@ export const DateTimePicker = ({
 
   const startMin = startTime ? timeToMinutes(startTime) : null;
 
-  // Gently pull the start time into the allowed range (e.g. the default
-  // 08:00 when it is already afternoon, or after increasing duration).
-  useEffect(() => {
-    if (startMin === null || noTimeRemaining || latest < earliest) return;
-    if (startMin >= earliest && startMin <= latest) return;
-
-    const clamped = Math.min(Math.max(startMin, earliest), latest);
-    const snapped = earliest + Math.floor((clamped - earliest) / 15) * 15;
-    onStartTimeChange(minutesToTime(snapped));
-  }, [startMin, earliest, latest, noTimeRemaining, onStartTimeChange]);
-
   let rangeError = null;
-  if (!noTimeRemaining && startMin !== null && latest >= earliest) {
-    if (startMin < earliest) {
+  if (!noTimeRemaining && startMin !== null) {
+    if (latest < earliest) {
+      rangeError = `A ${durationHours}-hour booking does not fit in the remaining operating hours${
+        isToday ? ' today' : ''
+      }. Shorten the duration or choose an earlier start time.`;
+    } else if (startMin < earliest) {
       rangeError = isToday
         ? `Start time can't be earlier than ${formatTimeLabel(minutesToTime(earliest))} (current time).`
         : `Start time can't be earlier than the zone opening time (${formatTimeLabel(operatingHours.open)}).`;
@@ -147,7 +127,7 @@ export const DateTimePicker = ({
             {noTimeRemaining ? (
               <option value="">No duration available</option>
             ) : (
-              durationOptions.map((hrs) => (
+              DURATION_CHOICES.map((hrs) => (
                 <option key={hrs} value={hrs}>
                   {hrs} {hrs === 1 ? 'hour' : 'hours'}
                 </option>

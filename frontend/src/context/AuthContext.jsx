@@ -110,6 +110,7 @@ export const AuthProvider = ({ children }) => {
         isLoading,
         isAuthenticated: !!user,
         isAdmin: user?.role === 'admin',
+        isStaff: user?.role === 'staff',
         login,
         register,
         logout,

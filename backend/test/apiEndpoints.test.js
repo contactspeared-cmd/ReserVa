@@ -85,4 +85,9 @@ test('WMSU ReserVa Express REST API Endpoints', async (t) => {
     const res = await fetch(`${baseUrl}/api/admin/dashboard`);
     assert.equal(res.status, 401);
   });
+
+  await t.test('Staff dashboard rejects unauthenticated request with 401', async () => {
+    const res = await fetch(`${baseUrl}/api/staff/dashboard`);
+    assert.equal(res.status, 401);
+  });
 });

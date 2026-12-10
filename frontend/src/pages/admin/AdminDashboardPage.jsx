@@ -91,7 +91,7 @@ export const AdminDashboardPage = () => {
 
   if (!data) return null;
 
-  const { kpis, reports, zones, recentActivity } = data;
+  const { kpis, reports, zones, staff, recentActivity } = data;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -168,6 +168,18 @@ export const AdminDashboardPage = () => {
           <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--color-text-muted)' }}>Maintenance</span>
           <div style={{ marginTop: '4px', fontSize: '24px', fontWeight: 900, color: '#3F3F46' }}>{kpis.maintenanceSlots}</div>
           <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '2px', display: 'block' }}>Disabled slots</span>
+        </div>
+
+        <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid #FED7AA', background: 'rgba(255, 247, 237, 0.6)', padding: '16px', boxShadow: 'var(--shadow-card)' }}>
+          <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#9A3412' }}>Staff Accounts</span>
+          <div style={{ marginTop: '4px', fontSize: '24px', fontWeight: 900, color: '#7C2D12' }}>{kpis.staffCount}</div>
+          <span style={{ fontSize: '11px', color: '#C2410C', marginTop: '2px', display: 'block' }}>Zone managers</span>
+        </div>
+
+        <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '16px', boxShadow: 'var(--shadow-card)' }}>
+          <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--color-text-muted)' }}>Waitlist</span>
+          <div style={{ marginTop: '4px', fontSize: '24px', fontWeight: 900, color: 'var(--color-text)' }}>{kpis.waitingPreBookings}</div>
+          <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '2px', display: 'block' }}>Pre-booking queue</span>
         </div>
       </div>
 
@@ -253,6 +265,33 @@ export const AdminDashboardPage = () => {
           </div>
         </Card>
       </div>
+
+      <Card title="Staff & Zone Assignments" subtitle="Parking staff accounts and the zone each one manages">
+        {staff.length === 0 ? (
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', padding: '12px 0', textAlign: 'center', margin: 0 }}>
+            No staff accounts yet. Promote a user to staff from User, Staff & Admin Accounts.
+          </p>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px', paddingTop: '4px' }}>
+            {staff.map((member) => (
+              <div key={member.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px', borderRadius: '12px', border: '1px solid #F4F4F5', background: 'rgba(250,250,250,0.5)' }}>
+                <div style={{ width: 34, height: 34, borderRadius: '50%', background: '#FEF3C7', color: '#92400E', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '13px', flexShrink: 0 }}>
+                  {member.fullName.charAt(0)}
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <span style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {member.fullName}
+                  </span>
+                  <span style={{ display: 'block', fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                    {member.assignedZone?.name || 'No zone assigned'}
+                  </span>
+                </div>
+                <Badge status={member.status === 'active' ? 'Verified' : 'Rejected'} size="sm" />
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
         <Card title="Recent Reservations" subtitle="Latest bookings across campus">

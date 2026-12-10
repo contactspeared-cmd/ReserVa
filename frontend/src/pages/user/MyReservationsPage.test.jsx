@@ -5,10 +5,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { MyReservationsPage } from './MyReservationsPage';
 
 const mockGetMyReservations = vi.fn();
+const mockGetZones = vi.fn();
 
 vi.mock('../../services/api', () => ({
   api: {
     getMyReservations: () => mockGetMyReservations(),
+    getZones: () => mockGetZones(),
   },
 }));
 
@@ -63,6 +65,12 @@ describe('MyReservationsPage filtering', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetMyReservations.mockResolvedValue({ reservations: RESERVATIONS });
+    mockGetZones.mockResolvedValue({
+      zones: [
+        { id: 1, name: 'Campus A' },
+        { id: 2, name: 'Campus B' },
+      ],
+    });
   });
 
   it('renders all bookings', async () => {
@@ -72,6 +80,15 @@ describe('MyReservationsPage filtering', () => {
     expect(screen.getByText('RSV-00002')).toBeInTheDocument();
     expect(screen.getByText('RSV-00003')).toBeInTheDocument();
     expect(screen.getByText(/Showing 3 of 3 bookings/i)).toBeInTheDocument();
+  });
+
+  it('lists All Zones plus every campus zone in the zone dropdown', async () => {
+    renderPage();
+    await screen.findByText('RSV-00001');
+
+    const zoneSelect = screen.getByLabelText('Filter reservations by zone');
+    const optionLabels = Array.from(zoneSelect.querySelectorAll('option')).map((o) => o.textContent);
+    expect(optionLabels).toEqual(['All Zones', 'Campus A', 'Campus B']);
   });
 
   it('searches bookings by reference code, plate number, slot, and zone', async () => {

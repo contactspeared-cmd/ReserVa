@@ -29,6 +29,12 @@ import { AdminReservationsPage } from './pages/admin/AdminReservationsPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 
 
+import { StaffDashboardPage } from './pages/staff/StaffDashboardPage';
+import { StaffZonePage } from './pages/staff/StaffZonePage';
+import { StaffSlotsPage } from './pages/staff/StaffSlotsPage';
+import { StaffReservationsPage } from './pages/staff/StaffReservationsPage';
+
+
 import { DesignSystemPage } from './pages/DesignSystemPage';
 
 export default function App() {
@@ -79,6 +85,21 @@ export default function App() {
             <Route path="vehicles" element={<AdminVehiclesPage />} />
             <Route path="reservations" element={<AdminReservationsPage />} />
             <Route path="users" element={<AdminUsersPage />} />
+          </Route>
+
+          
+          <Route
+            path="/staff"
+            element={
+              <ProtectedRoute requireStaff>
+                <AdminLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<StaffDashboardPage />} />
+            <Route path="zone" element={<StaffZonePage />} />
+            <Route path="slots" element={<StaffSlotsPage />} />
+            <Route path="reservations" element={<StaffReservationsPage />} />
           </Route>
 
           

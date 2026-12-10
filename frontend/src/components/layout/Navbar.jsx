@@ -40,7 +40,7 @@ const themeOptionStyle = (isSelected) => ({
 });
 
 export const Navbar = () => {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, isStaff } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -108,6 +108,14 @@ export const Navbar = () => {
             <Link to="/admin" style={{ textDecoration: 'none' }}>
               <Button variant="secondary" size="sm" icon="shield">
                 Admin Portal
+              </Button>
+            </Link>
+          )}
+
+          {isStaff && (
+            <Link to="/staff" style={{ textDecoration: 'none' }}>
+              <Button variant="secondary" size="sm" icon="users">
+                Staff Portal
               </Button>
             </Link>
           )}

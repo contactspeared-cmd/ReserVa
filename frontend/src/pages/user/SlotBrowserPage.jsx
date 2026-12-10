@@ -22,6 +22,7 @@ export const SlotBrowserPage = () => {
   const [slots, setSlots] = useState([]);
   const [zones, setZones] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [viewMode, setViewMode] = useState('map');
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [selectedCampusZone, setSelectedCampusZone] = useState(null);
@@ -43,6 +44,7 @@ export const SlotBrowserPage = () => {
   const fetchSlots = async () => {
     try {
       setIsLoading(true);
+      setLoadError(null);
       const params = { limit: 500 };
       if (searchQuery.trim()) params.q = searchQuery.trim();
       if (zoneId !== 'all') params.zoneId = parseInt(zoneId, 10);
@@ -52,7 +54,7 @@ export const SlotBrowserPage = () => {
       const res = await api.getSlots(params);
       setSlots(res.data);
     } catch (err) {
-      console.error(err);
+      setLoadError(err.message || 'Failed to load parking slots. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -84,6 +86,22 @@ export const SlotBrowserPage = () => {
       socket.off('reservation:changed', handleUpdate);
     };
   }, [socket, zoneId, vehicleType, status]);
+
+  // Group slots by campus zone so "All Zones" still renders one card per zone.
+  const slotGroups = Object.values(
+    slots.reduce((groups, slot) => {
+      const key = slot.zoneId ?? 'unknown';
+      if (!groups[key]) {
+        groups[key] = {
+          zoneId: key,
+          zoneName: slot.zone?.name || `Zone ${slot.zoneId}`,
+          slots: [],
+        };
+      }
+      groups[key].slots.push(slot);
+      return groups;
+    }, {})
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -180,12 +198,27 @@ export const SlotBrowserPage = () => {
         </div>
       </div>
 
+      {loadError && (
+        <div
+          role="alert"
+          style={{ borderRadius: '12px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '12px 16px', fontSize: '12px', color: 'var(--color-primary-dark)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}
+        >
+          <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Icon name="warning" size={16} />
+            <span>{loadError}</span>
+          </span>
+          <Button variant="outline" size="sm" onClick={fetchSlots}>
+            Retry
+          </Button>
+        </div>
+      )}
+
       {isLoading ? (
         <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '48px', textAlign: 'center' }}>
           <span style={{ display: 'inline-block', width: 24, height: 24, border: '2px solid var(--color-border)', borderTopColor: 'var(--color-primary)', borderRadius: '50%', animation: 'res-spin 0.7s linear infinite' }} />
           <p style={{ marginTop: '8px', fontSize: '12px', color: 'var(--color-text-muted)' }}>Loading campus parking slots...</p>
         </div>
-      ) : slots.length === 0 ? (
+      ) : slots.length === 0 && !loadError ? (
         <div style={{ borderRadius: 'var(--radius-card)', border: '1px dashed var(--color-border)', background: '#fff', padding: '48px', textAlign: 'center' }}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px', color: 'var(--color-border)' }}>
             <Icon name="search" size={32} />
@@ -217,18 +250,34 @@ export const SlotBrowserPage = () => {
           searchQuery={searchQuery}
         />
       ) : viewMode === 'grid' ? (
-        <div style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', boxShadow: 'var(--shadow-card)' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: '10px' }}>
-            {slots.map((s) => (
-              <SlotGridCell
-                key={s.id}
-                slotNumber={s.slotNumber}
-                status={s.status}
-                vehicleType={s.vehicleType}
-                onClick={() => setSelectedSlot(s)}
-              />
-            ))}
-          </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {slotGroups.map((group) => (
+            <div
+              key={group.zoneId}
+              style={{ borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', boxShadow: 'var(--shadow-card)' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid #F4F4F5' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 800, color: 'var(--color-text)' }}>
+                  <Icon name="map" size={16} />
+                  {group.zoneName}
+                </span>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-text-muted)', background: '#F4F4F5', borderRadius: '999px', padding: '2px 10px' }}>
+                  {group.slots.length} slots
+                </span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: '10px' }}>
+                {group.slots.map((s) => (
+                  <SlotGridCell
+                    key={s.id}
+                    slotNumber={s.slotNumber}
+                    status={s.status}
+                    vehicleType={s.vehicleType}
+                    onClick={() => setSelectedSlot(s)}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         <Table

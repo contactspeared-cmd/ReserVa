@@ -13,6 +13,7 @@ import { DateFilter, DEFAULT_DATE_FILTER, matchesDateFilter } from '../../compon
 
 export const MyReservationsPage = () => {
   const [reservations, setReservations] = useState([]);
+  const [zones, setZones] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
@@ -41,6 +42,14 @@ export const MyReservationsPage = () => {
 
   useEffect(() => {
     fetchReservations();
+  }, []);
+
+  useEffect(() => {
+    if (typeof api.getZones !== 'function') return;
+    api
+      .getZones()
+      .then((res) => setZones(res.zones || []))
+      .catch((err) => console.warn('Failed to load zones:', err.message));
   }, []);
 
   useEffect(() => {
@@ -76,7 +85,12 @@ export const MyReservationsPage = () => {
 
   const now = new Date();
 
-  const zoneNames = [...new Set(reservations.map((r) => r.slot?.zone?.name).filter(Boolean))];
+  const zoneNames = [
+    ...new Set([
+      ...zones.map((z) => z.name),
+      ...reservations.map((r) => r.slot?.zone?.name),
+    ]),
+  ].filter(Boolean);
   const yearOptions = [
     ...new Set(
       reservations

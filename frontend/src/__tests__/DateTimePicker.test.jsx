@@ -103,40 +103,41 @@ describe('DateTimePicker Component - Booking Granularity & Rules', () => {
     expect(screen.getByText(/must start by 2:00 PM/i)).toBeInTheDocument();
   });
 
-  it('caps same-day duration to the remaining time from the current time', () => {
+  it('keeps the duration input available but flags durations that exceed remaining time', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 10, 14, 30, 0));
 
-    const handleDurationChange = vi.fn();
     renderPicker({
       selectedDate: todayIso(),
       durationHours: 2,
       operatingHours: { open: '05:30', close: '21:00' },
-      onDurationChange: handleDurationChange,
     });
 
-    // Only 90 minutes remain until 4:00 PM, so 1 hour is the longest duration.
+    // All durations remain selectable; the invalid one is reported instead.
     const durationOptions = Array.from(
       screen.getByLabelText('Duration').querySelectorAll('option')
     ).map((o) => Number(o.value));
-    expect(durationOptions).toEqual([1]);
-    expect(handleDurationChange).toHaveBeenCalledWith(1);
+    expect(durationOptions).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(screen.getByText(/does not fit in the remaining operating hours/i)).toBeInTheDocument();
   });
 
-  it('disallows same-day start times before the current time', () => {
+  it('does not overwrite the start time the user inputs', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 10, 14, 30, 0));
 
+    const handleStartTimeChange = vi.fn();
     renderPicker({
       selectedDate: todayIso(),
-      startTime: '08:00',
+      startTime: '13:00',
       durationHours: 1,
       operatingHours: { open: '05:30', close: '21:00' },
+      onStartTimeChange: handleStartTimeChange,
     });
 
-    const startInput = screen.getByLabelText('Start Time');
-    expect(startInput).toHaveAttribute('min', '14:45');
-    expect(screen.getByText(/can't be earlier than 2:45 PM \(current time\)/i)).toBeInTheDocument();
+    // The value stays as provided; the user gets an error instead of a reset.
+    expect(screen.getByLabelText('Start Time')).toHaveValue('13:00');
+    expect(handleStartTimeChange).not.toHaveBeenCalled();
+    expect(screen.getByText(/can't be earlier than/i)).toBeInTheDocument();
   });
 
   it('shows a notice when no parking time remains today', () => {

@@ -46,3 +46,16 @@ export function getStartTimeRange({ operatingHours, selectedDate, todayIso, dura
 
   return { earliest, latest, closeMin, openMin, isToday };
 }
+
+/**
+ * Sensible default start time: the next quarter-hour from now (or the zone
+ * opening time), falling back to the last bookable hour when the day is done.
+ */
+export function getDefaultStartTime(operatingHours = DEFAULT_OPERATING_HOURS, now = new Date()) {
+  const openMin = timeToMinutes(operatingHours.open);
+  const closeMin = Math.min(timeToMinutes(operatingHours.close), RESERVATION_CLOSE_CAP_MINUTES);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const earliest = Math.max(openMin, Math.ceil((nowMin + 1) / 15) * 15);
+  const fallback = Math.max(openMin, closeMin - 60);
+  return minutesToTime(earliest + 60 <= closeMin ? earliest : fallback);
+}

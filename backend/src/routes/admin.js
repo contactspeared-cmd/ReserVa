@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDashboard, getUsersAdmin, updateUserStatusAdmin, updateUserStatusSchema } from '../controllers/adminController.js';
+import { getDashboard, getUsersAdmin, updateUserStatusAdmin, updateUserStatusSchema, updateUserRoleAdmin, updateUserRoleSchema } from '../controllers/adminController.js';
 import { getVehiclesAdmin, verifyVehicle, verifyVehicleSchema } from '../controllers/vehicleController.js';
 import {
   getReservationsAdmin,
@@ -23,5 +23,6 @@ router.patch('/reservations/:id/status', validateBody(updateReservationStatusSch
 
 router.get('/users', getUsersAdmin);
 router.patch('/users/:id/status', validateBody(updateUserStatusSchema), updateUserStatusAdmin);
+router.patch('/users/:id/role', validateBody(updateUserRoleSchema), updateUserRoleAdmin);
 
 export default router;

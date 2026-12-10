@@ -36,7 +36,7 @@ export async function requireAuth(req, res, next) {
 
     const dbUser = await prisma.user.findUnique({
       where: { id: decoded.id },
-      select: { id: true, email: true, role: true, status: true, fullName: true, memberType: true },
+      select: { id: true, email: true, role: true, status: true, fullName: true, memberType: true, assignedZoneId: true },
     });
 
     if (!dbUser) {
@@ -55,6 +55,7 @@ export async function requireAuth(req, res, next) {
       role: dbUser.role,
       fullName: dbUser.fullName,
       memberType: dbUser.memberType,
+      assignedZoneId: dbUser.assignedZoneId,
     };
 
     next();
@@ -71,6 +72,20 @@ export function requireAdmin(req, res, next) {
 
   if (req.user.role !== 'admin') {
     res.status(403).json({ success: false, message: 'Access denied: Administrator privileges required.' });
+    return;
+  }
+
+  next();
+}
+
+export function requireStaff(req, res, next) {
+  if (!req.user) {
+    res.status(401).json({ success: false, message: 'Authentication required.' });
+    return;
+  }
+
+  if (!['staff', 'admin'].includes(req.user.role)) {
+    res.status(403).json({ success: false, message: 'Access denied: Staff or administrator privileges required.' });
     return;
   }
 
