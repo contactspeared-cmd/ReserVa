@@ -14,6 +14,10 @@ import {
   staffSlotsQuerySchema,
   staffReservationsQuerySchema,
   staffLookupQuerySchema,
+  lookupVehicleByPlate,
+  createWalkIn,
+  vehicleLookupQuerySchema,
+  walkInSchema,
 } from '../controllers/staffController.js';
 import { requireAuth, requireStaff } from '../middleware/authGuard.js';
 import { validateBody, validateQuery } from '../middleware/validate.js';
@@ -32,6 +36,8 @@ router.patch('/slots/:id', validateBody(updateStaffSlotSchema), updateStaffSlot)
 
 router.get('/reservations', validateQuery(staffReservationsQuerySchema), getStaffReservations);
 router.get('/reservations/lookup', validateQuery(staffLookupQuerySchema), lookupStaffReservation);
+router.get('/vehicles/lookup', validateQuery(vehicleLookupQuerySchema), lookupVehicleByPlate);
+router.post('/walk-ins', validateBody(walkInSchema), createWalkIn);
 router.patch(
   '/reservations/:id/status',
   validateBody(updateStaffReservationStatusSchema),

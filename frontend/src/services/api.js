@@ -173,6 +173,8 @@ export const api = {
   getStaffSlots: (params) => request(`/staff/slots${toQuery(params)}`),
   updateStaffSlot: (id, payload, scope) => request(`/staff/slots/${id}${toQuery(scope)}`, json('PATCH', payload)),
   getStaffReservations: (params) => request(`/staff/reservations${toQuery(params)}`),
+  lookupStaffVehicle: (plate, scope) => request(`/staff/vehicles/lookup${toQuery({ ...scope, plate })}`),
+  createWalkIn: (payload, scope) => request(`/staff/walk-ins${toQuery(scope)}`, json('POST', payload)),
   lookupStaffReservation: (q, scope) => request(`/staff/reservations/lookup${toQuery({ ...scope, q })}`),
   updateStaffReservationStatus: (id, status, scope, reason) =>
     request(

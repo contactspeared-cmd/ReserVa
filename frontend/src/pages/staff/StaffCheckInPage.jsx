@@ -1,0 +1,358 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '../../services/api';
+import { useStaffScope } from '../../context/StaffScopeContext';
+import { useToast } from '../../context/ToastContext';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
+import { PageHeader } from '../../components/common/PageHeader';
+import { Card } from '../../components/common/Card';
+import { Button } from '../../components/common/Button';
+import { Badge } from '../../components/common/Badge';
+import { Input } from '../../components/common/Input';
+import { Select } from '../../components/common/Select';
+import { Modal } from '../../components/common/Modal';
+import { Callout } from '../../components/common/Callout';
+import { EmptyState } from '../../components/common/EmptyState';
+import { SkeletonRows } from '../../components/common/Skeleton';
+import { QrScanner } from '../../components/console/QrScanner';
+import { reservationActions } from '../../components/console/ReservationsTable';
+import { useReservationActions } from '../../components/console/useReservationActions';
+import { formatCountdown, formatDay, formatTime, formatTimeRange, referenceOf, toCampusDateString, VEHICLE_TYPE_LABEL } from '../../utils/format';
+
+const DURATIONS = [30, 60, 120, 180, 240, 360, 480];
+
+function ResultCard({ r, highlight, onAction, busyId }) {
+  const actions = reservationActions(r.status);
+  const late = r.status === 'reserved' && Date.now() > new Date(r.startTime).getTime() + 15 * 60000;
+  return (
+    <div className={`res-desk-result ${highlight ? 'res-desk-result--match' : ''}`}>
+      <span className="res-booking-card__bay" style={{ height: 'auto', minHeight: 72 }}>
+        <span className="res-text-xs res-text-muted">Slot</span>
+        <strong>{r.slot?.slotNumber}</strong>
+      </span>
+      <div className="res-stack res-stack--sm" style={{ minWidth: 0 }}>
+        <div className="res-cluster res-cluster--between">
+          <span className="res-code" style={{ fontSize: 'var(--font-size-md)' }}>{r.vehicle?.plateNumber}</span>
+          <Badge status={r.status} size="sm" />
+        </div>
+        <span className="res-text-sm">
+          {r.user?.fullName} · {VEHICLE_TYPE_LABEL[r.vehicle?.type]}
+          {r.vehicle?.model ? ` · ${r.vehicle.model}` : ''}
+          {r.vehicle?.color ? ` · ${r.vehicle.color}` : ''}
+        </span>
+        <span className="res-cell-secondary">
+          {referenceOf(r)} · {formatDay(r.startTime)} {formatTimeRange(r.startTime, r.endTime)}
+        </span>
+        {late && <Callout tone="warning">Past the 15-minute grace period. Check in only if the driver is here now.</Callout>}
+        {actions.length > 0 && (
+          <div className="res-cluster">
+            {actions.map((a) => (
+              <Button
+                key={a.status}
+                size={a.variant === 'primary' ? 'md' : 'sm'}
+                variant={a.variant}
+                isLoading={busyId === `${r.id}:${a.status}`}
+                disabled={Boolean(busyId)}
+                onClick={() => onAction(r, a.status)}
+              >
+                {a.label}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function WalkInDialog({ isOpen, onClose, scope, onDone }) {
+  const toast = useToast();
+  const [plate, setPlate] = useState('');
+  const [results, setResults] = useState(null);
+  const [vehicle, setVehicle] = useState(null);
+  const [duration, setDuration] = useState(120);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setPlate('');
+      setResults(null);
+      setVehicle(null);
+      setError(null);
+    }
+  }, [isOpen]);
+
+  const search = async (e) => {
+    e.preventDefault();
+    if (plate.trim().length < 2) return;
+    setBusy(true);
+    try {
+      const res = await api.lookupStaffVehicle(plate.trim(), scope);
+      setResults(res.vehicles);
+      setVehicle(res.vehicles.length === 1 ? res.vehicles[0] : null);
+      setError(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const res = await api.createWalkIn({ vehicleId: vehicle.id, durationMinutes: duration }, scope);
+      toast.success(res.message);
+      onDone?.();
+      onClose();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const blocked = vehicle && (vehicle.verificationStatus !== 'verified' || vehicle.reservations.length > 0 || vehicle.user.status === 'suspended');
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Check in a walk-in"
+      subtitle="For a registered driver who arrived without a booking. We assign the first free slot that fits."
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button icon="check" onClick={submit} disabled={!vehicle || blocked} isLoading={busy && Boolean(vehicle)}>
+            Check in now
+          </Button>
+        </>
+      }
+    >
+      <div className="res-stack">
+        <form onSubmit={search} className="res-desk__search">
+          <Input aria-label="Plate number" placeholder="Plate number" value={plate} onChange={(e) => setPlate(e.target.value.toUpperCase())} autoComplete="off" />
+          <Button type="submit" variant="outline" icon="search" isLoading={busy && !vehicle}>Find</Button>
+        </form>
+        {error && <Callout tone="danger">{error}</Callout>}
+        {results && results.length === 0 && (
+          <Callout tone="warning" title="No registered vehicle with that plate">
+            The driver needs to register the vehicle in ReserVa and have it verified before they can park.
+          </Callout>
+        )}
+        {results && results.length > 1 && (
+          <div className="res-options" role="radiogroup" aria-label="Matching vehicles">
+            {results.map((v) => (
+              <button key={v.id} type="button" role="radio" aria-checked={vehicle?.id === v.id} className="res-option" onClick={() => setVehicle(v)}>
+                <span className="res-option__title res-code">{v.plateNumber}</span>
+                <span className="res-option__meta">{v.user.fullName}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {vehicle && (
+          <Card>
+            <div className="res-stack res-stack--sm">
+              <div className="res-cluster res-cluster--between">
+                <span className="res-code" style={{ fontSize: 'var(--font-size-md)' }}>{vehicle.plateNumber}</span>
+                <Badge status={vehicle.verificationStatus} size="sm" />
+              </div>
+              <span className="res-text-sm">{vehicle.user.fullName} · {vehicle.user.email}</span>
+              <span className="res-cell-secondary">{[VEHICLE_TYPE_LABEL[vehicle.type], vehicle.make, vehicle.model, vehicle.color].filter(Boolean).join(' · ')}</span>
+              {vehicle.verificationStatus !== 'verified' && <Callout tone="danger">This vehicle isn’t verified, so it can’t be checked in.</Callout>}
+              {vehicle.user.status === 'suspended' && <Callout tone="danger">The owner’s account is suspended.</Callout>}
+              {vehicle.reservations[0] && (
+                <Callout tone="info" title="Already booked">
+                  {vehicle.reservations[0].referenceCode} · slot {vehicle.reservations[0].slot.slotNumber}. Look it up on the desk instead.
+                </Callout>
+              )}
+              {!blocked && (
+                <Select
+                  label="Staying for"
+                  groupClassName="res-form-group--flush"
+                  value={String(duration)}
+                  onChange={(e) => setDuration(Number(e.target.value))}
+                  options={DURATIONS.map((m) => ({ value: String(m), label: m < 60 ? `${m} minutes` : `${m / 60} hour${m > 60 ? 's' : ''}` }))}
+                />
+              )}
+            </div>
+          </Card>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+export const StaffCheckInPage = () => {
+  const { scope, zoneId, ready } = useStaffScope();
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(null);
+  const [scanning, setScanning] = useState(false);
+  const [walkIn, setWalkIn] = useState(false);
+  const [arrivals, setArrivals] = useState(null);
+  const [parked, setParked] = useState([]);
+  const inputRef = useRef(null);
+  const lastQuery = useRef('');
+
+  const loadLists = useCallback(async () => {
+    if (!ready) return;
+    try {
+      const today = toCampusDateString();
+      const [due, here] = await Promise.all([
+        api.getStaffReservations({ ...scope, status: 'reserved', date: today, sort: 'startTime', dir: 'asc', pageSize: 50 }),
+        api.getStaffReservations({ ...scope, status: 'occupied', sort: 'startTime', dir: 'asc', pageSize: 50 }),
+      ]);
+      setArrivals(due.reservations);
+      setParked(here.reservations);
+    } catch {
+      setArrivals([]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, zoneId]);
+
+  const lookup = useCallback(
+    async (term) => {
+      const q = term.trim();
+      if (q.length < 2) return;
+      lastQuery.current = q;
+      setSearching(true);
+      setSearchError(null);
+      try {
+        const res = await api.lookupStaffReservation(q, scope);
+        setResults(res.reservations);
+      } catch (err) {
+        setSearchError(err.message);
+        setResults(null);
+      } finally {
+        setSearching(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [zoneId]
+  );
+
+  const refreshAll = async () => {
+    await loadLists();
+    if (lastQuery.current) await lookup(lastQuery.current);
+  };
+
+  useEffect(() => {
+    loadLists();
+  }, [loadLists]);
+  useLiveRefresh(['reservation:changed'], refreshAll);
+
+  const { request, busyId, dialog } = useReservationActions({
+    perform: (r, status, reason) => api.updateStaffReservationStatus(r.id, status, scope, reason),
+    onDone: refreshAll,
+  });
+
+  const onScan = (text) => {
+    setScanning(false);
+    setQuery(text);
+    lookup(text);
+  };
+
+  return (
+    <div className="res-page">
+      <PageHeader
+        title="Check-in desk"
+        description="Scan a driver’s pass or type the reference or plate, then check them in or out."
+        actions={<Button variant="outline" icon="walk" onClick={() => setWalkIn(true)}>Walk-in</Button>}
+      />
+
+      <div className="res-desk">
+        <div className="res-stack">
+          <Card>
+            <form
+              className="res-desk__search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                lookup(query);
+              }}
+            >
+              <Input
+                ref={inputRef}
+                aria-label="Reference code or plate number"
+                placeholder="WMSU-RES-… or plate"
+                value={query}
+                onChange={(e) => setQuery(e.target.value.toUpperCase())}
+                autoComplete="off"
+                autoFocus
+              />
+              <Button type="submit" icon="search" isLoading={searching} aria-label="Look up">Find</Button>
+              <Button type="button" variant="outline" icon="camera" onClick={() => setScanning(true)} aria-label="Scan QR code with camera" />
+            </form>
+            {scanning && (
+              <div style={{ marginTop: 'var(--space-4)' }}>
+                <QrScanner onScan={onScan} onClose={() => setScanning(false)} />
+              </div>
+            )}
+          </Card>
+
+          {searchError && <Callout tone="danger">{searchError}</Callout>}
+          {results && results.length === 0 && (
+            <EmptyState
+              bordered
+              icon="search"
+              title="No booking found in this zone"
+              description="Check the reference or plate. If the driver has no booking, use Walk-in."
+              actionLabel="Walk-in"
+              onAction={() => setWalkIn(true)}
+            />
+          )}
+          {results && results.length > 0 && (
+            <div className="res-stack res-stack--sm" aria-live="polite">
+              {results.map((r, i) => (
+                <ResultCard key={r.id} r={r} highlight={i === 0} onAction={request} busyId={busyId} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="res-stack">
+          <Card title="Arriving today" subtitle="Booked, not checked in yet">
+            {!arrivals ? (
+              <SkeletonRows rows={3} height={40} />
+            ) : arrivals.length === 0 ? (
+              <p className="res-text-sm res-text-muted">No more arrivals expected today.</p>
+            ) : (
+              <ul className="res-stack res-stack--sm" style={{ listStyle: 'none' }}>
+                {arrivals.map((r) => (
+                  <li key={r.id} className="res-cluster res-cluster--between" style={{ flexWrap: 'nowrap' }}>
+                    <button type="button" className="res-notice__body" onClick={() => { setQuery(r.referenceCode); setResults([r]); lastQuery.current = r.referenceCode; }}>
+                      <span className="res-cell-primary"><span className="res-code">{r.slot?.slotNumber}</span> · {r.vehicle?.plateNumber}</span>
+                      <span className="res-cell-secondary">{formatTime(r.startTime)} · {formatCountdown(r.startTime)}</span>
+                    </button>
+                    <Button size="sm" onClick={() => request(r, 'occupied')} disabled={Boolean(busyId)}>Check in</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card title="Parked now" subtitle={`${parked.length} vehicle${parked.length === 1 ? '' : 's'}`}>
+            {parked.length === 0 ? (
+              <p className="res-text-sm res-text-muted">Nobody is checked in right now.</p>
+            ) : (
+              <ul className="res-stack res-stack--sm" style={{ listStyle: 'none' }}>
+                {parked.map((r) => (
+                  <li key={r.id} className="res-cluster res-cluster--between" style={{ flexWrap: 'nowrap' }}>
+                    <span style={{ minWidth: 0 }}>
+                      <span className="res-cell-primary"><span className="res-code">{r.slot?.slotNumber}</span> · {r.vehicle?.plateNumber}</span>
+                      <span className="res-cell-secondary">Until {formatTime(r.endTime)}</span>
+                    </span>
+                    <Button size="sm" variant="outline" onClick={() => request(r, 'expired')} disabled={Boolean(busyId)}>Check out</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+      </div>
+
+      {dialog}
+      <WalkInDialog isOpen={walkIn} onClose={() => setWalkIn(false)} scope={scope} onDone={refreshAll} />
+    </div>
+  );
+};
