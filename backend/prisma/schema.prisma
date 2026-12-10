@@ -122,6 +122,17 @@ model Reservation {
   status        String   @default("reserved")
   referenceCode String   @unique
   reminderSentAt DateTime?
+  // Lifecycle facts (who/how/where), kept for audit and disputes.
+  checkedInAt      DateTime?
+  checkedOutAt     DateTime?
+  checkInMethod    String?   // self | self_geo | bay_qr | staff | walk_in
+  checkInLat       Float?
+  checkInLng       Float?
+  checkInAccuracyM Float?
+  checkInDistanceM Float?
+  bookedEndTime    DateTime? // original end when checked out early
+  cancelReason     String?
+  overstayAlertedAt DateTime?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

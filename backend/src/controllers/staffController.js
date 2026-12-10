@@ -4,12 +4,16 @@ import { parsePositiveIntId } from '../middleware/validate.js';
 import { emitSlotUpdate, emitReservationChange } from '../services/socketService.js';
 import { notifyUser } from '../services/notificationService.js';
 import { HttpError } from '../utils/httpError.js';
-import { changeReservationStatus } from '../services/reservationStatusService.js';
+import { changeReservationStatus, syncSlotStatus } from '../services/reservationStatusService.js';
 import { audit, actorName } from '../services/auditService.js';
 import { buildReservationFilter, validateReservationTimeWindow } from './reservationController.js';
 import { manilaDayRange, isIsoDate } from '../utils/time.js';
 import { countSlots } from '../utils/slotStats.js';
 import { operatingHoursSchema } from '../utils/operatingHours.js';
+import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
+import { blockingWhere } from '../utils/overlap.js';
+import { withReferenceCode } from '../utils/referenceCode.js';
+import { relocateForZoneChange, relocateFromSlots, relocationNote } from '../services/relocationService.js';
 
 export const updateStaffZoneSchema = z
   .object({
@@ -24,6 +28,7 @@ export const updateStaffSlotSchema = z.object({
 export const updateStaffReservationStatusSchema = z.object({
   status: z.enum(['occupied', 'expired', 'cancelled', 'no_show']),
   reason: z.string().trim().max(300).optional(),
+  override: z.boolean().optional(),
 });
 
 export const staffSlotsQuerySchema = z.object({
@@ -35,7 +40,7 @@ export const staffSlotsQuerySchema = z.object({
 
 export const staffReservationsQuerySchema = z.object({
   zoneId: z.coerce.number().int().positive().optional(),
-  status: z.enum(['all', 'reserved', 'occupied', 'expired', 'cancelled', 'no_show']).default('all'),
+  status: z.enum(['all', 'reserved', 'occupied', 'overstay', 'expired', 'cancelled', 'no_show']).default('all'),
   search: z.string().trim().max(100).default(''),
   date: z.string().refine((v) => v === '' || isIsoDate(v), 'date must be YYYY-MM-DD').default(''),
   page: z.coerce.number().int().positive().default(1),
@@ -108,7 +113,7 @@ export async function getStaffDashboard(req, res, next) {
       await Promise.all([
         prisma.slot.findMany({ where: { zoneId: zone.id }, select: { status: true, vehicleType: true } }),
         prisma.reservation.count({ where: { ...inZone, startTime: { gte: todayStart, lt: todayEnd } } }),
-        prisma.reservation.count({ where: { ...inZone, status: { in: ['reserved', 'occupied'] } } }),
+        prisma.reservation.count({ where: { ...inZone, status: { in: ACTIVE_RESERVATION_STATUSES } } }),
         prisma.reservation.count({
           where: { ...inZone, status: 'reserved', startTime: { gte: todayStart, lt: todayEnd } },
         }),
@@ -200,8 +205,10 @@ export async function updateStaffZone(req, res, next) {
       entityType: 'zone',
       entityId: updated.id,
     });
+    if (zone.status !== updated.status) emitSlotUpdate(null, `zone_${updated.status}`, updated.id);
+    const relocation = await relocateForZoneChange(zone, updated, req.user);
 
-    res.json({ success: true, message: 'Zone settings updated successfully.', zone: updated });
+    res.json({ success: true, message: `Zone settings updated successfully.${relocationNote(relocation)}`, zone: updated, relocation });
   } catch (err) {
     next(err);
   }
@@ -246,21 +253,31 @@ export async function updateStaffSlot(req, res, next) {
     const { status } = req.body;
 
     if (status === 'maintenance') {
-      const activeReservation = await prisma.reservation.findFirst({
-        where: { slotId, status: { in: ['reserved', 'occupied'] } },
+      // A car is in the bay: it can't be closed under them. Upcoming bookings are moved instead.
+      const parked = await prisma.reservation.findFirst({
+        where: { slotId, status: { in: ['occupied', 'overstay'] } },
       });
-      if (activeReservation) {
+      if (parked) {
         res.status(409).json({
           success: false,
-          message: 'Cannot set this slot to maintenance while it has an active or upcoming reservation.',
+          message: 'A car is parked in this slot. Put it under maintenance after the driver checks out.',
         });
         return;
       }
     }
 
-    const updated = await prisma.slot.update({ where: { id: slotId }, data: { status } });
+    let updated;
+    if (status === 'maintenance') {
+      updated = await prisma.slot.update({ where: { id: slotId }, data: { status } });
+    } else {
+      // Leaving maintenance: the slot follows its bookings again.
+      await prisma.slot.update({ where: { id: slotId }, data: { status: 'available' } });
+      await prisma.$transaction((tx) => syncSlotStatus(tx, slotId));
+      updated = await prisma.slot.findFirst({ where: { id: slotId } });
+    }
 
-    emitSlotUpdate(slotId, status, zone.id);
+    emitSlotUpdate(slotId, updated.status, zone.id);
+    const relocation = status === 'maintenance' ? await relocateFromSlots([slot], req.user) : null;
 
     await audit(
       req.user,
@@ -269,7 +286,7 @@ export async function updateStaffSlot(req, res, next) {
       { entityType: 'slot', entityId: slotId }
     );
 
-    res.json({ success: true, message: `Slot ${updated.slotNumber} is now ${status}.`, slot: updated });
+    res.json({ success: true, message: `Slot ${updated.slotNumber} is now ${updated.status}.${relocationNote(relocation || {})}`, slot: updated, relocation });
   } catch (err) {
     next(err);
   }
@@ -356,13 +373,14 @@ export async function updateStaffReservationStatus(req, res, next) {
     const zone = await resolveScopeZone(req, res);
     if (!zone) return;
 
-    const { status, reason } = req.body;
+    const { status, reason, override } = req.body;
     const reservation = await changeReservationStatus({
       reservationId,
       status,
       actor: req.user,
       zoneId: zone.id,
       reason,
+      override: Boolean(override),
     });
 
     res.json({ success: true, message: `Reservation marked as ${status.replace('_', '-')}.`, reservation });
@@ -403,7 +421,7 @@ export async function lookupVehicleByPlate(req, res, next) {
         verificationStatus: true,
         user: { select: { id: true, fullName: true, email: true, phone: true, status: true } },
         reservations: {
-          where: { status: { in: ['reserved', 'occupied'] } },
+          where: { status: { in: ACTIVE_RESERVATION_STATUSES } },
           select: { id: true, referenceCode: true, status: true, startTime: true, endTime: true, slot: { select: { slotNumber: true, zoneId: true } } },
           take: 1,
         },
@@ -455,10 +473,10 @@ export async function createWalkIn(req, res, next) {
 
     const compatible = vehicle.type === 'motorcycle' ? ['motorcycle'] : ['car', 'pwd'];
 
-    const reservation = await prisma.$transaction(async (tx) => {
+    const reservation = await withReferenceCode('WLK', (referenceCode) => prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${vehicle.userId} FOR UPDATE`;
       const active = await tx.reservation.findFirst({
-        where: { OR: [{ userId: vehicle.userId }, { vehicleId }], status: { in: ['reserved', 'occupied'] } },
+        where: { OR: [{ userId: vehicle.userId }, { vehicleId }], status: { in: ACTIVE_RESERVATION_STATUSES } },
       });
       if (active) throw new HttpError(409, `This driver already has an active booking (${active.referenceCode}). Check that one in instead.`);
 
@@ -474,12 +492,10 @@ export async function createWalkIn(req, res, next) {
 
       for (const slot of candidates) {
         await tx.$queryRaw`SELECT id FROM slots WHERE id = ${slot.id} FOR UPDATE`;
+        const locked = await tx.slot.findFirst({ where: { id: slot.id } });
+        if (!locked || locked.status === 'maintenance') continue;
         const clash = await tx.reservation.findFirst({
-          where: {
-            slotId: slot.id,
-            status: { in: ['reserved', 'occupied'] },
-            AND: [{ startTime: { lt: endTime } }, { endTime: { gt: startTime } }],
-          },
+          where: { slotId: slot.id, ...blockingWhere(startTime, endTime, now) },
         });
         if (clash) continue;
         const created = await tx.reservation.create({
@@ -490,15 +506,17 @@ export async function createWalkIn(req, res, next) {
             startTime,
             endTime,
             status: 'occupied',
-            referenceCode: `WMSU-WLK-${Math.random().toString(36).slice(2, 7).toUpperCase()}-${Date.now().toString().slice(-4)}`,
+            referenceCode,
+            checkedInAt: now,
+            checkInMethod: 'walk_in',
           },
           include: { slot: true, vehicle: true, user: { select: { id: true, fullName: true, email: true } } },
         });
-        await tx.slot.update({ where: { id: slot.id }, data: { status: 'occupied' } });
+        await syncSlotStatus(tx, slot.id, now);
         return created;
       }
       throw new HttpError(409, slotId ? 'That slot isn’t free for this time.' : `No free ${vehicle.type === 'motorcycle' ? 'motorcycle' : 'car'} slot in ${zone.name} for this time.`);
-    });
+    }));
 
     emitSlotUpdate(reservation.slotId, 'occupied', zone.id);
     emitReservationChange('occupied', { id: reservation.id, status: 'occupied', userId: reservation.userId, slotId: reservation.slotId, zoneId: zone.id });

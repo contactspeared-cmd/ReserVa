@@ -19,7 +19,7 @@ export const StaffReservationsPage = () => {
         scopeKey={zoneId}
         defaultDate={toCampusDateString()}
         fetchPage={(params) => api.getStaffReservations({ ...params, ...scope })}
-        perform={(r, status, reason) => api.updateStaffReservationStatus(r.id, status, scope, reason)}
+        perform={(r, status, reason, opts) => api.updateStaffReservationStatus(r.id, status, scope, reason, opts)}
       />
     </div>
   );

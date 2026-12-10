@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import prisma from '../prisma.js';
+import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { signToken } from '../middleware/authGuard.js';
 import { sendMail } from '../services/mailService.js';
 
@@ -253,7 +254,7 @@ export async function getMe(req, res, next) {
           },
         },
         reservations: {
-          where: { status: { in: ['reserved', 'occupied'] } },
+          where: { status: { in: ACTIVE_RESERVATION_STATUSES } },
           include: {
             slot: { select: { slotNumber: true, vehicleType: true, zone: { select: { name: true } } } },
             vehicle: { select: { plateNumber: true, model: true } },

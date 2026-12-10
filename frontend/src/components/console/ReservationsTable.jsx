@@ -14,6 +14,7 @@ export function reservationActions(status) {
     ];
   }
   if (status === 'occupied') return [{ status: 'expired', label: 'Check out', variant: 'primary' }];
+  if (status === 'overstay') return [{ status: 'expired', label: 'Car has left', variant: 'primary' }];
   return [];
 }
 

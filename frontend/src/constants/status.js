@@ -7,6 +7,7 @@ export const STATUS_META = {
   available: { label: 'Available', tone: 'available', icon: 'check' },
   reserved: { label: 'Reserved', tone: 'reserved', icon: 'clock' },
   occupied: { label: 'Occupied', tone: 'occupied', icon: 'car' },
+  overstay: { label: 'Overstay', tone: 'maintenance', icon: 'warning' },
   maintenance: { label: 'Maintenance', tone: 'maintenance', icon: 'warning' },
 
   // Reservations
@@ -50,5 +51,5 @@ export function statusMeta(status) {
 export const statusLabel = (status) => statusMeta(status).label;
 
 /** Reservation groupings used by tabs and filters. */
-export const ACTIVE_RESERVATION_STATUSES = ['reserved', 'occupied'];
+export const ACTIVE_RESERVATION_STATUSES = ['reserved', 'occupied', 'overstay'];
 export const PAST_RESERVATION_STATUSES = ['expired', 'cancelled', 'no_show'];

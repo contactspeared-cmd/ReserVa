@@ -43,7 +43,7 @@ export const AdminReservationsPage = () => {
         showZone
         onFiltersChange={setFilters}
         fetchPage={(params) => api.getAdminReservations(params)}
-        perform={(r, status, reason) => api.updateReservationStatus(r.id, status, reason)}
+        perform={(r, status, reason, opts) => api.updateReservationStatus(r.id, status, reason, opts)}
       />
     </div>
   );

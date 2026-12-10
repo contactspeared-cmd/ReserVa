@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import prisma from '../prisma.js';
+import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
+import { relocateFromSlots, relocationNote } from '../services/relocationService.js';
+import { syncSlotStatus } from '../services/reservationStatusService.js';
 import { emitSlotUpdate } from '../services/socketService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { audit, actorName } from '../services/auditService.js';
@@ -69,7 +72,7 @@ export async function getSlots(req, res, next) {
 
       const conflictingReservations = await prisma.reservation.findMany({
         where: {
-          status: { in: ['reserved', 'occupied'] },
+          status: { in: ACTIVE_RESERVATION_STATUSES },
           AND: [
             { startTime: { lt: windowEnd } },
             { endTime: { gt: windowStart } },
@@ -300,16 +303,23 @@ export async function updateSlot(req, res, next) {
     }
 
     const hasActiveReservation = await prisma.reservation.findFirst({
-      where: { slotId, status: { in: ['reserved', 'occupied'] } },
+      where: { slotId, status: { in: ACTIVE_RESERVATION_STATUSES } },
       select: { id: true },
     });
 
-    if (status === 'maintenance' && hasActiveReservation) {
-      res.status(409).json({
-        success: false,
-        message: 'Cannot set this slot to maintenance while it has an active or upcoming reservation.',
+    if (status === 'maintenance') {
+      // Only a parked car blocks maintenance; upcoming bookings are moved to other bays below.
+      const parked = await prisma.reservation.findFirst({
+        where: { slotId, status: { in: ['occupied', 'overstay'] } },
+        select: { id: true },
       });
-      return;
+      if (parked) {
+        res.status(409).json({
+          success: false,
+          message: 'A car is parked in this slot. Put it under maintenance after the driver checks out.',
+        });
+        return;
+      }
     }
     if (vehicleType && vehicleType !== slot.vehicleType && hasActiveReservation) {
       res.status(409).json({
@@ -322,7 +332,7 @@ export async function updateSlot(req, res, next) {
     const nextStatus =
       status === 'available' && !['maintenance', 'available'].includes(slot.status) ? undefined : status;
 
-    const updated = await prisma.slot.update({
+    let updated = await prisma.slot.update({
       where: { id: slotId },
       data: {
         ...(slotNumber && { slotNumber }),
@@ -332,8 +342,14 @@ export async function updateSlot(req, res, next) {
         ...(layoutCol !== undefined && { layoutCol }),
       },
     });
+    if (nextStatus === 'available' && slot.status === 'maintenance') {
+      await prisma.$transaction((tx) => syncSlotStatus(tx, slotId));
+      updated = await prisma.slot.findFirst({ where: { id: slotId } });
+    }
 
     emitSlotUpdate(updated.id, updated.status, updated.zoneId);
+    const relocation =
+      nextStatus === 'maintenance' && slot.status !== 'maintenance' ? await relocateFromSlots([updated], req.user) : null;
 
     const changes = [];
     if (slotNumber && slotNumber !== slot.slotNumber) changes.push(`renamed ${slot.slotNumber} → ${slotNumber}`);
@@ -346,7 +362,12 @@ export async function updateSlot(req, res, next) {
       });
     }
 
-    res.json({ success: true, message: `Slot ${updated.slotNumber} updated successfully.`, slot: updated });
+    res.json({
+      success: true,
+      message: `Slot ${updated.slotNumber} updated successfully.${relocationNote(relocation || {})}`,
+      slot: updated,
+      relocation,
+    });
   } catch (err) {
     next(err);
   }
@@ -363,7 +384,7 @@ export async function deleteSlot(req, res, next) {
     const activeRes = await prisma.reservation.findFirst({
       where: {
         slotId,
-        status: { in: ['reserved', 'occupied'] },
+        status: { in: ACTIVE_RESERVATION_STATUSES },
       },
     });
 
@@ -403,8 +424,8 @@ export async function deleteSlot(req, res, next) {
 }
 
 /**
- * Toggle maintenance for many slots. Slots with an active or upcoming reservation
- * are skipped (never pulled out from under a driver) and reported back.
+ * Toggle maintenance for many slots. Slots with a car parked in them are skipped
+ * and reported back; upcoming bookings on the others are moved to other bays.
  */
 export async function bulkUpdateSlotStatus(req, res, next) {
   try {
@@ -412,18 +433,24 @@ export async function bulkUpdateSlotStatus(req, res, next) {
     const slots = await prisma.slot.findMany({ where: { id: { in: ids } }, select: { id: true, slotNumber: true, zoneId: true, status: true } });
 
     const busy = await prisma.reservation.findMany({
-      where: { slotId: { in: ids }, status: { in: ['reserved', 'occupied'] } },
+      where: { slotId: { in: ids }, status: { in: status === 'maintenance' ? ['occupied', 'overstay'] : ACTIVE_RESERVATION_STATUSES } },
       select: { slotId: true },
     });
     const busyIds = new Set(busy.map((r) => r.slotId));
 
-    // Only toggle between available and maintenance; reserved/occupied follow reservations.
-    const eligible = slots.filter((s) => !busyIds.has(s.id) && ['available', 'maintenance'].includes(s.status));
+    // Only toggle maintenance on/off; reserved/occupied otherwise follow the bookings.
+    // A bay whose driver hasn't arrived yet ("reserved") can still be closed: that booking is moved.
+    const toggleable = status === 'maintenance' ? ['available', 'reserved', 'maintenance'] : ['maintenance'];
+    const eligible = slots.filter((s) => !busyIds.has(s.id) && toggleable.includes(s.status));
     const skipped = slots.filter((s) => !eligible.includes(s)).map((s) => s.slotNumber);
 
     if (eligible.length) {
       await prisma.slot.updateMany({ where: { id: { in: eligible.map((s) => s.id) } }, data: { status } });
-      for (const s of eligible) emitSlotUpdate(s.id, status, s.zoneId);
+      for (const s of eligible) {
+        // Leaving maintenance: the bay picks up any booking already in progress.
+        const finalStatus = status === 'available' ? (await prisma.$transaction((tx) => syncSlotStatus(tx, s.id))).status : status;
+        emitSlotUpdate(s.id, finalStatus, s.zoneId);
+      }
       await audit(
         req.user,
         'SLOTS_BULK_UPDATED',
@@ -431,14 +458,18 @@ export async function bulkUpdateSlotStatus(req, res, next) {
         { entityType: 'slot' }
       );
     }
+    const relocation =
+      status === 'maintenance' ? await relocateFromSlots(eligible.filter((s) => s.status !== 'maintenance'), req.user) : null;
 
     res.json({
       success: true,
       updated: eligible.length,
       skipped,
+      relocation,
       message:
         `${eligible.length} slot${eligible.length === 1 ? '' : 's'} set to ${status}.` +
-        (skipped.length ? ` Skipped ${skipped.length} with active bookings: ${skipped.slice(0, 8).join(', ')}${skipped.length > 8 ? '…' : ''}.` : ''),
+        (skipped.length ? ` Skipped ${skipped.length} in use: ${skipped.slice(0, 8).join(', ')}${skipped.length > 8 ? '…' : ''}.` : '') +
+        relocationNote(relocation || {}),
     });
   } catch (err) {
     next(err);

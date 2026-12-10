@@ -2,7 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
 import prisma from '../prisma.js';
-import { BUSINESS_RULES } from '../config/constants.js';
+import { BUSINESS_RULES, ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
+import { cancelUpcoming } from '../services/relocationService.js';
 import { uploadsDir } from '../middleware/uploadMiddleware.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { audit, actorName } from '../services/auditService.js';
@@ -210,7 +211,7 @@ export async function deleteVehicle(req, res, next) {
     const activeRes = await prisma.reservation.findFirst({
       where: {
         vehicleId,
-        status: { in: ['reserved', 'occupied'] },
+        status: { in: ACTIVE_RESERVATION_STATUSES },
       },
     });
 
@@ -353,6 +354,12 @@ export async function verifyVehicle(req, res, next) {
       },
     });
 
+    // A rejected vehicle may not park: its upcoming bookings are cancelled with the reason.
+    const cancelled =
+      newStatus === 'rejected' && vehicle.verificationStatus !== 'rejected'
+        ? await cancelUpcoming({ vehicleId }, { actor: req.user, reason: `Vehicle ${vehicle.plateNumber} was not approved: ${reason}` })
+        : 0;
+
     await audit(
       req.user,
       `VEHICLE_${action.toUpperCase()}`,
@@ -374,7 +381,7 @@ export async function verifyVehicle(req, res, next) {
 
     res.json({
       success: true,
-      message: `Vehicle ${vehicle.plateNumber} has been ${newStatus}.`,
+      message: `Vehicle ${vehicle.plateNumber} has been ${newStatus}.${cancelled ? ` ${cancelled} upcoming booking${cancelled === 1 ? ' was' : 's were'} cancelled.` : ''}`,
       vehicle: updated,
     });
   } catch (err) {
@@ -398,6 +405,9 @@ export async function bulkVerifyVehicles(req, res, next) {
         where: { id: vehicle.id },
         data: { verificationStatus: newStatus, rejectionReason: action === 'reject' ? rejectionReason : null },
       });
+      if (newStatus === 'rejected' && vehicle.verificationStatus !== 'rejected') {
+        await cancelUpcoming({ vehicleId: vehicle.id }, { actor: req.user, reason: `Vehicle ${vehicle.plateNumber} was not approved: ${rejectionReason}` });
+      }
       await audit(
         req.user,
         `VEHICLE_${action.toUpperCase()}`,

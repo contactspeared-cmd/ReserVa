@@ -244,7 +244,7 @@ export const StaffCheckInPage = () => {
   useLiveRefresh(['reservation:changed'], refreshAll);
 
   const { request, busyId, dialog } = useReservationActions({
-    perform: (r, status, reason) => api.updateStaffReservationStatus(r.id, status, scope, reason),
+    perform: (r, status, reason, opts) => api.updateStaffReservationStatus(r.id, status, scope, reason, opts),
     onDone: refreshAll,
   });
 

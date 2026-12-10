@@ -4,14 +4,19 @@ import { emitSlotUpdate, emitReservationChange } from './socketService.js';
 import { offerWaitlistForSlot } from './waitlistService.js';
 import { audit, actorName } from './auditService.js';
 import { notifyUser } from './notificationService.js';
+import { BUSINESS_RULES, ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 
-export const RESERVATION_STATUSES = ['reserved', 'occupied', 'expired', 'cancelled', 'no_show'];
-export const ACTIVE_STATUSES = ['reserved', 'occupied'];
+export const RESERVATION_STATUSES = ['reserved', 'occupied', 'overstay', 'expired', 'cancelled', 'no_show'];
+export const ACTIVE_STATUSES = ACTIVE_RESERVATION_STATUSES;
 
-/** Allowed status transitions. Terminal states (expired, cancelled, no_show) go nowhere. */
+/**
+ * Allowed status transitions. Terminal states (expired, cancelled, no_show) go nowhere.
+ * overstay = the booking ended but the car has not checked out; the bay stays occupied.
+ */
 export const TRANSITIONS = {
   reserved: ['occupied', 'cancelled', 'expired', 'no_show'],
-  occupied: ['expired'],
+  occupied: ['expired', 'overstay'],
+  overstay: ['expired'],
   expired: [],
   cancelled: [],
   no_show: [],
@@ -19,6 +24,7 @@ export const TRANSITIONS = {
 
 const VERB = {
   occupied: 'checked in',
+  overstay: 'flagged as overstaying',
   expired: 'completed',
   cancelled: 'cancelled',
   no_show: 'marked as a no-show',
@@ -28,9 +34,65 @@ export function canTransition(from, to) {
   return (TRANSITIONS[from] || []).includes(to);
 }
 
-/** Slot status that follows a reservation entering `status`. */
+/** Slot status that follows a reservation entering `status` (ignoring other bookings). */
 export function slotStatusFor(status) {
-  return status === 'occupied' ? 'occupied' : 'available';
+  return status === 'occupied' || status === 'overstay' ? 'occupied' : 'available';
+}
+
+/**
+ * Slot status implied by a slot's bookings right now:
+ * a car in it (occupied/overstay) → occupied; a booking in progress → reserved;
+ * otherwise available. Maintenance is an admin decision and is never changed here.
+ */
+export function deriveSlotStatus(currentStatus, reservations, now = new Date()) {
+  if (currentStatus === 'maintenance') return 'maintenance';
+  if (reservations.some((r) => r.status === 'occupied' || r.status === 'overstay')) return 'occupied';
+  if (reservations.some((r) => r.status === 'reserved' && r.startTime <= now && r.endTime > now)) return 'reserved';
+  return 'available';
+}
+
+/**
+ * Recomputes a slot's status from its bookings inside `tx` and saves it when it
+ * changed. Returns { status, changed, zoneId }.
+ */
+export async function syncSlotStatus(tx, slotId, now = new Date()) {
+  const slot = await tx.slot.findFirst({ where: { id: slotId } });
+  if (!slot) return { status: null, changed: false, zoneId: null };
+  const live = await tx.reservation.findMany({
+    where: { slotId, status: { in: ACTIVE_RESERVATION_STATUSES } },
+    select: { status: true, startTime: true, endTime: true },
+  });
+  const status = deriveSlotStatus(slot.status, live, now);
+  if (status !== slot.status) {
+    await tx.slot.update({ where: { id: slotId }, data: { status } });
+  }
+  return { status, changed: status !== slot.status, zoneId: slot.zoneId };
+}
+
+const minutes = (n) => n * 60 * 1000;
+
+/**
+ * Time rules for a transition. Returns { code, message } or null.
+ * Check-in: from (start − grace) to (start + grace). No-show: only after (start + grace).
+ */
+export function timingError(reservation, to, now = new Date()) {
+  const grace = minutes(BUSINESS_RULES.GRACE_PERIOD_MINUTES);
+  const start = reservation.startTime.getTime();
+  if (to === 'occupied') {
+    if (now.getTime() < start - grace) {
+      return { code: 'CHECKIN_TOO_EARLY', message: `Too early to check in. Check-in opens ${BUSINESS_RULES.GRACE_PERIOD_MINUTES} minutes before the start time.` };
+    }
+    if (now > reservation.endTime) {
+      return { code: 'CHECKIN_TOO_LATE', message: 'Cannot check in: the reservation end time has already passed.' };
+    }
+    if (now.getTime() > start + grace) {
+      return { code: 'CHECKIN_TOO_LATE', message: `Check-in closed ${BUSINESS_RULES.GRACE_PERIOD_MINUTES} minutes after the start time. Ask campus staff for help.` };
+    }
+  }
+  if (to === 'no_show' && now.getTime() < start + grace) {
+    return { code: 'NO_SHOW_TOO_EARLY', message: 'A booking can only be marked as a no-show after its check-in grace period ends.' };
+  }
+  return null;
 }
 
 function transitionError(from, to) {
@@ -54,6 +116,8 @@ function transitionError(from, to) {
  * @param {number} [opts.ownerId]         restrict to a reservation owner (user self-service)
  * @param {string} [opts.reason]          free-text reason, stored in audit + notification
  * @param {boolean} [opts.record=true]    write an audit-log entry
+ * @param {boolean} [opts.override=false] staff/admin skip of the time rules (reason required)
+ * @param {object}  [opts.checkIn]        { method, lat, lng, accuracyM, distanceM } stored on check-in
  * @returns {Promise<object>} updated reservation (with slot.zone and vehicle)
  */
 export async function changeReservationStatus({
@@ -64,6 +128,8 @@ export async function changeReservationStatus({
   ownerId = null,
   reason = null,
   record = true,
+  override = false,
+  checkIn = null,
 }) {
   if (!RESERVATION_STATUSES.includes(status)) {
     throw new HttpError(400, `Unknown reservation status "${status}".`);
@@ -88,32 +154,51 @@ export async function changeReservationStatus({
   }
 
   const now = new Date();
-  if (status === 'occupied' && now > reservation.endTime) {
-    throw new HttpError(400, 'Cannot check in: the reservation end time has already passed.');
+  const timing = timingError(reservation, status, now);
+  if (timing) {
+    const canOverride = override && actor && ['staff', 'admin'].includes(actor.role);
+    if (!canOverride) throw new HttpError(400, timing.message, timing.code);
+    if (!reason) throw new HttpError(400, 'A reason is required to override the check-in time rules.', 'REASON_REQUIRED');
   }
 
-  const nextSlotStatus = slotStatusFor(status);
   const data = { status };
-  // Checking out early frees the slot from now on.
-  if (status === 'expired' && from === 'occupied' && now < reservation.endTime) {
-    data.endTime = now;
+  if (status === 'occupied') {
+    data.checkedInAt = now;
+    data.checkInMethod = checkIn?.method || (actor && actor.id !== reservation.userId ? 'staff' : 'self');
+    if (checkIn) {
+      data.checkInLat = checkIn.lat ?? null;
+      data.checkInLng = checkIn.lng ?? null;
+      data.checkInAccuracyM = checkIn.accuracyM ?? null;
+      data.checkInDistanceM = checkIn.distanceM ?? null;
+    }
   }
+  if (status === 'expired' && (from === 'occupied' || from === 'overstay')) {
+    data.checkedOutAt = now;
+    // Checking out early frees the slot from now on; keep what was booked.
+    if (now < reservation.endTime) {
+      data.bookedEndTime = reservation.endTime;
+      data.endTime = now;
+    }
+  }
+  if (status === 'cancelled') data.cancelReason = reason || (actor?.id === reservation.userId ? 'Cancelled by driver' : null);
 
+  let slotResult;
   const updated = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM slots WHERE id = ${reservation.slotId} FOR UPDATE`;
     const res = await tx.reservation.update({
       where: { id: reservation.id },
       data,
       include: { slot: { include: { zone: true } }, vehicle: true },
     });
-    // Never pull a slot out of maintenance as a side effect.
-    if (reservation.slot.status !== 'maintenance' || nextSlotStatus === 'occupied') {
-      await tx.slot.update({ where: { id: reservation.slotId }, data: { status: nextSlotStatus } });
-    }
+    // The slot follows *all* its bookings, so cancelling a future booking never
+    // frees a bay someone is parked in right now.
+    slotResult = await syncSlotStatus(tx, reservation.slotId, now);
     return res;
   });
 
   const zone = reservation.slot.zone;
-  emitSlotUpdate(reservation.slotId, nextSlotStatus, zone.id);
+  const nextSlotStatus = slotResult.status;
+  if (slotResult.changed) emitSlotUpdate(reservation.slotId, nextSlotStatus, zone.id);
   emitReservationChange(status, {
     id: reservation.id,
     status,
@@ -123,7 +208,7 @@ export async function changeReservationStatus({
     reason: reason || undefined,
   });
 
-  if (nextSlotStatus === 'available') {
+  if (nextSlotStatus === 'available' && slotResult.changed) {
     await offerWaitlistForSlot(reservation.slotId).catch((err) =>
       console.error('[Waitlist] Failed to offer slot:', err.message)
     );
@@ -141,13 +226,15 @@ export async function changeReservationStatus({
 
   // Tell the owner when someone else (or the system) changed their booking.
   const byOwner = actor && actor.id === reservation.userId;
-  if (!byOwner && ['cancelled', 'no_show', 'occupied'].includes(status)) {
+  if (!byOwner && ['cancelled', 'no_show', 'occupied', 'overstay'].includes(status)) {
     const titles = {
+      overstay: 'Your parking time has ended',
       cancelled: 'Reservation cancelled',
       no_show: 'Reservation marked as no-show',
       occupied: 'You are checked in',
     };
     const messages = {
+      overstay: `Your booking ${label} ended. Check out as soon as you leave so the next driver can park.`,
       cancelled: `Your reservation ${label} was cancelled by ${actor ? 'campus staff' : 'the system'}.${reason ? ` Reason: ${reason}` : ''}`,
       no_show: `You did not check in for reservation ${label} within the grace period, so the slot was released.`,
       occupied: `You were checked in for reservation ${label}. Remember to check out when you leave.`,

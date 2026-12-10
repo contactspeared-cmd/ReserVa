@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import prisma from '../prisma.js';
+import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { audit, actorName } from '../services/auditService.js';
 import { emitSlotUpdate } from '../services/socketService.js';
 import { countSlots } from '../utils/slotStats.js';
+import { relocateForZoneChange, relocationNote } from '../services/relocationService.js';
 import { operatingHoursSchema } from '../utils/operatingHours.js';
 
 const zoneFields = {
@@ -128,7 +130,10 @@ export async function updateZone(req, res, next) {
     }
     if (existing.status !== updated.status) emitSlotUpdate(null, `zone_${updated.status}`, zoneId);
 
-    res.json({ success: true, message: 'Zone updated successfully.', zone: updated });
+    // Bookings the change made impossible are moved to another bay (or cancelled with notice).
+    const relocation = await relocateForZoneChange(existing, updated, req.user);
+
+    res.json({ success: true, message: `Zone updated successfully.${relocationNote(relocation)}`, zone: updated, relocation });
   } catch (err) {
     next(err);
   }
@@ -151,7 +156,7 @@ export async function deleteZone(req, res, next) {
     const activeRes = await prisma.reservation.findFirst({
       where: {
         slot: { zoneId },
-        status: { in: ['reserved', 'occupied'] },
+        status: { in: ACTIVE_RESERVATION_STATUSES },
       },
     });
 

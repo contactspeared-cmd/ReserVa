@@ -57,8 +57,12 @@ export const AuthProvider = ({ children }) => {
         setUser(res.user);
       } catch (err) {
         console.warn('Failed to load user session:', err);
-        localStorage.removeItem('reserva_token');
-        setToken(null);
+        // Only a server that rejects the session signs the driver out. A network
+        // error (offline, server restarting) keeps the token and retries on reconnect.
+        if (err?.status === 401 || err?.status === 403) {
+          localStorage.removeItem('reserva_token');
+          setToken(null);
+        }
         setUser(null);
       } finally {
         setIsLoading(false);
@@ -66,6 +70,8 @@ export const AuthProvider = ({ children }) => {
     }
 
     loadUser();
+    window.addEventListener('online', loadUser);
+    return () => window.removeEventListener('online', loadUser);
   }, [token]);
 
   const login = async (email, password) => {

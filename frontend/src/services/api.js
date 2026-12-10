@@ -157,8 +157,8 @@ export const api = {
   getAdminReservations: (params) => request(`/admin/reservations${toQuery(params)}`),
   exportAdminReservations: (params) =>
     download(`/admin/reservations/export${toQuery(params)}`, 'reserva-reservations.csv'),
-  updateReservationStatus: (id, status, reason) =>
-    request(`/admin/reservations/${id}/status`, json('PATCH', { status, ...(reason ? { reason } : {}) })),
+  updateReservationStatus: (id, status, reason, opts = {}) =>
+    request(`/admin/reservations/${id}/status`, json('PATCH', { status, ...(reason ? { reason } : {}), ...(opts.override ? { override: true } : {}) })),
 
   // Admin dashboard & users
   getDashboard: () => request('/admin/dashboard'),
@@ -191,9 +191,9 @@ export const api = {
   lookupStaffVehicle: (plate, scope) => request(`/staff/vehicles/lookup${toQuery({ ...scope, plate })}`),
   createWalkIn: (payload, scope) => request(`/staff/walk-ins${toQuery(scope)}`, json('POST', payload)),
   lookupStaffReservation: (q, scope) => request(`/staff/reservations/lookup${toQuery({ ...scope, q })}`),
-  updateStaffReservationStatus: (id, status, scope, reason) =>
+  updateStaffReservationStatus: (id, status, scope, reason, opts = {}) =>
     request(
       `/staff/reservations/${id}/status${toQuery(scope)}`,
-      json('PATCH', { status, ...(reason ? { reason } : {}) })
+      json('PATCH', { status, ...(reason ? { reason } : {}), ...(opts.override ? { override: true } : {}) })
     ),
 };

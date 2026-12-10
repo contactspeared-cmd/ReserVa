@@ -40,28 +40,43 @@ const COPY = {
  */
 export function useReservationActions({ perform, onDone }) {
   const toast = useToast();
-  const [pending, setPending] = useState(null); // { reservation, status }
+  const [pending, setPending] = useState(null); // { reservation, status, override?, message? }
   const [busyId, setBusyId] = useState(null);
 
   const request = (reservation, status) => setPending({ reservation, status });
 
   const confirm = async (reason) => {
     if (!pending) return;
-    const { reservation, status } = pending;
+    const { reservation, status, override } = pending;
     setBusyId(`${reservation.id}:${status}`);
     try {
-      await perform(reservation, status, reason);
+      await perform(reservation, status, reason, { override: Boolean(override) });
       toast.success(`${COPY[status]?.done || 'Updated'}: ${referenceOf(reservation)}`);
       setPending(null);
       await onDone?.();
     } catch (err) {
+      // Outside the check-in window: staff may override with a written reason.
+      if (!override && (err.code === 'CHECKIN_TOO_LATE' || err.code === 'CHECKIN_TOO_EARLY')) {
+        setPending({ reservation, status, override: true, message: err.message });
+        return;
+      }
       toast.error(err.message || 'Could not update the reservation.');
     } finally {
       setBusyId(null);
     }
   };
 
-  const copy = pending ? COPY[pending.status] : null;
+  const copy = pending?.override
+    ? {
+        title: 'Check in outside the allowed time?',
+        body: () => `${pending.message} You can still check this driver in; your reason is saved in the audit log.`,
+        confirm: 'Check in anyway',
+        reason: 'Reason (required)',
+        variant: 'danger',
+      }
+    : pending
+      ? COPY[pending.status]
+      : null;
   const dialog = (
     <ConfirmModal
       isOpen={Boolean(pending)}
@@ -73,6 +88,7 @@ export function useReservationActions({ perform, onDone }) {
       variant={copy?.variant || 'primary'}
       isLoading={Boolean(busyId)}
       reasonLabel={copy?.reason}
+      reasonRequired={Boolean(pending?.override)}
     />
   );
 

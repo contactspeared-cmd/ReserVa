@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import prisma from '../prisma.js';
+import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
+import { cancelUpcoming } from '../services/relocationService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { audit, actorName } from '../services/auditService.js';
 import { notifyUser } from '../services/notificationService.js';
@@ -47,7 +49,7 @@ export async function getDashboard(_req, res, next) {
     const [expiredTodayCount, noShowsToday, activeReservations] = await Promise.all([
       prisma.reservation.count({ where: { status: 'expired', updatedAt: { gte: todayStart } } }),
       prisma.reservation.count({ where: { status: 'no_show', updatedAt: { gte: todayStart } } }),
-      prisma.reservation.count({ where: { status: { in: ['reserved', 'occupied'] } } }),
+      prisma.reservation.count({ where: { status: { in: ACTIVE_RESERVATION_STATUSES } } }),
     ]);
 
     const [dailyParkings, weeklyParkings, monthlyParkings] = await Promise.all([
@@ -246,6 +248,13 @@ export async function updateUserStatusAdmin(req, res, next) {
       select: { id: true, fullName: true, email: true, status: true, suspendedReason: true },
     });
 
+    let cancelled = 0;
+    if (status === 'suspended' && user.status !== 'suspended') {
+      // A suspended driver can't sign in to check in, so their upcoming bookings would
+      // silently turn into no-shows: cancel them now and free the bays.
+      cancelled = await cancelUpcoming({ userId: targetUserId }, { actor: req.user, reason: `Account suspended: ${suspendedReason}` });
+    }
+
     if (status === 'suspended') {
       await notifyUser(targetUserId, {
         type: 'account_suspended',
@@ -263,7 +272,7 @@ export async function updateUserStatusAdmin(req, res, next) {
 
     res.json({
       success: true,
-      message: `User ${user.fullName} status updated to ${status}.`,
+      message: `User ${user.fullName} status updated to ${status}.${cancelled ? ` ${cancelled} upcoming booking${cancelled === 1 ? ' was' : 's were'} cancelled.` : ''}`,
       user: updated,
     });
   } catch (err) {

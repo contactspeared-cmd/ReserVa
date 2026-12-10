@@ -20,9 +20,12 @@ export function useLiveRefresh(events, refresh, { delay = 400, enabled = true } 
     };
     const names = key.split('|');
     names.forEach((e) => socket.on(e, handler));
+    // Events sent while disconnected are lost: refetch once the socket reconnects.
+    socket.on('connect', handler);
     return () => {
       clearTimeout(timer);
       names.forEach((e) => socket.off(e, handler));
+      socket.off('connect', handler);
     };
   }, [socket, key, delay, enabled]);
 }

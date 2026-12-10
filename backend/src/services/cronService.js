@@ -2,7 +2,10 @@ import cron from 'node-cron';
 import prisma from '../prisma.js';
 import { BUSINESS_RULES } from '../config/constants.js';
 import { offerWaitlistForSlot } from './waitlistService.js';
-import { changeReservationStatus } from './reservationStatusService.js';
+import { changeReservationStatus, syncSlotStatus } from './reservationStatusService.js';
+import { relocateMatching } from './relocationService.js';
+import { emitSlotUpdate } from './socketService.js';
+import { getManilaDateTimeParts } from '../controllers/reservationController.js';
 import { notifyUser } from './notificationService.js';
 
 const REMINDER_LEAD_MINUTES = 15;
@@ -39,13 +42,65 @@ export async function runReservationSweep(now = new Date()) {
     }
   }
 
-  // 2. Checked in and past the end time → completed (expired).
+  // 2. Checked in and past the end time without checking out → overstay.
+  //    The car may still be there, so the bay stays occupied (never offered to others).
   const endedReservations = await prisma.reservation.findMany({
     where: { status: 'occupied', endTime: { lte: now } },
     select: { id: true },
   });
   for (const r of endedReservations) {
-    if (await safeTransition(r.id, 'expired', { record: false, reason: 'End time elapsed' })) ended += 1;
+    if (await safeTransition(r.id, 'overstay', { reason: 'End time passed without check-out' })) ended += 1;
+  }
+
+  // 2b. Overstays: alert staff once, move the next driver's booking off the bay,
+  //     and close overstays left over from a previous day.
+  const overstays = await prisma.reservation.findMany({
+    where: { status: 'overstay' },
+    include: { slot: { include: { zone: true } }, vehicle: { select: { plateNumber: true } } },
+  });
+  const today = getManilaDateTimeParts(now).dateStr;
+  for (const r of overstays) {
+    if (getManilaDateTimeParts(r.endTime).dateStr !== today) {
+      await safeTransition(r.id, 'expired', { reason: 'Auto-closed at the end of the day' });
+      continue;
+    }
+    const alertAt = r.endTime.getTime() + BUSINESS_RULES.OVERSTAY_GRACE_MINUTES * 60 * 1000;
+    if (!r.overstayAlertedAt && now.getTime() >= alertAt) {
+      await prisma.reservation.update({ where: { id: r.id }, data: { overstayAlertedAt: now } });
+      const staff = await prisma.user.findMany({
+        where: { status: 'active', OR: [{ role: 'admin' }, { role: 'staff', assignedZoneId: r.slot.zoneId }] },
+        select: { id: true },
+      });
+      for (const u of staff) {
+        await notifyUser(u.id, {
+          type: 'reservation_overstay',
+          title: 'Car overstaying',
+          message: `${r.vehicle.plateNumber} in slot ${r.slot.slotNumber} (${r.slot.zone.name}) has not checked out ${BUSINESS_RULES.OVERSTAY_GRACE_MINUTES}+ minutes after its booking ended (${r.referenceCode}).`,
+          data: { reservationId: r.id, referenceCode: r.referenceCode },
+        });
+      }
+    }
+    // The next booking on this bay starting within 30 minutes gets another bay.
+    await relocateMatching(
+      { slotId: r.slotId, startTime: { lte: new Date(now.getTime() + 30 * 60 * 1000) } },
+      { reason: `The driver before you has not left bay ${r.slot.slotNumber} yet.`, excludeSlotIds: [r.slotId] }
+    );
+  }
+
+  // 2c. Bookings starting now: the bay shows as reserved (and back to available when one ends).
+  const touching = await prisma.reservation.findMany({
+    where: {
+      status: 'reserved',
+      OR: [
+        { startTime: { lte: now, gt: new Date(now.getTime() - 2 * 60 * 1000) } },
+        { startTime: { lte: now }, slot: { status: 'available' } },
+      ],
+    },
+    select: { slotId: true, slot: { select: { zoneId: true } } },
+  });
+  for (const t of new Map(touching.map((x) => [x.slotId, x])).values()) {
+    const sync = await prisma.$transaction((tx) => syncSlotStatus(tx, t.slotId, now));
+    if (sync.changed) emitSlotUpdate(t.slotId, sync.status, t.slot.zoneId);
   }
 
   // 3. Remind people whose parking is about to end.

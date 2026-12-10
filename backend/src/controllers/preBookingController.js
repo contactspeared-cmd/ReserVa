@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import prisma from '../prisma.js';
-import { BUSINESS_RULES } from '../config/constants.js';
+import { BUSINESS_RULES, ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { validateReservationTimeWindow } from './reservationController.js';
 import { offerWaitlistForPreBooking, offerWaitlistForSlot } from '../services/waitlistService.js';
@@ -89,7 +89,7 @@ export async function createPreBooking(req, res, next) {
     }
 
     const activeReservation = await prisma.reservation.findFirst({
-      where: { userId, status: { in: ['reserved', 'occupied'] } },
+      where: { userId, status: { in: ACTIVE_RESERVATION_STATUSES } },
     });
     if (activeReservation) {
       res.status(409).json({

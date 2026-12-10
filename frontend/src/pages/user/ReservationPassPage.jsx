@@ -33,8 +33,8 @@ export function passState(r, now = Date.now(), graceMinutes = 15) {
   const checkInOpens = start - graceMinutes * 60000;
   const checkInCloses = start + graceMinutes * 60000;
   return {
-    canCheckIn: r.status === 'reserved' && now >= checkInOpens && now <= end,
-    canCheckOut: r.status === 'occupied',
+    canCheckIn: r.status === 'reserved' && now >= checkInOpens && now <= Math.min(checkInCloses, end),
+    canCheckOut: r.status === 'occupied' || r.status === 'overstay',
     canExtend: ['reserved', 'occupied'].includes(r.status) && now < end,
     canCancel: r.status === 'reserved' && now < start,
     checkInOpens,
@@ -109,7 +109,7 @@ export const ReservationPassPage = () => {
   const grace = data.rules?.gracePeriodMinutes ?? 15;
   const s = passState(r, now, grace);
   const zone = r.slot?.zone;
-  const live = ['reserved', 'occupied'].includes(r.status);
+  const live = ['reserved', 'occupied', 'overstay'].includes(r.status);
 
   let headline = null;
   if (r.status === 'reserved') {
@@ -118,9 +118,11 @@ export const ReservationPassPage = () => {
         ? `Check-in opens ${formatCountdown(s.checkInOpens, now)} (${formatTime(s.checkInOpens)}).`
         : now <= s.checkInCloses
           ? `Check in by ${formatTime(s.checkInCloses)} or the slot is released.`
-          : 'Check in now, or the booking will be marked as a no-show.';
+          : 'Check-in has closed. Ask campus staff at the zone if you have just arrived.';
   } else if (r.status === 'occupied') {
     headline = `You’re parked. Time ends ${formatCountdown(s.end, now)} at ${formatTime(s.end)}.`;
+  } else if (r.status === 'overstay') {
+    headline = `Your time ended at ${formatTime(s.end)}. Check out as soon as you leave: the next driver is waiting for this bay.`;
   }
 
   return (

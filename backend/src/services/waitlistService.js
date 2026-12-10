@@ -1,7 +1,7 @@
 import prisma from '../prisma.js';
 import { emitNotification } from './socketService.js';
-import { BUSINESS_RULES } from '../config/constants.js';
-import { overlapWhere } from '../utils/overlap.js';
+import { BUSINESS_RULES, ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
+import { overlapWhere, blockingWhere } from '../utils/overlap.js';
 
 /**
  * A vehicle can park in a slot when the slot's vehicle type matches.
@@ -19,11 +19,29 @@ async function hasConflictingReservation(slotId, startTime, endTime) {
   const conflict = await prisma.reservation.findFirst({
     where: {
       slotId,
-      status: { in: ['reserved', 'occupied'] },
-      ...overlapWhere(startTime, endTime),
+      ...blockingWhere(startTime, endTime),
     },
   });
   return Boolean(conflict);
+}
+
+/** A live (unexpired) offer already holds this slot. */
+async function liveOfferFor(db, slotId, now = new Date()) {
+  return db.preBooking.findFirst({ where: { slotId, status: 'notified', expiresAt: { gt: now } } });
+}
+
+/**
+ * Whether a waiting driver can still use an offer: their window hasn't started,
+ * their account is active and they aren't already holding another booking.
+ */
+async function isEligibleCandidate(candidate, now = new Date()) {
+  if (candidate.startTime <= now) return false;
+  if (candidate.user && candidate.user.status !== 'active') return false;
+  const active = await prisma.reservation.findFirst({
+    where: { userId: candidate.userId, status: { in: ACTIVE_RESERVATION_STATUSES } },
+    select: { id: true },
+  });
+  return !active;
 }
 
 async function createOffer(preBooking, slot) {
@@ -40,17 +58,23 @@ async function createOffer(preBooking, slot) {
     endTime: preBooking.endTime.toISOString(),
   });
 
-  const [updated, notification] = await prisma.$transaction([
-    prisma.preBooking.update({
-      where: { id: preBooking.id },
+  // Lock the bay so two releases can't offer it twice, and only take a
+  // pre-booking that is still waiting.
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM slots WHERE id = ${slot.id} FOR UPDATE`;
+    if (await liveOfferFor(tx, slot.id)) return null;
+    const claimed = await tx.preBooking.updateMany({
+      where: { id: preBooking.id, status: 'waiting' },
       data: {
         status: 'notified',
         slotId: slot.id,
         notifiedAt: new Date(),
         expiresAt,
       },
-    }),
-    prisma.notification.create({
+    });
+    if (claimed.count === 0) return null;
+    const updated = await tx.preBooking.findUnique({ where: { id: preBooking.id } });
+    const notification = await tx.notification.create({
       data: {
         userId: preBooking.userId,
         type: 'waitlist_slot_available',
@@ -58,11 +82,13 @@ async function createOffer(preBooking, slot) {
         message: `Slot ${slot.slotNumber}${slot.zone?.name ? ` at ${slot.zone.name}` : ''} is now available for your pre-booked window. Continue to book it before someone else does.`,
         data: payload,
       },
-    }),
-  ]);
+    });
+    return { updated, notification };
+  });
+  if (!result) return null;
 
-  emitNotification(preBooking.userId, notification);
-  return { preBooking: updated, notification };
+  emitNotification(preBooking.userId, result.notification);
+  return { preBooking: result.updated, notification: result.notification };
 }
 
 /**
@@ -76,6 +102,8 @@ export async function offerWaitlistForSlot(slotId) {
   });
 
   if (!slot || slot.status === 'maintenance' || slot.zone.status === 'closed') return null;
+  if (await liveOfferFor(prisma, slot.id)) return null; // one live offer per bay
+  const now = new Date();
 
   const candidates = await prisma.preBooking.findMany({
     where: {
@@ -85,14 +113,16 @@ export async function offerWaitlistForSlot(slotId) {
         { OR: [{ zoneId: null }, { zoneId: slot.zoneId }] },
       ],
     },
-    include: { vehicle: true },
+    include: { vehicle: true, user: { select: { status: true } } },
     orderBy: { createdAt: 'asc' },
   });
 
   for (const candidate of candidates) {
     if (!isVehicleCompatibleWithSlot(candidate.vehicle, slot)) continue;
+    if (!(await isEligibleCandidate(candidate, now))) continue;
     if (await hasConflictingReservation(slot.id, candidate.startTime, candidate.endTime)) continue;
-    return createOffer(candidate, slot);
+    const offer = await createOffer(candidate, slot);
+    if (offer) return offer;
   }
 
   return null;
@@ -105,10 +135,11 @@ export async function offerWaitlistForSlot(slotId) {
 export async function offerWaitlistForPreBooking(preBookingId) {
   const preBooking = await prisma.preBooking.findUnique({
     where: { id: preBookingId },
-    include: { vehicle: true },
+    include: { vehicle: true, user: { select: { status: true } } },
   });
 
   if (!preBooking || preBooking.status !== 'waiting') return null;
+  if (!(await isEligibleCandidate(preBooking))) return null;
 
   const slots = await prisma.slot.findMany({
     where: {
@@ -122,8 +153,10 @@ export async function offerWaitlistForPreBooking(preBookingId) {
 
   for (const slot of slots) {
     if (!isVehicleCompatibleWithSlot(preBooking.vehicle, slot)) continue;
+    if (await liveOfferFor(prisma, slot.id)) continue;
     if (await hasConflictingReservation(slot.id, preBooking.startTime, preBooking.endTime)) continue;
-    return createOffer(preBooking, slot);
+    const offer = await createOffer(preBooking, slot);
+    if (offer) return offer;
   }
 
   return null;

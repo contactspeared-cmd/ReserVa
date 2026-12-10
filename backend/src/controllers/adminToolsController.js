@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import prisma from '../prisma.js';
+import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { audit, actorName } from '../services/auditService.js';
 import { notifyMany } from '../services/notificationService.js';
@@ -206,7 +207,7 @@ async function audienceUserIds({ audience, zoneId }) {
   }
   if (audience === 'zone' || audience === 'active') {
     const rows = await prisma.reservation.findMany({
-      where: { status: { in: ['reserved', 'occupied'] }, ...(audience === 'zone' ? { slot: { zoneId } } : {}) },
+      where: { status: { in: ACTIVE_RESERVATION_STATUSES }, ...(audience === 'zone' ? { slot: { zoneId } } : {}) },
       select: { userId: true },
       distinct: ['userId'],
     });

@@ -15,6 +15,15 @@ export const BUSINESS_RULES = {
   // How long a waitlist offer is held before passing to the next driver.
   WAITLIST_OFFER_MINUTES: parseInt(process.env.WAITLIST_OFFER_MINUTES || '20', 10),
 
+  // Minutes after the end time before staff are alerted about a car that has not left.
+  OVERSTAY_GRACE_MINUTES: parseInt(process.env.OVERSTAY_GRACE_MINUTES || '15', 10),
+
   MAX_FILE_SIZE_BYTES: parseInt(process.env.MAX_FILE_SIZE_MB || '10', 10) * 1024 * 1024,
   ALLOWED_MIME_TYPES: ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'],
 };
+
+/** Reservation states that hold a bay. An overstay still has a car in it. */
+export const ACTIVE_RESERVATION_STATUSES = ['reserved', 'occupied', 'overstay'];
+
+/** While a car overstays, new bookings on that bay starting within this many minutes are refused. */
+export const OVERSTAY_BLOCK_MINUTES = 60;

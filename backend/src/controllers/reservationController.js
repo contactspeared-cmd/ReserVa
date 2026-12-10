@@ -1,15 +1,18 @@
 import { z } from 'zod';
 import prisma from '../prisma.js';
-import { BUSINESS_RULES } from '../config/constants.js';
+import { BUSINESS_RULES, ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { emitSlotUpdate, emitReservationChange } from '../services/socketService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
-import { changeReservationStatus } from '../services/reservationStatusService.js';
+import { changeReservationStatus, syncSlotStatus } from '../services/reservationStatusService.js';
 import { notifyUser } from '../services/notificationService.js';
 import { manilaDayRange, isIsoDate } from '../utils/time.js';
-import { overlapWhere } from '../utils/overlap.js';
+import { overlapWhere, blockingWhere } from '../utils/overlap.js';
+import { withReferenceCode } from '../utils/referenceCode.js';
+import { parseOperatingHours } from '../utils/operatingHours.js';
+import { HttpError } from '../utils/httpError.js';
 
 export const adminReservationsQuerySchema = z.object({
-  status: z.enum(['all', 'reserved', 'occupied', 'expired', 'cancelled', 'no_show']).optional(),
+  status: z.enum(['all', 'reserved', 'occupied', 'overstay', 'expired', 'cancelled', 'no_show']).optional(),
   zoneId: z.coerce.number().int().positive().optional(),
   search: z.string().trim().max(100).optional(),
   date: z.string().refine((v) => v === '' || isIsoDate(v), 'date must be YYYY-MM-DD').optional(),
@@ -50,6 +53,8 @@ export const createReservationSchema = z.object({
 export const updateReservationStatusSchema = z.object({
   status: z.enum(['occupied', 'expired', 'cancelled', 'no_show']),
   reason: z.string().trim().max(300).optional(),
+  // Staff/admin can skip the check-in time rules (e.g. a driver arriving late); needs a reason.
+  override: z.boolean().optional(),
 });
 
 export const extendReservationSchema = z.object({
@@ -108,16 +113,11 @@ export function validateReservationTimeWindow(operatingHours, startTime, endTime
   }
 
   if (!operatingHours) return { valid: true };
-  const parts = operatingHours.split('-').map((s) => s.trim());
-  if (parts.length !== 2) return { valid: true };
-  const [openH, openM] = parts[0].split(':').map(Number);
-  const [closeH, closeM] = parts[1].split(':').map(Number);
-  if ([openH, openM, closeH, closeM].some((n) => Number.isNaN(n))) return { valid: true };
+  // Zone hours are validated when saved; a legacy malformed value places no limit.
+  const hours = parseOperatingHours(operatingHours);
+  if (!hours) return { valid: true };
 
-  const openTotalMin = openH * 60 + openM;
-  const closeTotalMin = closeH * 60 + closeM;
-
-  if (startParts.totalMinutes < openTotalMin || endParts.totalMinutes > closeTotalMin) {
+  if (startParts.totalMinutes < hours.open || endParts.totalMinutes > hours.close) {
     return {
       valid: false,
       code: 'OUTSIDE_OPERATING_HOURS',
@@ -126,10 +126,6 @@ export function validateReservationTimeWindow(operatingHours, startTime, endTime
   }
 
   return { valid: true };
-}
-
-function isWithinOperatingHours(operatingHours, startTime, endTime) {
-  return validateReservationTimeWindow(operatingHours, startTime, endTime).valid;
 }
 
 export async function createReservation(req, res, next) {
@@ -232,14 +228,21 @@ export async function createReservation(req, res, next) {
       return;
     }
 
-    const reservation = await prisma.$transaction(async (tx) => {
+    let slotSync = null;
+    const reservation = await withReferenceCode('RES', (referenceCode) => prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM slots WHERE id = ${slotId} FOR UPDATE`;
+
+      // Re-read under the lock: the slot or zone may have changed since validation.
+      const lockedSlot = await tx.slot.findFirst({ where: { id: slotId }, include: { zone: true } });
+      if (!lockedSlot || lockedSlot.status === 'maintenance' || lockedSlot.zone.status === 'closed') {
+        throw new Error('SLOT_UNAVAILABLE');
+      }
 
       const existingActiveRes = await tx.reservation.findFirst({
         where: {
           userId,
-          status: { in: ['reserved', 'occupied'] },
+          status: { in: ACTIVE_RESERVATION_STATUSES },
         },
       });
 
@@ -250,7 +253,7 @@ export async function createReservation(req, res, next) {
       const vehicleActiveRes = await tx.reservation.findFirst({
         where: {
           vehicleId,
-          status: { in: ['reserved', 'occupied'] },
+          status: { in: ACTIVE_RESERVATION_STATUSES },
         },
       });
 
@@ -259,18 +262,26 @@ export async function createReservation(req, res, next) {
       }
 
       const conflict = await tx.reservation.findFirst({
-        where: { slotId, status: { in: ['reserved', 'occupied'] }, ...overlapWhere(startTime, endTime) },
+        where: { slotId, ...blockingWhere(startTime, endTime, now) },
       });
 
       if (conflict) {
         throw new Error('DOUBLE_BOOKING_CONFLICT');
       }
 
-      const referenceCode =
-        'WMSU-RES-' +
-        Math.random().toString(36).substring(2, 7).toUpperCase() +
-        '-' +
-        Date.now().toString().slice(-4);
+      // A slot offered to someone on the waitlist is held for them until the offer expires.
+      const hold = await tx.preBooking.findFirst({
+        where: {
+          slotId,
+          status: 'notified',
+          expiresAt: { gt: now },
+          userId: { not: userId },
+          ...overlapWhere(startTime, endTime),
+        },
+      });
+      if (hold) {
+        throw new Error('HELD_FOR_WAITLIST');
+      }
 
       const newReservation = await tx.reservation.create({
         data: {
@@ -288,18 +299,13 @@ export async function createReservation(req, res, next) {
         },
       });
 
-      if (startTime <= now && endTime > now) {
-        await tx.slot.update({
-          where: { id: slotId },
-          data: { status: 'reserved' },
-        });
-      }
+      slotSync = await syncSlotStatus(tx, slotId, now);
 
       return newReservation;
-    });
+    }));
 
-    if (startTime <= now && endTime > now) {
-      emitSlotUpdate(slotId, 'reserved', slot.zoneId);
+    if (slotSync?.changed) {
+      emitSlotUpdate(slotId, slotSync.status, slot.zoneId);
     }
     emitReservationChange('created', {
       id: reservation.id,
@@ -345,6 +351,17 @@ export async function createReservation(req, res, next) {
       res.status(409).json({
         success: false,
         message: 'This vehicle is already used in an active reservation. Complete or cancel it before rebooking.',
+      });
+      return;
+    }
+    if (err.message === 'SLOT_UNAVAILABLE') {
+      res.status(409).json({ success: false, message: 'This slot was just closed or put under maintenance. Please choose another slot.' });
+      return;
+    }
+    if (err.message === 'HELD_FOR_WAITLIST') {
+      res.status(409).json({
+        success: false,
+        message: 'This slot is being held for a driver on the waitlist for this time. Please choose another slot.',
       });
       return;
     }
@@ -459,17 +476,7 @@ export async function checkInReservation(req, res, next) {
       });
       return;
     }
-
-    const earliestCheckIn = new Date(
-      reservation.startTime.getTime() - BUSINESS_RULES.GRACE_PERIOD_MINUTES * 60 * 1000
-    );
-    if (new Date() < earliestCheckIn) {
-      res.status(400).json({
-        success: false,
-        message: `Too early to check in. Check-in opens ${BUSINESS_RULES.GRACE_PERIOD_MINUTES} minutes before your reservation start time.`,
-      });
-      return;
-    }
+    // Time window (start − grace … start + grace) is enforced by changeReservationStatus.
 
     const updated = await changeReservationStatus({
       reservationId,
@@ -501,7 +508,7 @@ export async function checkOutReservation(req, res, next) {
       return;
     }
 
-    if (reservation.status !== 'occupied') {
+    if (reservation.status !== 'occupied' && reservation.status !== 'overstay') {
       res.status(400).json({
         success: false,
         message: 'Cannot check out: reservation must be checked in (occupied) first.',
@@ -537,9 +544,20 @@ export async function extendReservation(req, res, next) {
     const { extendMinutes } = req.body;
     const isAdmin = req.user.role === 'admin';
 
+    const owned = await prisma.reservation.findFirst({
+      where: isAdmin ? { id: reservationId } : { id: reservationId, userId: req.user.id },
+      select: { slotId: true },
+    });
+    if (!owned) {
+      res.status(404).json({ success: false, message: 'Reservation not found or unauthorized.' });
+      return;
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
+      // Lock the bay first, then read the booking, so the read can't be stale.
+      await tx.$queryRaw`SELECT id FROM slots WHERE id = ${owned.slotId} FOR UPDATE`;
       const reservation = await tx.reservation.findFirst({
-        where: isAdmin ? { id: reservationId } : { id: reservationId, userId: req.user.id },
+        where: { id: reservationId },
         include: { slot: { include: { zone: true } } },
       });
 
@@ -550,6 +568,12 @@ export async function extendReservation(req, res, next) {
       if (!['reserved', 'occupied'].includes(reservation.status)) {
         throw new Error(`INVALID_STATUS:${reservation.status}`);
       }
+      if (reservation.endTime <= new Date()) {
+        throw new Error('ALREADY_ENDED');
+      }
+      if (reservation.slot.zone.status === 'closed') {
+        throw new Error('ZONE_CLOSED');
+      }
 
       const newEndTime = new Date(reservation.endTime.getTime() + extendMinutes * 60 * 1000);
       const totalDurationMin = (newEndTime.getTime() - reservation.startTime.getTime()) / (1000 * 60);
@@ -557,21 +581,16 @@ export async function extendReservation(req, res, next) {
         throw new Error('MAX_DURATION_EXCEEDED');
       }
 
-      if (!isWithinOperatingHours(reservation.slot.zone.operatingHours, reservation.startTime, newEndTime)) {
-        throw new Error(`OUTSIDE_OPERATING_HOURS:${reservation.slot.zone.operatingHours}`);
+      const windowCheck = validateReservationTimeWindow(reservation.slot.zone.operatingHours, reservation.startTime, newEndTime);
+      if (!windowCheck.valid) {
+        throw new HttpError(400, windowCheck.message, windowCheck.code);
       }
-
-      await tx.$queryRaw`SELECT id FROM slots WHERE id = ${reservation.slotId} FOR UPDATE`;
 
       const conflict = await tx.reservation.findFirst({
         where: {
           slotId: reservation.slotId,
           id: { not: reservationId },
-          status: { in: ['reserved', 'occupied'] },
-          AND: [
-            { startTime: { lt: newEndTime } },
-            { endTime: { gt: reservation.endTime } },
-          ],
+          ...blockingWhere(reservation.endTime, newEndTime),
         },
       });
 
@@ -616,12 +635,12 @@ export async function extendReservation(req, res, next) {
       });
       return;
     }
-    if (err.message?.startsWith('OUTSIDE_OPERATING_HOURS:')) {
-      const hours = err.message.split(':')[1];
-      res.status(400).json({
-        success: false,
-        message: `Extended time falls outside the zone operating hours (${hours}).`,
-      });
+    if (err.message === 'ALREADY_ENDED') {
+      res.status(400).json({ success: false, message: 'This booking has already ended and can no longer be extended.' });
+      return;
+    }
+    if (err.message === 'ZONE_CLOSED') {
+      res.status(400).json({ success: false, message: 'This zone is closed, so bookings in it cannot be extended.' });
       return;
     }
     if (err.message === 'EXTEND_CONFLICT') {
@@ -730,13 +749,14 @@ export async function updateReservationStatusAdmin(req, res, next) {
       res.status(400).json({ success: false, message: 'Invalid reservation ID.' });
       return;
     }
-    const { status, reason } = req.body;
+    const { status, reason, override } = req.body;
 
     const reservation = await changeReservationStatus({
       reservationId,
       status,
       actor: req.user,
       reason,
+      override: Boolean(override),
     });
 
     res.json({
