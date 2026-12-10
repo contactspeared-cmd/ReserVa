@@ -4,7 +4,6 @@ import { BUSINESS_RULES, ACTIVE_RESERVATION_STATUSES } from '../config/constants
 import { emitSlotUpdate, emitReservationChange } from '../services/socketService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { haversineM, bearingDeg, compassWord } from '../utils/geo.js';
-import { verifyBayToken } from '../utils/bayToken.js';
 import { audit, actorName } from '../services/auditService.js';
 import { relocateReservation } from '../services/relocationService.js';
 import { changeReservationStatus, syncSlotStatus } from '../services/reservationStatusService.js';
@@ -62,7 +61,6 @@ export const updateReservationStatusSchema = z.object({
 });
 
 export const checkInSchema = z.object({
-  bayToken: z.string().trim().max(120).optional(),
   position: z
     .object({
       lat: z.number().min(-90).max(90),
@@ -76,11 +74,10 @@ export const checkInSchema = z.object({
 const MAX_GPS_ERROR_M = 60;
 
 /**
- * Proof that a driver checking themselves in is at their bay: a GPS fix near it
- * and (unless switched off in Settings) the signed sticker posted on it.
+ * Proof that a driver checking themselves in is at their bay: a GPS fix near it.
  * Returns the facts to store with the check-in, or throws with guidance.
  */
-export function verifyPresence(slot, { position, bayToken } = {}) {
+export function verifyPresence(slot, { position } = {}) {
   if (!position) {
     throw new HttpError(400, 'Turn on location so we can confirm you’re at your bay, or ask the guard to check you in.', 'LOCATION_REQUIRED');
   }
@@ -100,16 +97,8 @@ export function verifyPresence(slot, { position, bayToken } = {}) {
       );
     }
   }
-  if (BUSINESS_RULES.REQUIRE_BAY_QR) {
-    if (!bayToken) throw new HttpError(400, 'Scan the sticker on your bay to check in.', 'BAY_QR_REQUIRED');
-    const scannedId = verifyBayToken(bayToken);
-    if (!scannedId) throw new HttpError(400, 'That isn’t a ReserVa bay sticker.', 'BAY_QR_INVALID');
-    if (scannedId !== slot.id) {
-      throw new HttpError(409, `That’s the sticker for a different bay. Yours is ${slot.slotNumber}.`, 'WRONG_BAY');
-    }
-  }
   return {
-    method: BUSINESS_RULES.REQUIRE_BAY_QR ? 'self_geo_qr' : 'self_geo',
+    method: 'self_geo',
     lat: position.lat,
     lng: position.lng,
     accuracyM: position.accuracy,

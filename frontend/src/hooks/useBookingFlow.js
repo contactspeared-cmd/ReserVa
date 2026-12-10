@@ -167,8 +167,8 @@ export function useBookingFlow({ initialZoneId, initialSlotId } = {}) {
   const preferredSlot = slots.find((s) => s.id === preferredSlotId) || null;
   const preferredSlotUnavailable = Boolean(preferredSlotId) && slots.length > 0 && !slot && slotId === null && !bookableSlots.some((s) => s.id === preferredSlotId);
 
-  const book = async () => {
-    const target = slot || bookableSlots[0];
+  const book = async (chosen = slot) => {
+    const target = chosen || bookableSlots[0];
     if (!target || !vehicle || !timeWindow.valid) throw new Error('Choose a vehicle, a time and a free slot first.');
     const res = await api.createReservation({
       vehicleId: vehicle.id,

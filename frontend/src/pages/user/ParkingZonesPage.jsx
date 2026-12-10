@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useMemo, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
@@ -58,7 +58,8 @@ export const ParkingZonesPage = () => {
   const hasActiveFilters =
     query !== '' || availability !== 'all' || vehicleFilter !== 'all' || sortBy !== 'name';
 
-  const filteredZones = (zones || [])
+  // Memoised: a new array makes the map redraw every bay, which can swallow a click.
+  const filteredZones = useMemo(() => (zones || [])
     .filter((z) => {
       if (query && !`${z.name} ${z.location}`.toLowerCase().includes(query)) return false;
       if (availability !== 'all' && zoneAvailabilityStatus(z) !== availability) return false;
@@ -69,7 +70,7 @@ export const ParkingZonesPage = () => {
       if (sortBy === 'available-desc') return (b.availableSlots ?? 0) - (a.availableSlots ?? 0);
       if (sortBy === 'capacity-desc') return (b.totalSlots ?? 0) - (a.totalSlots ?? 0);
       return a.name.localeCompare(b.name);
-    });
+    }), [zones, query, availability, vehicleFilter, sortBy]);
 
   const clearFilters = () => {
     setSearch('');

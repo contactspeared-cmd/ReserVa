@@ -21,9 +21,6 @@ export const BUSINESS_RULES = {
   // Self check-in: the phone must report a position within this many metres of the bay.
   CHECKIN_RADIUS_M: parseInt(process.env.CHECKIN_RADIUS_M || '30', 10),
 
-  // 1 = drivers must also scan the sticker on their bay to check themselves in.
-  REQUIRE_BAY_QR: parseInt(process.env.REQUIRE_BAY_QR || '1', 10),
-
   // This many no-shows in 30 days pauses booking for NO_SHOW_COOLDOWN_DAYS. 0 turns it off.
   NO_SHOW_STRIKES: parseInt(process.env.NO_SHOW_STRIKES || '3', 10),
   NO_SHOW_COOLDOWN_DAYS: parseInt(process.env.NO_SHOW_COOLDOWN_DAYS || '3', 10),

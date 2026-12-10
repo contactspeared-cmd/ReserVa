@@ -170,8 +170,11 @@ export const CarParkMap = ({
             minZoom: 15,
             mapTypeId: 'hybrid',
             mapTypeControl: false,
-            streetViewControl: true,
-            fullscreenControl: true,
+            // Bays open a dialog, which can't appear above a fullscreen map; Google's own
+            // place icons would open their popups over the bays.
+            streetViewControl: false,
+            fullscreenControl: false,
+            clickableIcons: false,
             zoomControl: true,
             tilt: 0,
           });
@@ -511,53 +514,16 @@ export const CarParkMap = ({
           />
         )}
 
-        <div
-          data-testid="map-pin-hint"
-          style={{
-            position: 'absolute',
-            bottom: '16px',
-            left: '16px',
-            zIndex: 10,
-            background: 'rgba(255, 255, 255, 0.94)',
-            backdropFilter: 'blur(8px)',
-            borderRadius: '10px',
-            padding: '8px 14px',
-            border: '1px solid var(--color-border)',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.14)',
-            fontSize: '12px',
-            fontWeight: 600,
-            color: 'var(--color-text)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            pointerEvents: 'none',
-          }}
-        >
+      </div>
+
+      {/* Below the map, not on it: overlays would cover bays and swallow taps on phones. */}
+      <div className="res-cluster res-cluster--between res-text-sm" style={{ padding: '0 16px 12px' }}>
+        <div data-testid="map-pin-hint" className="res-cluster">
           <Icon name="map" size={14} />
-          <span>Click a parking bay outline to view or book that slot</span>
+          <span>Tap a bay to view or book it</span>
         </div>
 
-        <div
-          aria-label="Map legend"
-          style={{
-            position: 'absolute',
-            right: '16px',
-            bottom: '16px',
-            zIndex: 10,
-            background: 'rgba(255, 255, 255, 0.94)',
-            backdropFilter: 'blur(8px)',
-            borderRadius: '10px',
-            padding: '8px 12px',
-            border: '1px solid var(--color-border)',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.14)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '10px',
-            fontSize: '11px',
-            fontWeight: 600,
-            color: 'var(--color-text)',
-          }}
-        >
+        <div aria-label="Map legend" className="res-cluster">
           {Object.entries(SLOT_STATUS_STYLE).map(([key, style]) => (
             <span key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <span
@@ -607,13 +573,13 @@ export const CarParkMap = ({
                 >
                   Book this slot
                 </Button>
-              ) : (
+              ) : (selectedSlot.status || '').toLowerCase() === 'maintenance' ? null : (
                 <Button
-                  variant="secondary"
-                  icon="bell"
-                  onClick={() => navigate(`/reserve?zoneId=${selectedSlot.zoneId}`)}
+                  variant="primary"
+                  icon="ticket"
+                  onClick={() => navigate(`/reserve?zoneId=${selectedSlot.zoneId}&slotId=${selectedSlot.id}`)}
                 >
-                  Join the waitlist
+                  Book another time
                 </Button>
               ))}
           </>
@@ -640,7 +606,9 @@ export const CarParkMap = ({
             <p className="res-text-sm res-text-muted" style={{ margin: 0 }}>
               {(selectedSlot.status || '').toLowerCase() === 'available'
                 ? 'Availability is for right now. The booking page checks your exact date and time.'
-                : 'This bay is not free right now. You can pre-book the next available slot from the booking page.'}
+                : (selectedSlot.status || '').toLowerCase() === 'maintenance'
+                  ? 'This bay is closed for maintenance.'
+                  : 'This bay is taken right now, but you can book it for another time.'}
             </p>
           </div>
         )}

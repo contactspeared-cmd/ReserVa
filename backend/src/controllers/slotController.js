@@ -4,6 +4,7 @@ import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { relocateFromSlots, relocationNote } from '../services/relocationService.js';
 import { syncSlotStatus } from '../services/reservationStatusService.js';
 import { resyncBayPositionsSoon } from '../services/bayLayoutService.js';
+import { blockingWhere } from '../utils/overlap.js';
 import { emitSlotUpdate } from '../services/socketService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { audit, actorName } from '../services/auditService.js';
@@ -73,11 +74,8 @@ export async function getSlots(req, res, next) {
 
       const conflictingReservations = await prisma.reservation.findMany({
         where: {
-          status: { in: ACTIVE_RESERVATION_STATUSES },
-          AND: [
-            { startTime: { lt: windowEnd } },
-            { endTime: { gt: windowStart } },
-          ],
+          // Same rule as booking, so a bay an overstaying car still fills isn't offered.
+          ...blockingWhere(windowStart, windowEnd),
         },
         select: { slotId: true },
       });

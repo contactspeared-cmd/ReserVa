@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
@@ -27,6 +27,17 @@ export const Modal = ({
   const modalRef = useRef(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  // On touch screens, a tap handled early (e.g. by the map) is followed by simulated
+  // mouse events. Without this pause they land on the dialog that just opened and
+  // close it, or press one of its buttons.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    setArmed(false);
+    if (!isOpen) return undefined;
+    const t = setTimeout(() => setArmed(true), 350);
+    return () => clearTimeout(t);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -84,6 +95,7 @@ export const Modal = ({
   return createPortal(
     <div
       className="res-modal-backdrop"
+      style={armed ? undefined : { pointerEvents: 'none' }}
       onMouseDown={(e) => {
         if (closeOnBackdrop && e.target === e.currentTarget) onClose?.();
       }}

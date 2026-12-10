@@ -23,7 +23,7 @@ const faq = (r) => [
   },
   {
     q: 'How do I check in?',
-    a: `Open your pass when you arrive and choose Check in. Your phone’s location confirms you’re at your bay${r.requireBayQr ? ', then you scan the sticker on it' : ''}. If that doesn’t work, show your pass to the guard.`,
+    a: `Open your pass when you arrive and choose Check in. Your phone’s location confirms you’re at your bay. If that doesn’t work, show your pass to the guard.`,
   },
   {
     q: 'What do I do when I leave?',

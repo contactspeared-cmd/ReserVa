@@ -42,15 +42,12 @@ r=await R(0,0,'reserved',-5,60); const ci=(b,u=d[0],id=r.id)=>call(u,'POST',`/re
 x=await ci();ok(x.code==='LOCATION_REQUIRED','no location',x);
 x=await ci({position:at(s0,500)});ok(x.code==='TOO_FAR_FROM_BAY','far',x);
 x=await ci({position:at(s0,500,1e9)});ok(x.code==='LOCATION_INACCURATE','fake accuracy',x);
-x=await ci({position:at(s0)});ok(x.code==='BAY_QR_REQUIRED','no qr',x);
-x=await ci({position:at(s0),bayToken:signBayToken(slots[1].id)});ok(x.code==='WRONG_BAY','wrong bay',x);
-x=await ci({position:at(s0),bayToken:'RVBAY1.1.aaaaaaaaaaaaaaaa'});ok(x.code==='BAY_QR_INVALID','forged',x);
 x=await ci({position:{lat:'x'}});ok(x.s===400,'bad body',x);
-x=await ci({position:at(s0),bayToken:signBayToken(s0.id)},d[1]);ok(x.s===404,'other driver',x);
-const two=await Promise.all([1,2].map(()=>ci({position:at(s0),bayToken:signBayToken(s0.id)})));ok(two.filter(t=>t.s===200).length===1,'double tap check-in',two);
+x=await ci({position:at(s0)},d[1]);ok(x.s===404,'other driver',x);
+const two=await Promise.all([1,2].map(()=>ci({position:at(s0)})));ok(two.filter(t=>t.s===200).length===1,'double tap check-in',two);
 ok((await S(0)).status==='occupied','slot occupied');
 // next driver early
-let r2=await R(1,0,'reserved',10,70);x=await call(d[1],'POST',`/reservations/${r2.id}/check-in`,{position:at(s0),bayToken:signBayToken(s0.id)});ok(x.code==='BAY_STILL_OCCUPIED','bay shared',x);
+let r2=await R(1,0,'reserved',10,70);x=await call(d[1],'POST',`/reservations/${r2.id}/check-in`,{position:at(s0)});ok(x.code==='BAY_STILL_OCCUPIED','bay shared',x);
 // bay blocked
 x=await call(d[1],'POST',`/reservations/${r2.id}/bay-blocked`);ok(x.s===200&&(await get(r2.id)).slotId!==s0.id,'bay blocked moves',x);
 ok((await S(0)).status==='occupied','still occupied after move');
@@ -114,7 +111,7 @@ x=await call(staffB,'POST','/staff/bays/scan',{token:signBayToken(s0.id)});ok(x.
 x=await call(staff,'POST','/staff/bays/scan',{});ok(x.s===400,'bay scan empty',x);
 for(const p of ['/reservations/999999','/reservations/abc','/slots?search[]=1','/zones/abc']){x=await call(d[1],'GET',p);ok(x.s<500,'5xx '+p,x)}
 x=await call(d[1],'POST','/reservations',{});ok(x.s===400,'empty',x);
-x=await call(admin,'PATCH','/admin/settings',{REQUIRE_BAY_QR:0});ok(x.s===200,'setting 0',x);await clear();r=await R(1,0,'reserved',-5,60);x=await ci({position:at(s0)},d[1],r.id);ok(x.s===200,'no-QR mode',x);
+x=await call(admin,'PATCH','/admin/settings',{CHECKIN_RADIUS_M:40});ok(x.s===200,'settings',x);
 // rate limit last
 let last;for(let i=0;i<45;i++)last=await call(d[5],'PATCH','/reservations/1/cancel');ok(last.s===429,'rate limit',last);x=await call(d[2],'PATCH','/reservations/1/cancel');ok(x.s===404,'per-user',x);
 }catch(e){fail++;console.log('CRASH',e.stack)}

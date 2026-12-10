@@ -2,28 +2,23 @@ import React, { useEffect, useState } from 'react';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { Callout } from '../common/Callout';
-import { QrScanner } from '../console/QrScanner';
 import { api } from '../../services/api';
 import { useLiveLocation } from '../../hooks/useLiveLocation';
 import { useRules } from '../../utils/rules';
 import { bayPoint, bearing, compassWord, distanceM } from '../../utils/geo';
 
 /**
- * Guides a driver to their bay with live distance and direction, then checks
- * them in: GPS places them at the lot, the bay's sticker proves the exact bay.
+ * Guides a driver to their bay with live distance and direction, and lets them
+ * check in once their phone is close enough to it.
  */
 export function CheckInDialog({ reservation, isOpen, onClose, onDone }) {
   const rules = useRules();
   const { position, error: locationError } = useLiveLocation(isOpen);
-  const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setScanning(false);
-      setError(null);
-    }
+    if (isOpen) setError(null);
   }, [isOpen]);
 
   const slot = reservation.slot;
@@ -31,12 +26,11 @@ export function CheckInDialog({ reservation, isOpen, onClose, onDone }) {
   const away = position && bay ? distanceM(position, bay) : null;
   const near = Boolean(position) && (away === null || away <= rules.checkInRadiusM + Math.min(position.accuracy, 20));
 
-  const submit = async (bayToken) => {
-    setScanning(false);
+  const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      await api.checkInReservation(reservation.id, { position, ...(bayToken ? { bayToken } : {}) });
+      await api.checkInReservation(reservation.id, { position });
       await onDone();
     } catch (err) {
       setError(err.message);
@@ -55,16 +49,9 @@ export function CheckInDialog({ reservation, isOpen, onClose, onDone }) {
       footer={
         <>
           <Button variant="outline" onClick={onClose}>Close</Button>
-          {!scanning && (
-            <Button
-              icon={rules.requireBayQr ? 'camera' : 'check'}
-              isLoading={busy}
-              disabled={!near || busy}
-              onClick={() => (rules.requireBayQr ? setScanning(true) : submit())}
-            >
-              {rules.requireBayQr ? 'Scan bay sticker' : 'I’m parked, check in'}
-            </Button>
-          )}
+          <Button icon="check" isLoading={busy} disabled={!near || busy} onClick={submit}>
+            I’m parked, check in
+          </Button>
         </>
       }
     >
@@ -78,15 +65,12 @@ export function CheckInDialog({ reservation, isOpen, onClose, onDone }) {
             <p className="res-option__figure res-nums">{near ? 'You’re here' : `${Math.round(away)} m away`}</p>
             <p className="res-text-sm res-text-muted">
               {near
-                ? rules.requireBayQr
-                  ? `Park in bay ${slot?.slotNumber}, then scan the sticker on it.`
-                  : `Park in bay ${slot?.slotNumber}, then check in.`
+                ? `Park in bay ${slot?.slotNumber}, then check in.`
                 : `Head ${compassWord(bearing(position, bay))} to bay ${slot?.slotNumber}.`}{' '}
               Accurate to about {Math.round(position.accuracy)} m.
             </p>
           </div>
         )}
-        {scanning && <QrScanner onScan={submit} onClose={() => setScanning(false)} />}
         {error && <Callout tone="danger">{error}</Callout>}
         <p className="res-text-sm res-text-muted">
           Trouble checking in? Show your pass to the guard and they can check you in.

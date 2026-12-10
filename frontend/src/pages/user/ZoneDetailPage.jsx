@@ -122,7 +122,7 @@ export const ZoneDetailPage = () => {
             ))}
           </div>
         </div>
-        <p className="res-helper-text">Tap a free slot to reserve it. Availability shown is for right now; the booking page checks your exact time.</p>
+        <p className="res-helper-text">Tap a slot to reserve it. Colors show right now; a slot that’s taken can still be booked for another time.</p>
         {rows.length === 0 ? (
           <EmptyState icon="car" title="No slots of this type here" />
         ) : (
@@ -136,6 +136,7 @@ export const ZoneDetailPage = () => {
                     slotNumber={s.slotNumber}
                     status={s.status}
                     vehicleType={s.vehicleType}
+                    allowBooked
                     disabled={zone.status === 'closed'}
                     onClick={() => navigate(`/reserve?zoneId=${zone.id}&slotId=${s.id}`)}
                   />

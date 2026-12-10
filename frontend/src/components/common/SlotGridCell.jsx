@@ -10,6 +10,7 @@ export const SlotGridCell = ({
   isDimmed = false,
   onClick,
   disabled = false,
+  allowBooked = false, // taken right now, but can still be booked for another time
   className = '',
   gridRow,
   gridCol,
@@ -25,9 +26,10 @@ export const SlotGridCell = ({
     className,
   ].filter(Boolean).join(' ');
 
-  const isClickable = !disabled && (normStatus === 'available' || isSelected || isYours);
+  const isClickable = !disabled && (normStatus === 'available' || (allowBooked && normStatus !== 'maintenance') || isSelected || isYours);
 
   const style = {};
+  if (isClickable) style.cursor = 'pointer';
   if (gridRow) style.gridRow = gridRow;
   if (gridCol) style.gridColumn = gridCol;
 

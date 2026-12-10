@@ -82,8 +82,7 @@ export const ReserveFlowPage = () => {
   const confirm = async () => {
     setBusy(true);
     try {
-      if (pickMode === 'auto' && chosenSlot) flow.setSlotId(chosenSlot.id);
-      const reservation = await flow.book();
+      const reservation = await flow.book(chosenSlot);
       toast.success(`Slot ${reservation.slot?.slotNumber} reserved.`);
       navigate(`/my-reservations/${reservation.id}?new=1`);
     } catch (err) {
