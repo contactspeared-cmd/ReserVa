@@ -5,8 +5,9 @@ import { useAuth } from '../../context/AuthContext';
 export const ProtectedRoute = ({
   children,
   requireAdmin = false,
+  requireStaff = false,
 }) => {
-  const { isAuthenticated, isAdmin, isLoading } = useAuth();
+  const { isAuthenticated, isAdmin, isStaff, isLoading } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -25,6 +26,10 @@ export const ProtectedRoute = ({
   }
 
   if (requireAdmin && !isAdmin) {
+    return <Navigate to="/zones" replace />;
+  }
+
+  if (requireStaff && !isStaff && !isAdmin) {
     return <Navigate to="/zones" replace />;
   }
 

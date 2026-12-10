@@ -168,4 +168,41 @@ export const api = {
     method: 'PATCH',
     body: JSON.stringify({ status }),
   }),
+  updateUserRole: (id, payload) => request(`/admin/users/${id}/role`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  }),
+
+  
+  getStaffDashboard: (params) => {
+    const qs = new URLSearchParams(params || {}).toString();
+    return request(`/staff/dashboard${qs ? `?${qs}` : ''}`);
+  },
+  getStaffZone: (params) => {
+    const qs = new URLSearchParams(params || {}).toString();
+    return request(`/staff/zone${qs ? `?${qs}` : ''}`);
+  },
+  updateStaffZone: (payload, params) => {
+    const qs = new URLSearchParams(params || {}).toString();
+    return request(`/staff/zone${qs ? `?${qs}` : ''}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+  getStaffSlots: (params) => {
+    const qs = new URLSearchParams(params || {}).toString();
+    return request(`/staff/slots${qs ? `?${qs}` : ''}`);
+  },
+  updateStaffSlot: (id, payload) => request(`/staff/slots/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  }),
+  getStaffReservations: (params) => {
+    const qs = new URLSearchParams(params || {}).toString();
+    return request(`/staff/reservations${qs ? `?${qs}` : ''}`);
+  },
+  updateStaffReservationStatus: (id, status) => request(`/staff/reservations/${id}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  }),
 };

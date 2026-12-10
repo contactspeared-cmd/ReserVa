@@ -14,6 +14,7 @@ import {
   timeToMinutes,
   minutesToTime,
   formatTimeLabel,
+  getDefaultStartTime,
   RESERVATION_CLOSE_CAP_MINUTES,
 } from '../../utils/operatingHours';
 
@@ -31,7 +32,7 @@ export const ReserveFlowPage = () => {
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const [selectedDate, setSelectedDate] = useState(searchParams.get('date') || todayStr);
-  const [selectedTime, setSelectedTime] = useState(searchParams.get('startTime') || '08:00');
+  const [selectedTime, setSelectedTime] = useState(searchParams.get('startTime') || getDefaultStartTime());
   const [durationHours, setDurationHours] = useState(() => {
     const requested = Number(searchParams.get('duration'));
     return Number.isFinite(requested) && requested >= 1 && requested <= 8 ? requested : 2;

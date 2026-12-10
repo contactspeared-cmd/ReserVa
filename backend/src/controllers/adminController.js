@@ -6,6 +6,11 @@ export const updateUserStatusSchema = z.object({
   status: z.enum(['active', 'suspended']),
 });
 
+export const updateUserRoleSchema = z.object({
+  role: z.enum(['user', 'staff', 'admin']),
+  zoneId: z.number().int().positive().nullable().optional(),
+});
+
 export async function getDashboard(_req, res, next) {
   try {
     const now = new Date();
@@ -75,6 +80,22 @@ export async function getDashboard(_req, res, next) {
       },
     });
 
+    const [staffUsers, totalUsers, waitingPreBookings] = await Promise.all([
+      prisma.user.findMany({
+        where: { role: 'staff' },
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+          status: true,
+          assignedZone: { select: { id: true, name: true } },
+        },
+        orderBy: { fullName: 'asc' },
+      }),
+      prisma.user.count(),
+      prisma.preBooking.count({ where: { status: 'waiting' } }),
+    ]);
+
     res.json({
       success: true,
       kpis: {
@@ -85,6 +106,9 @@ export async function getDashboard(_req, res, next) {
         maintenanceSlots,
         pendingVehiclesCount,
         expiredTodayCount,
+        staffCount: staffUsers.length,
+        totalUsers,
+        waitingPreBookings,
       },
       reports: {
         dailyParkings,
@@ -92,6 +116,7 @@ export async function getDashboard(_req, res, next) {
         monthlyParkings,
       },
       zones: zoneStats,
+      staff: staffUsers,
       recentActivity: {
         reservations: recentReservations,
         auditLogs: recentAuditLogs,
@@ -136,6 +161,7 @@ export async function getUsersAdmin(req, res, next) {
         phone: true,
         status: true,
         createdAt: true,
+        assignedZone: { select: { id: true, name: true } },
         _count: {
           select: {
             vehicles: true,
@@ -190,6 +216,83 @@ export async function updateUserStatusAdmin(req, res, next) {
     res.json({
       success: true,
       message: `User ${user.fullName} status updated to ${status}.`,
+      user: updated,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function updateUserRoleAdmin(req, res, next) {
+  try {
+    const targetUserId = parsePositiveIntId(req.params.id);
+    if (!targetUserId) {
+      res.status(400).json({ success: false, message: 'Invalid user ID.' });
+      return;
+    }
+
+    if (targetUserId === req.user.id) {
+      res.status(400).json({ success: false, message: 'You cannot change your own role.' });
+      return;
+    }
+
+    const { role, zoneId } = req.body;
+
+    const user = await prisma.user.findUnique({ where: { id: targetUserId } });
+    if (!user) {
+      res.status(404).json({ success: false, message: 'User not found.' });
+      return;
+    }
+
+    let assignedZoneId = null;
+    if (role === 'staff') {
+      if (!zoneId) {
+        res.status(400).json({
+          success: false,
+          message: 'Staff accounts must be assigned to a parking zone.',
+        });
+        return;
+      }
+      const zone = await prisma.zone.findUnique({ where: { id: zoneId } });
+      if (!zone) {
+        res.status(404).json({ success: false, message: 'Selected parking zone not found.' });
+        return;
+      }
+      assignedZoneId = zone.id;
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: targetUserId },
+      data: { role, memberType: role, assignedZoneId },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        role: true,
+        memberType: true,
+        assignedZone: { select: { id: true, name: true } },
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: 'USER_ROLE_UPDATED',
+        details: `Administrator ${req.user.fullName} changed ${user.fullName} (${user.email}) role from ${user.role} to ${role}${
+          updated.assignedZone ? ` (zone: ${updated.assignedZone.name})` : ''
+        }.`,
+        performedBy: req.user.id,
+      },
+    });
+
+    res.json({
+      success: true,
+      message: `${user.fullName} is now ${
+        role === 'staff' && updated.assignedZone
+          ? `staff for ${updated.assignedZone.name}`
+          : role === 'admin'
+          ? 'an administrator'
+          : 'a regular user'
+      }.`,
       user: updated,
     });
   } catch (err) {

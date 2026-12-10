@@ -24,6 +24,8 @@ export const LoginPage = () => {
       const user = await login(email, password);
       if (user.role === 'admin') {
         navigate('/admin');
+      } else if (user.role === 'staff') {
+        navigate('/staff');
       } else {
         navigate('/zones');
       }

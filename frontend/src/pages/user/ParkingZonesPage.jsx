@@ -11,16 +11,21 @@ import { ZoneMap } from '../../components/common/ZoneMap';
 export const ParkingZonesPage = () => {
   const [zones, setZones] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [availabilityFilter, setAvailabilityFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('name');
   const { socket } = useAuth();
   const navigate = useNavigate();
 
   const fetchZones = async () => {
     try {
       setIsLoading(true);
+      setLoadError(null);
       const res = await api.getZones();
       setZones(res.zones);
     } catch (err) {
-      console.error('Failed to fetch zones:', err);
+      setLoadError(err.message || 'Failed to load campus zones. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -44,6 +49,38 @@ export const ParkingZonesPage = () => {
     };
   }, [socket]);
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const hasActiveFilters = normalizedQuery !== '' || availabilityFilter !== 'all' || sortBy !== 'name';
+
+  const filteredZones = zones
+    .filter((zone) => {
+      if (normalizedQuery) {
+        const haystack = [zone.name, zone.location, zone.allowedVehicleType, zone.operatingHours]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(normalizedQuery)) return false;
+      }
+
+      const available = zone.availableSlots ?? 0;
+      if (availabilityFilter === 'available' && available === 0) return false;
+      if (availabilityFilter === 'few' && !(available > 0 && available <= 15)) return false;
+      if (availabilityFilter === 'full' && available !== 0) return false;
+
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'available-desc') return (b.availableSlots ?? 0) - (a.availableSlots ?? 0);
+      if (sortBy === 'capacity-desc') return (b.totalSlots || b.capacity || 0) - (a.totalSlots || a.capacity || 0);
+      return a.name.localeCompare(b.name);
+    });
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setAvailabilityFilter('all');
+    setSortBy('name');
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
@@ -62,15 +99,111 @@ export const ParkingZonesPage = () => {
         </Button>
       </div>
 
+      {loadError && (
+        <div
+          role="alert"
+          style={{ borderRadius: '12px', border: '1px solid #FECDD3', background: 'var(--color-primary-tint)', padding: '12px 16px', fontSize: '12px', color: 'var(--color-primary-dark)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}
+        >
+          <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Icon name="warning" size={16} />
+            <span>{loadError}</span>
+          </span>
+          <Button variant="outline" size="sm" onClick={fetchZones}>
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {!isLoading && zones.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '1 1 240px', minWidth: '200px' }}>
+            <div style={{ position: 'absolute', left: '12px', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}>
+              <Icon name="search" size={16} />
+            </div>
+            <input
+              type="search"
+              className="res-input-field"
+              placeholder="Search zones by name, location, vehicle type, or hours..."
+              aria-label="Search campus zones"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ paddingLeft: '36px' }}
+            />
+          </div>
+
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '0 1 200px', minWidth: '170px' }}>
+            <select
+              className="res-select-field"
+              aria-label="Filter zones by availability"
+              value={availabilityFilter}
+              onChange={(e) => setAvailabilityFilter(e.target.value)}
+            >
+              <option value="all">All Availability</option>
+              <option value="available">Has Available Slots</option>
+              <option value="few">Few Left (≤ 15)</option>
+              <option value="full">Full</option>
+            </select>
+            <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
+              <Icon name="chevronDown" size={16} />
+            </div>
+          </div>
+
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '0 1 190px', minWidth: '160px' }}>
+            <select
+              className="res-select-field"
+              aria-label="Sort campus zones"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+            >
+              <option value="name">Name (A–Z)</option>
+              <option value="available-desc">Most Available</option>
+              <option value="capacity-desc">Largest Capacity</option>
+            </select>
+            <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
+              <Icon name="chevronDown" size={16} />
+            </div>
+          </div>
+
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" icon="close" onClick={clearFilters}>
+              Clear Filters
+            </Button>
+          )}
+
+          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginLeft: 'auto' }}>
+            Showing {filteredZones.length} of {zones.length} zones
+          </span>
+        </div>
+      )}
+
       {isLoading ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
           {[1, 2].map((n) => (
             <div key={n} style={{ height: '256px', borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', background: '#fff', padding: '24px', animation: 'res-pulse 1.5s ease-in-out infinite' }} />
           ))}
         </div>
+      ) : loadError && zones.length === 0 ? null : filteredZones.length === 0 ? (
+        <div style={{ borderRadius: 'var(--radius-card)', border: '1px dashed var(--color-border)', background: '#fff', padding: '48px', textAlign: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px', color: 'var(--color-border)' }}>
+            <Icon name={zones.length === 0 ? 'map' : 'search'} size={40} />
+          </div>
+          <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#27272A', margin: 0 }}>
+            {zones.length === 0 ? 'No campus zones yet' : 'No zones match your filters'}
+          </h3>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '4px', maxWidth: '380px', marginInline: 'auto' }}>
+            {zones.length === 0
+              ? 'Parking zones will appear here once they are configured by the administrator.'
+              : 'Try a different search term, availability, or sort option.'}
+          </p>
+          {zones.length > 0 && (
+            <Button variant="secondary" size="sm" style={{ marginTop: '16px' }} onClick={clearFilters}>
+              Clear Filters
+            </Button>
+          )}
+        </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
-          {zones.map((zone) => {
+          {filteredZones.map((zone) => {
             const available = zone.availableSlots ?? 0;
             const total = zone.totalSlots || zone.capacity;
             const occupancyPct = total > 0 ? Math.round(((total - available) / total) * 100) : 0;
