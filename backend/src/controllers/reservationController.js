@@ -60,7 +60,6 @@ export const extendReservationSchema = z.object({
 });
 
 const MANILA_TZ = 'Asia/Manila';
-const MAX_RESERVATION_END_MINUTES = 16 * 60; // 4:00 PM PHT
 
 export function getManilaDateTimeParts(date) {
   const formatter = new Intl.DateTimeFormat('en-CA', {
@@ -95,14 +94,15 @@ export function validateReservationTimeWindow(operatingHours, startTime, endTime
     };
   }
 
-  if (
-    startParts.totalMinutes >= MAX_RESERVATION_END_MINUTES ||
-    endParts.totalMinutes > MAX_RESERVATION_END_MINUTES
-  ) {
+  const cutoff = BUSINESS_RULES.DAILY_CUTOFF_MINUTES;
+  if (startParts.totalMinutes >= cutoff || endParts.totalMinutes > cutoff) {
+    const hh = Math.floor(cutoff / 60);
+    const mm = String(cutoff % 60).padStart(2, '0');
+    const label = `${hh % 12 || 12}:${mm} ${hh >= 12 ? 'PM' : 'AM'}`;
     return {
       valid: false,
       code: 'BEYOND_CUTOFF_TIME',
-      message: 'Reservations cannot start at or extend beyond 4:00 PM (16:00).',
+      message: `Reservations cannot start at or extend beyond ${label} (${String(hh).padStart(2, '0')}:${mm}).`,
     };
   }
 
