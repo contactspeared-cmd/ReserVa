@@ -196,6 +196,11 @@ export const ReserveFlowPage = () => {
   const handleConfirmReservation = async () => {
     if (!selectedVehicleId || !selectedSlotId) return;
 
+    if (activeReservation) {
+      setError('You already have an active reservation. Complete or cancel it before booking another slot.');
+      return;
+    }
+
     const [startH, startM] = selectedTime.split(':').map(Number);
     const startTotalMin = startH * 60 + startM;
     if (startTotalMin >= 16 * 60 || startTotalMin + durationHours * 60 > 16 * 60) {
@@ -236,6 +241,10 @@ export const ReserveFlowPage = () => {
     setPreBookMessage(null);
     setPreBookError(null);
 
+    if (activeReservation) {
+      setPreBookError('You already have an active reservation. Complete or cancel it before pre-booking another slot.');
+      return;
+    }
     if (!selectedVehicleId) {
       setPreBookError('Select a verified vehicle first.');
       return;
@@ -376,6 +385,7 @@ export const ReserveFlowPage = () => {
                 variant="primary"
                 icon="arrow"
                 iconPosition="right"
+                disabled={!!activeReservation}
                 onClick={handleContinueToVehicle}
               >
                 Continue to Vehicle Selection
@@ -482,7 +492,7 @@ export const ReserveFlowPage = () => {
                 variant="primary"
                 icon="arrow"
                 iconPosition="right"
-                disabled={!selectedVehicle || selectedVehicle.verificationStatus !== 'verified'}
+                disabled={!selectedVehicle || selectedVehicle.verificationStatus !== 'verified' || !!activeReservation}
                 onClick={() => setStep(3)}
               >
                 Proceed to Slot Selection
@@ -616,7 +626,7 @@ export const ReserveFlowPage = () => {
                     </option>
                   ))}
                 </select>
-                <Button variant="secondary" icon="bell" isLoading={isPreBooking} onClick={handlePreBook}>
+                <Button variant="secondary" icon="bell" isLoading={isPreBooking} disabled={!!activeReservation} onClick={handlePreBook}>
                   Pre-book Next Available Slot
                 </Button>
               </div>
@@ -670,7 +680,7 @@ export const ReserveFlowPage = () => {
                 variant="primary"
                 icon="arrow"
                 iconPosition="right"
-                disabled={!selectedSlotId}
+                disabled={!selectedSlotId || !!activeReservation}
                 onClick={() => setStep(4)}
               >
                 Review Reservation
@@ -728,6 +738,7 @@ export const ReserveFlowPage = () => {
                 variant="primary"
                 icon="check"
                 isLoading={isLoading}
+                disabled={!!activeReservation}
                 onClick={handleConfirmReservation}
               >
                 Confirm & Book Slot

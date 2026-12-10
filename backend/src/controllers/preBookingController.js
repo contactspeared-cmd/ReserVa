@@ -88,6 +88,18 @@ export async function createPreBooking(req, res, next) {
       return;
     }
 
+    const activeReservation = await prisma.reservation.findFirst({
+      where: { userId, status: { in: ['reserved', 'occupied'] } },
+    });
+    if (activeReservation) {
+      res.status(409).json({
+        success: false,
+        message:
+          'You already have an active reservation. Complete or cancel it before pre-booking another slot.',
+      });
+      return;
+    }
+
     const duplicate = await prisma.preBooking.findFirst({
       where: {
         userId,
