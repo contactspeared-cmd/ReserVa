@@ -39,6 +39,11 @@ const AdminSlotsPage = page(() => import('./pages/admin/AdminSlotsPage'), 'Admin
 const AdminVehiclesPage = page(() => import('./pages/admin/AdminVehiclesPage'), 'AdminVehiclesPage');
 const AdminReservationsPage = page(() => import('./pages/admin/AdminReservationsPage'), 'AdminReservationsPage');
 const AdminUsersPage = page(() => import('./pages/admin/AdminUsersPage'), 'AdminUsersPage');
+const AdminReportsPage = page(() => import('./pages/admin/AdminReportsPage'), 'AdminReportsPage');
+const AdminAuditLogPage = page(() => import('./pages/admin/AdminAuditLogPage'), 'AdminAuditLogPage');
+const AdminAnnouncementsPage = page(() => import('./pages/admin/AdminAnnouncementsPage'), 'AdminAnnouncementsPage');
+const AdminWaitlistPage = page(() => import('./pages/admin/AdminWaitlistPage'), 'AdminWaitlistPage');
+const AdminSettingsPage = page(() => import('./pages/admin/AdminSettingsPage'), 'AdminSettingsPage');
 
 // Staff desk
 const StaffDashboardPage = page(() => import('./pages/staff/StaffDashboardPage'), 'StaffDashboardPage');
@@ -115,6 +120,11 @@ export default function App() {
                   <Route path="vehicles" element={<AdminVehiclesPage />} />
                   <Route path="reservations" element={<AdminReservationsPage />} />
                   <Route path="users" element={<AdminUsersPage />} />
+                  <Route path="waitlist" element={<AdminWaitlistPage />} />
+                  <Route path="reports" element={<AdminReportsPage />} />
+                  <Route path="audit" element={<AdminAuditLogPage />} />
+                  <Route path="announcements" element={<AdminAnnouncementsPage />} />
+                  <Route path="settings" element={<AdminSettingsPage />} />
                   <Route path="profile" element={<ProfilePage />} />
                 </Route>
 

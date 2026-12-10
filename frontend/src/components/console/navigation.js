@@ -16,6 +16,21 @@ export const ADMIN_NAV = [
       { to: '/admin/users', label: 'Accounts', icon: 'users' },
     ],
   },
+  {
+    title: 'Operations',
+    items: [
+      { to: '/admin/waitlist', label: 'Waitlist', icon: 'bell' },
+      { to: '/admin/reports', label: 'Reports', icon: 'chart' },
+      { to: '/admin/audit', label: 'Audit log', icon: 'file' },
+    ],
+  },
+  {
+    title: 'Administration',
+    items: [
+      { to: '/admin/announcements', label: 'Announcements', icon: 'bell' },
+      { to: '/admin/settings', label: 'Settings', icon: 'settings' },
+    ],
+  },
 ];
 
 export const STAFF_NAV = [
