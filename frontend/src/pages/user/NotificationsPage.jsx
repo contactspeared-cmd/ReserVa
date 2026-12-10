@@ -58,7 +58,7 @@ export const NotificationsPage = () => {
   const items = data?.notifications || [];
 
   return (
-    <div className="res-page" style={{ maxWidth: 760 }}>
+    <div className="res-page">
       <PageHeader
         title="Notifications"
         description="Booking confirmations, reminders, waitlist offers and vehicle checks."

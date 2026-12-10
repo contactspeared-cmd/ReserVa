@@ -11,7 +11,7 @@ const SWATCH = {
   available: 'var(--color-status-available)',
   reserved: 'var(--color-primary)',
   occupied: 'var(--color-status-occupied)',
-  maintenance: 'var(--color-gold)',
+  maintenance: 'var(--color-status-maintenance)',
 };
 
 /** Stacked bar of slot states with a counted legend (text carries the numbers, colour only reinforces). */

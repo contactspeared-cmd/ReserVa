@@ -8,31 +8,31 @@
 :root {
   color-scheme: light;
 
-  /* Brand */
-  --color-primary: #A6192E;          /* WMSU crimson */
-  --color-primary-hover: #8E1527;
-  --color-primary-active: #7A1020;
-  --color-primary-maroon: #5C0F1B;   /* sidebar / deep chrome */
-  --color-primary-dark: #4A0C16;
-  --color-primary-tint: #FBEBED;
-  --color-primary-tint-hover: #F6D5DA;
-  --color-on-primary: #FFFFFF;
-  --color-gold: #F2A900;             /* WMSU gold: bay lines, highlights */
-  --color-gold-ink: #7A5200;
-  --color-gold-tint: #FFF4D6;
+  /* Brand — palette: Cotton #EDEBDE · Cherry Red #810100 · Maroon #630102 · Noir Black #1B1716 */
+  --color-primary: #810100;          /* Cherry Red: buttons, links, active nav */
+  --color-primary-hover: #720100;
+  --color-primary-active: #630102;   /* Maroon */
+  --color-primary-maroon: #630102;   /* Maroon: sidebar / deep chrome */
+  --color-primary-dark: #4A0001;
+  --color-primary-tint: #F2E2DA;
+  --color-primary-tint-hover: #EBD0C6;
+  --color-on-primary: #EDEBDE;       /* Cotton text on red */
+  --color-gold: #1B1716;             /* Noir Black: bay lines, highlights */
+  --color-gold-ink: #1B1716;
+  --color-gold-tint: #E4E1D3;
 
-  /* Neutrals: asphalt ink on cool concrete */
-  --color-surface: #FFFFFF;
-  --color-surface-raised: #FFFFFF;
-  --color-surface-sunken: #F7F8FA;
-  --color-background: #F2F3F5;
-  --color-text: #23222A;
-  --color-text-muted: #5F606B;
-  --color-text-subtle: #8A8B95;
-  --color-border: #DFE1E6;
-  --color-border-strong: #C9CCD3;
-  --color-border-light: #ECEEF1;
-  --color-overlay: rgba(20, 18, 24, 0.55);
+  /* Neutrals: Cotton surfaces, Noir Black ink */
+  --color-surface: #FAF9F3;
+  --color-surface-raised: #FAF9F3;
+  --color-surface-sunken: #F3F1E8;
+  --color-background: #EDEBDE;       /* Cotton */
+  --color-text: #1B1716;             /* Noir Black */
+  --color-text-muted: #1B1716;      /* Noir Black: all body text is black */
+  --color-text-subtle: #1B1716;
+  --color-border: #DCD8C8;
+  --color-border-strong: #C9C4B1;
+  --color-border-light: #E6E3D6;
+  --color-overlay: rgba(27, 23, 22, 0.55);
 
   /* Feedback */
   --color-danger: #C62828;
@@ -50,9 +50,9 @@
   --color-status-available-bg: #E8F5E9;
   --color-status-available-border: #C3E2C5;
 
-  --color-status-reserved: #A6192E;
-  --color-status-reserved-bg: #FBEBED;
-  --color-status-reserved-border: #F0B9C1;
+  --color-status-reserved: #810100;
+  --color-status-reserved-bg: #F2E2DA;
+  --color-status-reserved-border: #E3BDB2;
 
   --color-status-occupied: #3F4049;
   --color-status-occupied-bg: #ECEDF0;
@@ -85,11 +85,11 @@
   /* Type */
   --font-family: 'Public Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Barlow Semi Condensed', 'Public Sans', system-ui, sans-serif;
-  --font-size-2xs: 11px;
-  --font-size-xs: 12px;
-  --font-size-sm: 14px;
-  --font-size-base: 16px;
-  --font-size-md: 19px;
+  --font-size-2xs: 14px;
+  --font-size-xs: 15px;
+  --font-size-sm: 17px;   /* body text */
+  --font-size-base: 18px;
+  --font-size-md: 20px;
   --font-size-lg: 24px;
   --font-size-xl: 30px;
   --font-size-2xl: 40px;
@@ -107,19 +107,25 @@
   --radius-lg: 18px;
   --radius-pill: 9999px;
 
-  --shadow-xs: 0 1px 2px rgba(25, 22, 32, 0.06);
-  --shadow-sm: 0 1px 3px rgba(25, 22, 32, 0.08), 0 1px 2px rgba(25, 22, 32, 0.04);
-  --shadow-md: 0 6px 16px -4px rgba(25, 22, 32, 0.14);
-  --shadow-lg: 0 18px 40px -12px rgba(25, 22, 32, 0.28);
+  --shadow-xs: 0 1px 2px rgba(27, 23, 22, 0.06);
+  --shadow-sm: 0 1px 3px rgba(27, 23, 22, 0.08), 0 1px 2px rgba(27, 23, 22, 0.04);
+  --shadow-md: 0 6px 16px -4px rgba(27, 23, 22, 0.14);
+  --shadow-lg: 0 18px 40px -12px rgba(27, 23, 22, 0.28);
   --shadow-card: var(--shadow-xs);
 
-  --focus-ring: 0 0 0 3px rgba(242, 169, 0, 0.55);
+  --focus-ring: 0 0 0 3px rgba(129, 1, 0, 0.35);
 
   /* Painted bay-line stripe (the one decorative device) */
   --bay-stripe: repeating-linear-gradient(
     -45deg,
     var(--color-gold) 0 10px,
     transparent 10px 20px
+  );
+  /* Cherry Red + Butter Yellow stripe: nav bar line and login/register card, both themes */
+  --stripe-cherry-butter: repeating-linear-gradient(
+    -45deg,
+    #F6E27F 0 10px,
+    #810100 10px 20px
   );
 
   --space-1: 4px;
@@ -143,29 +149,30 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --color-primary: #E0566D;
-  --color-primary-hover: #E86E82;
-  --color-primary-active: #C93D55;
-  --color-primary-maroon: #2A0E14;
-  --color-primary-dark: #F3A6B2;
-  --color-primary-tint: #3A1820;
-  --color-primary-tint-hover: #4A1F29;
-  --color-on-primary: #FFFFFF;
-  --color-gold: #F5B82E;
-  --color-gold-ink: #F5C55A;
-  --color-gold-tint: #3A2C0A;
+  /* Cherry Red is too dark to read on Noir Black, so dark mode uses a lighter tint of it */
+  --color-primary: #E5534B;          /* light Cherry Red */
+  --color-primary-hover: #EC6C65;
+  --color-primary-active: #CC3F38;
+  --color-primary-maroon: #630102;   /* Maroon: sidebar / deep chrome */
+  --color-primary-dark: #F2A39C;
+  --color-primary-tint: #3A1614;
+  --color-primary-tint-hover: #4A1C19;
+  --color-on-primary: #1B1716;       /* Noir Black text on the light red */
+  --color-gold: #EDEBDE;             /* Cotton accent */
+  --color-gold-ink: #EDEBDE;
+  --color-gold-tint: #2E2A27;
 
-  --color-surface: #1B1B21;
-  --color-surface-raised: #23232A;
-  --color-surface-sunken: #16161B;
-  --color-background: #111115;
-  --color-text: #ECECF0;
-  --color-text-muted: #A6A7B1;
-  --color-text-subtle: #7C7D87;
-  --color-border: #32323B;
-  --color-border-strong: #45454F;
-  --color-border-light: #26262D;
-  --color-overlay: rgba(0, 0, 0, 0.65);
+  --color-surface: #24201F;
+  --color-surface-raised: #2D2827;
+  --color-surface-sunken: #171312;
+  --color-background: #1B1716;       /* Noir Black */
+  --color-text: #EDEBDE;             /* Cotton */
+  --color-text-muted: #B9B4A9;
+  --color-text-subtle: #8C867F;
+  --color-border: #3A3433;
+  --color-border-strong: #4D4644;
+  --color-border-light: #2A2524;
+  --color-overlay: rgba(10, 8, 8, 0.7);
 
   --color-danger: #F07167;
   --color-danger-hover: #F48C84;
@@ -181,9 +188,9 @@
   --color-status-available-bg: #12351F;
   --color-status-available-border: #1D5B33;
 
-  --color-status-reserved: #F3A6B2;
-  --color-status-reserved-bg: #3A1820;
-  --color-status-reserved-border: #6B2A38;
+  --color-status-reserved: #F2A39C;
+  --color-status-reserved-bg: #3A1614;
+  --color-status-reserved-border: #6B2420;
 
   --color-status-occupied: #C9CAD2;
   --color-status-occupied-bg: #2A2A31;
@@ -217,7 +224,7 @@
   --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.5);
   --shadow-md: 0 8px 20px -6px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 20px 44px -12px rgba(0, 0, 0, 0.7);
-  --focus-ring: 0 0 0 3px rgba(245, 184, 46, 0.6);
+  --focus-ring: 0 0 0 3px rgba(237, 235, 222, 0.5);
 }
 
 @media (prefers-reduced-motion: reduce) {

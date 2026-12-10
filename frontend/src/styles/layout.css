@@ -24,7 +24,7 @@
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
-  background-color: var(--color-background);
+  background-color: var(--color-surface);      /* page: lighter */
 }
 
 .res-main-content {
@@ -40,7 +40,7 @@
 
 .res-user-footer {
   border-top: 1px solid var(--color-border);
-  background-color: var(--color-surface);
+  background-color: var(--color-background);   /* footer: Cotton */
   padding: var(--space-6) var(--space-5);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
@@ -71,7 +71,7 @@
    User top navigation
    ============================================================ */
 .res-user-nav {
-  background-color: var(--color-surface);
+  background-color: var(--color-background);   /* nav bar: Cotton */
   border-bottom: 1px solid var(--color-border);
   position: sticky;
   top: 0;
@@ -81,9 +81,9 @@
   /* thin painted bay line under the bar */
   content: '';
   display: block;
-  height: 3px;
-  background: var(--bay-stripe), var(--color-primary);
-  background-size: 28px 3px, auto;
+  height: 5px;
+  background: var(--stripe-cherry-butter);
+  background-size: 28px 5px, auto;
 }
 .res-user-nav__inner {
   max-width: 1200px;
@@ -128,6 +128,20 @@
   background-color: var(--color-primary-tint);
   color: var(--color-primary);
   font-weight: 600;
+}
+
+/* Light mode: stronger tints so hover and the current page stand out on the Cotton nav bar */
+html:not([data-theme='dark']) .res-nav-link:hover {
+  background-color: #E0DCCB;
+}
+html:not([data-theme='dark']) .res-nav-link--active,
+html:not([data-theme='dark']) .res-nav-link--active:hover {
+  background-color: #E8C4B9;
+  color: #810100;
+}
+html:not([data-theme='dark']) .res-avatar {
+  background: #E8C4B9;
+  border-color: #D49C8D;
 }
 
 .res-avatar {
@@ -244,66 +258,113 @@
 /* ============================================================
    Auth & public pages
    ============================================================ */
+/* Centered card on a white page with light gray parking-lot illustrations */
 .res-auth-page {
+  --auth-art: var(--color-border);       /* soft lines and shapes */
+  --auth-art-soft: var(--color-border-light);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   min-height: 100vh;
   min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
   background: var(--color-background);
 }
-.res-auth-page__aside {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-8);
-  padding: var(--space-10);
-  background: var(--color-primary-maroon);
-  color: #FFFFFF;
-  overflow: hidden;
+[data-theme='dark'] .res-auth-page {
+  --auth-art: rgba(255, 255, 255, 0.07);
+  --auth-art-soft: rgba(255, 255, 255, 0.04);
+  background: var(--color-background);
 }
-.res-auth-page__aside::after {
-  content: '';
+
+.res-auth-page__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.res-auth-page__bays {
   position: absolute;
   left: 0;
   right: 0;
+  height: 17vh;
+  min-height: 72px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--auth-art) 0 4px,
+    transparent 4px 112px
+  );
+}
+.res-auth-page__bays--top {
+  top: 0;
+  border-bottom: 4px solid var(--auth-art-soft);
+}
+.res-auth-page__bays--bottom {
   bottom: 0;
-  height: 18px;
-  background: var(--bay-stripe);
-  opacity: 0.9;
+  border-top: 4px solid var(--auth-art-soft);
+  background-position: 56px 0;
 }
-.res-auth-page__aside-title {
-  font-family: var(--font-display);
-  font-size: var(--font-size-3xl);
-  font-weight: 700;
-  line-height: 0.95;
-  max-width: 12ch;
-  color: #FFFFFF;
+.res-auth-page__lane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--auth-art) 0 40px,
+    transparent 40px 72px
+  );
 }
-.res-auth-page__aside-copy {
-  max-width: 42ch;
-  margin-top: var(--space-4);
-  font-size: var(--font-size-base);
-  color: rgba(255, 255, 255, 0.78);
-}
-.res-auth-page__aside-meta {
-  font-size: var(--font-size-xs);
-  color: rgba(255, 255, 255, 0.6);
-}
-
 .res-auth-page__main {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: var(--space-10) var(--space-6);
-  background: var(--color-surface);
+  gap: var(--space-4);
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: var(--space-8) var(--space-5);
 }
+
+/* The card, with the gold bay stripe along its top edge */
 .res-auth-page__panel {
+  position: relative;
+  overflow: hidden;
   width: 100%;
-  max-width: 400px;
+  max-width: 440px;
+  padding: calc(var(--space-8) + 6px) var(--space-8) var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
+.res-auth-page__panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: var(--stripe-cherry-butter);
+  background-size: 28px 6px, auto;
+}
+.res-auth-page__panel--wide {
+  max-width: 560px;
+}
+/* field pairs sit side by side inside the card (they stack on phones) */
+.res-auth-page__panel .res-grid-2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.res-auth-page__home {
+  display: inline-block;
+  margin-bottom: var(--space-5);
+}
+.res-auth-page__meta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  text-align: center;
 }
 .res-auth-page__brand {
-  margin-bottom: var(--space-8);
+  margin-bottom: var(--space-6);
 }
 .res-auth-page__title {
   font-family: var(--font-display);
@@ -349,27 +410,12 @@
   color: var(--color-success);
 }
 
-@media (max-width: 900px) {
-  .res-auth-page {
-    grid-template-columns: 1fr;
-  }
-  .res-auth-page__aside {
-    display: none;
-  }
+@media (max-width: 560px) {
   .res-auth-page__main {
-    align-items: flex-start;
-    padding: var(--space-8) var(--space-5);
-    background: var(--color-background);
+    padding: var(--space-6) var(--space-3);
   }
-  .res-auth-page__main::before {
-    content: '';
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 6px;
-    background: var(--bay-stripe), var(--color-primary);
-    background-size: 28px 6px, auto;
+  .res-auth-page__panel {
+    padding: calc(var(--space-6) + 6px) var(--space-5) var(--space-6);
   }
 }
 
@@ -380,6 +426,7 @@
   display: flex;
   min-height: 100vh;
   min-height: 100dvh;
+  background-color: var(--color-surface);      /* page: lighter, same as driver pages */
 }
 
 .res-admin-sidebar {
@@ -460,15 +507,15 @@
   bottom: 8px;
   width: 4px;
   border-radius: 0 4px 4px 0;
-  background: var(--color-gold);
+  background: #EDEBDE;           /* Cotton: the sidebar is Maroon in both themes */
 }
 .res-admin-nav-link__count {
   margin-left: auto;
   min-width: 22px;
   padding: 1px 7px;
   border-radius: var(--radius-pill);
-  background: var(--color-gold);
-  color: #2A1B00;
+  background: #EDEBDE;           /* Cotton on the Maroon sidebar */
+  color: #630102;
   font-size: var(--font-size-2xs);
   font-weight: 700;
   text-align: center;
@@ -563,7 +610,7 @@
 }
 .res-admin-topbar {
   height: 60px;
-  background-color: var(--color-surface);
+  background-color: var(--color-background);   /* top bar: Cotton, same as driver nav */
   border-bottom: 1px solid var(--color-border);
   display: flex;
   align-items: center;
@@ -590,7 +637,7 @@
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-input);
-  background: var(--color-surface-sunken);
+  background: var(--color-surface);   /* same as the page */
   color: var(--color-text-subtle);
   font-size: var(--font-size-sm);
   cursor: pointer;

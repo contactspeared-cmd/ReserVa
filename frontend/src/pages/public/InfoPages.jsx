@@ -40,7 +40,7 @@ const FAQ = [
 
 export const HelpPage = () => (
   <>
-    <div className="res-page" style={{ maxWidth: 760 }}>
+    <div className="res-page">
       <PageHeader title="Help and parking rules" description="Answers to common questions. For anything else, visit the campus parking office." />
       <div className="res-stack res-stack--sm">
         {FAQ.map((item) => (

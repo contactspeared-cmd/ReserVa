@@ -97,7 +97,7 @@ export const ProfilePage = () => {
   };
 
   return (
-    <div className="res-page" style={{ maxWidth: 880 }}>
+    <div className="res-page">
       <PageHeader title="Profile" description="Your account details, password and display preferences." />
 
       <Card>
