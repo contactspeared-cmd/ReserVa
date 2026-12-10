@@ -4,7 +4,7 @@ import { Logo } from '../common/Logo';
 import { Icon } from '../common/Icon';
 import { useAuth } from '../../context/AuthContext';
 
-export const Sidebar = () => {
+export const Sidebar = ({ isOpen = false, onNavigate }) => {
   const location = useLocation();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -68,9 +68,17 @@ export const Sidebar = () => {
   const groups = isStaffPortal ? staffGroups : adminGroups;
 
   return (
-    <aside className="res-admin-sidebar">
-      <div className="res-admin-sidebar__header">
+    <aside className={`res-admin-sidebar ${isOpen ? 'res-admin-sidebar--open' : ''}`}>
+      <div className="res-admin-sidebar__header" style={{ justifyContent: 'space-between' }}>
         <Logo variant="light" size="sm" />
+        <button
+          type="button"
+          className="res-admin-sidebar__close"
+          aria-label="Close navigation menu"
+          onClick={onNavigate}
+        >
+          <Icon name="close" size={16} />
+        </button>
       </div>
 
       <nav className="res-admin-sidebar__nav">
@@ -97,6 +105,7 @@ export const Sidebar = () => {
                 <Link
                   key={item.to}
                   to={item.to}
+                  onClick={onNavigate}
                   className={`res-admin-nav-link ${isActive ? 'res-admin-nav-link--active' : ''}`}
                 >
                   <Icon

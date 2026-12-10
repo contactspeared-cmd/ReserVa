@@ -81,6 +81,7 @@ export const Icon = ({ name, className = '', size = 20 }) => {
     ),
     chevron: <path d="m9 5 7 7-7 7" />,
     chevronDown: <path d="m6 9 6 6 6-6" />,
+    menu: <path d="M3 6h18M3 12h18M3 18h18" />,
     arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
     plus: <path d="M12 4v16M4 12h16" />,
     check: <path d="m5 12 4 4L19 6" />,
