@@ -12,7 +12,7 @@ import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { QRCodeSvg } from '../../components/common/QRCodeSvg';
 import { ErrorState } from '../../components/common/EmptyState';
 import { Skeleton } from '../../components/common/Skeleton';
-import { getGoogleMapsDirectionsUrl } from '../../components/common/CarParkMap';
+import { getGoogleMapsDirectionsUrl, getGoogleMapsPinUrl } from '../../components/common/CarParkMap';
 import { formatCountdown, formatDay, formatDuration, formatTime, formatTimeRange, referenceOf, VEHICLE_TYPE_LABEL } from '../../utils/format';
 
 const EXTEND_OPTIONS = [15, 30, 60, 120];
@@ -143,7 +143,7 @@ export const ReservationPassPage = () => {
         ? `Check-in opens ${formatCountdown(s.checkInOpens, now)} (${formatTime(s.checkInOpens)}).`
         : now <= s.checkInCloses
           ? `Check in by ${formatTime(s.checkInCloses)} or the slot is released.`
-          : 'Check-in has closed. Ask campus staff at the zone if you have just arrived.';
+          : 'Check-in has closed. If you have just arrived, show your pass to the guard at the gate.';
   } else if (r.status === 'occupied') {
     headline = `You’re parked. Time ends ${formatCountdown(s.end, now)} at ${formatTime(s.end)}.`;
   } else if (r.status === 'overstay') {
@@ -181,6 +181,12 @@ export const ReservationPassPage = () => {
           {live && (
             <div className="res-pass__qr">
               <QRCodeSvg value={r.referenceCode} size={148} label={`QR code for booking ${r.referenceCode}`} />
+              {r.status === 'reserved' && (
+                <p className="res-text-xs res-text-muted" style={{ marginTop: '8px', textAlign: 'center', maxWidth: 220 }}>
+                  Can’t check in at the gate? Show this QR or your reference code to the guard and they can confirm your
+                  arrival.
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -228,6 +234,11 @@ export const ReservationPassPage = () => {
           {directionsTarget && (
             <a className="res-btn res-btn--outline" href={getGoogleMapsDirectionsUrl(directionsTarget, zone)} target="_blank" rel="noopener noreferrer">
               Directions
+            </a>
+          )}
+          {bayHasCoords && (
+            <a className="res-btn res-btn--ghost" href={getGoogleMapsPinUrl(r.slot)} target="_blank" rel="noopener noreferrer">
+              Show my bay
             </a>
           )}
           {s.canCancel && (

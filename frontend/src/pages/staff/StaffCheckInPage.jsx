@@ -20,9 +20,10 @@ import { formatCountdown, formatDay, formatTime, formatTimeRange, referenceOf, t
 
 const DURATIONS = [30, 60, 120, 180, 240, 360, 480];
 
-function ResultCard({ r, highlight, onAction, busyId }) {
+function ResultCard({ r, highlight, onAction, busyId, onWalkIn }) {
   const actions = reservationActions(r.status);
   const late = r.status === 'reserved' && Date.now() > new Date(r.startTime).getTime() + 15 * 60000;
+  const isTerminal = ['expired', 'no_show', 'cancelled'].includes(r.status);
   return (
     <div className={`res-desk-result ${highlight ? 'res-desk-result--match' : ''}`}>
       <span className="res-booking-card__bay" style={{ height: 'auto', minHeight: 72 }}>
@@ -43,6 +44,19 @@ function ResultCard({ r, highlight, onAction, busyId }) {
           {referenceOf(r)} · {formatDay(r.startTime)} {formatTimeRange(r.startTime, r.endTime)}
         </span>
         {late && <Callout tone="warning">Past the 15-minute grace period. Check in only if the driver is here now.</Callout>}
+        {isTerminal && (
+          <Callout tone="info" title="This booking is already closed">
+            {r.status === 'no_show' ? 'It was marked as a no-show. ' : r.status === 'expired' ? 'It has already ended. ' : 'It was cancelled. '}
+            If the driver is at the gate now, check them in as a walk-in.
+            {onWalkIn && (
+              <div style={{ marginTop: '8px' }}>
+                <Button size="sm" variant="outline" onClick={onWalkIn}>
+                  Open walk-in
+                </Button>
+              </div>
+            )}
+          </Callout>
+        )}
         {actions.length > 0 && (
           <div className="res-cluster">
             {actions.map((a) => (
@@ -338,7 +352,7 @@ export const StaffCheckInPage = () => {
           {results && results.length > 0 && (
             <div className="res-stack res-stack--sm" aria-live="polite">
               {results.map((r, i) => (
-                <ResultCard key={r.id} r={r} highlight={i === 0} onAction={request} busyId={busyId} />
+                <ResultCard key={r.id} r={r} highlight={i === 0} onAction={request} busyId={busyId} onWalkIn={() => setWalkIn(true)} />
               ))}
             </div>
           )}

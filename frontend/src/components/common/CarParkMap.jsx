@@ -75,6 +75,12 @@ export function getGoogleMapsDirectionsUrl(target, zone = null) {
   return `https://www.google.com/maps/dir/?api=1&destination=${destination.lat},${destination.lng}&travelmode=driving`;
 }
 
+/** Opens Google Maps with a pin on the exact bay (no route), for once you're inside. */
+export function getGoogleMapsPinUrl(target) {
+  const { lat, lng } = getDirectionsPoint(target);
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+}
+
 export const CarParkMap = ({
   slots,
   zones,

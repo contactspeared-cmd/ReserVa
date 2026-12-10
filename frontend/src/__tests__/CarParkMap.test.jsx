@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { CarParkMap, CAMPUS_COORDINATES, getGoogleMapsDirectionsUrl } from '../components/common/CarParkMap';
+import { CarParkMap, CAMPUS_COORDINATES, getGoogleMapsDirectionsUrl, getGoogleMapsPinUrl } from '../components/common/CarParkMap';
 
 const setMapMock = vi.fn();
 
@@ -147,6 +147,11 @@ describe('CarParkMap Component', () => {
     const urlB = getGoogleMapsDirectionsUrl({ ...slot, zoneId: 2 }, zoneB);
     expect(urlB).toContain('destination=6.913344247886586,122.06366297474064');
     expect(urlB).not.toContain('waypoints');
+  });
+
+  it('builds a plain pin link for the exact bay', () => {
+    const slot = { id: 7, slotNumber: 'A1-07', zoneId: 1, latitude: 6.91293, longitude: 122.06087 };
+    expect(getGoogleMapsPinUrl(slot)).toBe('https://www.google.com/maps/search/?api=1&query=6.91293,122.06087');
   });
 
   it('renders 2D street map with clickable campus pins and landmarks toggle', async () => {
