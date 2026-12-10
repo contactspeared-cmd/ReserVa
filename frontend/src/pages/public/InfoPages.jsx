@@ -2,11 +2,12 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/common/PageHeader';
 import { useAuth } from '../../context/AuthContext';
+import { useRules, cutoffLabel } from '../../utils/rules';
 
-const FAQ = [
+const faq = (r) => [
   {
     q: 'Who can use ReserVa?',
-    a: 'Students, faculty and staff with an @wmsu.edu.ph email. Each account can register up to three vehicles and hold one booking at a time.',
+    a: `Students, faculty and staff with an @wmsu.edu.ph email. Each account can register up to ${r.maxVehiclesPerUser} vehicles and hold one booking at a time.`,
   },
   {
     q: 'Why does my vehicle need to be verified?',
@@ -14,11 +15,11 @@ const FAQ = [
   },
   {
     q: 'How far ahead can I book, and for how long?',
-    a: 'Up to three days ahead, for at least 15 minutes and at most 8 hours. Bookings must stay within the zone’s opening hours and end by 4:00 PM, on the same day.',
+    a: `Up to ${r.maxDaysAhead} days ahead, for at least ${r.minDurationMinutes} minutes and at most ${r.maxDurationHours} hours. Bookings must stay within the zone’s opening hours and end by ${cutoffLabel(r.dailyCutoffMinutes)}, on the same day.`,
   },
   {
     q: 'What happens if I’m late?',
-    a: 'Check in within 15 minutes of your start time, from your pass or at the gate. After that the booking is marked as a no-show and the slot is released to other drivers.',
+    a: `Check in within ${r.gracePeriodMinutes} minutes of your start time, from your pass or at the gate. After that the booking is marked as a no-show and the slot is released to other drivers.`,
   },
   {
     q: 'Can I stay longer?',
@@ -26,7 +27,7 @@ const FAQ = [
   },
   {
     q: 'The zone is full. What can I do?',
-    a: 'Join the waitlist from the booking page. When a slot opens for your time we notify you and hold it briefly so you can book it.',
+    a: `Join the waitlist from the booking page. When a slot opens for your time we notify you and hold it for ${r.waitlistOfferMinutes} minutes so you can book it.`,
   },
   {
     q: 'How do I cancel?',
@@ -38,12 +39,14 @@ const FAQ = [
   },
 ];
 
-export const HelpPage = () => (
+export const HelpPage = () => {
+  const rules = useRules();
+  return (
   <>
     <div className="res-page" style={{ maxWidth: 760 }}>
       <PageHeader title="Help and parking rules" description="Answers to common questions. For anything else, visit the campus parking office." />
       <div className="res-stack res-stack--sm">
-        {FAQ.map((item) => (
+        {faq(rules).map((item) => (
           <details key={item.q} className="res-faq">
             <summary>{item.q}</summary>
             <p>{item.a}</p>
@@ -52,7 +55,8 @@ export const HelpPage = () => (
       </div>
     </div>
   </>
-);
+  );
+};
 
 export const TermsPage = () => (
   <>
