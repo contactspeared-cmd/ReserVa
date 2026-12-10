@@ -17,7 +17,11 @@ import { CheckInDialog } from '../../components/booking/CheckInDialog';
 import { bayPoint, distanceM } from '../../utils/geo';
 import { formatCountdown, formatDay, formatDuration, formatTime, formatTimeRange, referenceOf, VEHICLE_TYPE_LABEL } from '../../utils/format';
 
+/** How long a check-out can be taken back (the server decides; this hides the button). */
+const UNDO_MS = 2 * 60000;
+
 const CHECKED_OUT_BY = {
+  next_driver: 'by the next driver, who found the bay empty',
   staff: 'by campus staff',
   gate: 'at the gate',
   auto: 'automatically, at the end of the day',
@@ -45,11 +49,12 @@ export function passState(r, now = Date.now(), graceMinutes = 15) {
   const start = new Date(r.startTime).getTime();
   const end = new Date(r.endTime).getTime();
   const checkInOpens = start - graceMinutes * 60000;
-  const checkInCloses = start + graceMinutes * 60000;
+  // Restarts when another car kept this driver waiting.
+  const checkInCloses = Math.max(start, r.graceFrom ? new Date(r.graceFrom).getTime() : 0) + graceMinutes * 60000;
   return {
     canCheckIn: r.status === 'reserved' && now >= checkInOpens && now <= Math.min(checkInCloses, end),
     canCheckOut: r.status === 'occupied' || r.status === 'overstay',
-    canExtend: ['reserved', 'occupied'].includes(r.status) && now < end,
+    canExtend: r.status === 'overstay' || (['reserved', 'occupied'].includes(r.status) && now < end),
     canCancel: r.status === 'reserved' && now < start,
     checkInOpens,
     checkInCloses,
@@ -63,7 +68,7 @@ export const ReservationPassPage = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
-  const now = useNow();
+  const now = useNow(10000);
 
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -118,6 +123,31 @@ export const ReservationPassPage = () => {
     };
   }, [parkedId, bayLat, bayLng]);
 
+  // GPS can't tell a car leaving from a car parked, so this only adds a reminder.
+  const [stillNear, setStillNear] = useState(false);
+  useEffect(() => {
+    setStillNear(false);
+    if (confirm !== 'checkout' || bayLat == null || !navigator.permissions?.query || !navigator.geolocation) return undefined;
+    let cancelled = false;
+    navigator.permissions
+      .query({ name: 'geolocation' })
+      .then((p) => {
+        if (cancelled || p.state !== 'granted') return;
+        navigator.geolocation.getCurrentPosition(
+          ({ coords }) => {
+            const away = distanceM({ lat: coords.latitude, lng: coords.longitude }, { lat: bayLat, lng: bayLng });
+            if (!cancelled && coords.accuracy <= 25 && away <= 20) setStillNear(true);
+          },
+          () => {},
+          { timeout: 8000, maximumAge: 5000, enableHighAccuracy: true }
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [confirm, bayLat, bayLng]);
+
   const run = async (key, fn, success) => {
     setBusy(key);
     try {
@@ -127,7 +157,8 @@ export const ReservationPassPage = () => {
       setExtendOpen(false);
       await load();
     } catch (err) {
-      toast.error(err.message);
+      // No status means the request never reached us: say so, and leave the dialog open to retry.
+      toast.error(err.status ? err.message : 'No connection, so nothing has changed. Move somewhere with signal and try again.');
     } finally {
       setBusy(null);
     }
@@ -161,7 +192,7 @@ export const ReservationPassPage = () => {
 
   // After freeing the bay, the same QR works as the exit pass for the gate guard.
   const leaving =
-    r.status === 'expired' && r.checkedOutAt && !r.exitedAt && r.checkOutMethod !== 'auto' &&
+    r.status === 'expired' && r.checkedOutAt && !r.exitedAt && !['auto', 'next_driver'].includes(r.checkOutMethod) &&
     now - new Date(r.checkedOutAt).getTime() < EXIT_PASS_MINUTES * 60000;
 
   let headline = null;
@@ -235,7 +266,17 @@ export const ReservationPassPage = () => {
       </article>
 
       {leaving && (
-        <Callout tone="success" title="Your bay is free. You can drive out now.">
+        <Callout
+          tone="success"
+          title="Your bay is free. You can drive out now."
+          action={
+            r.checkOutMethod === 'self' && now - new Date(r.checkedOutAt).getTime() < UNDO_MS ? (
+              <Button size="sm" variant="outline" isLoading={busy === 'undo'} onClick={() => run('undo', () => api.undoCheckOut(r.id), 'You’re still checked in.')}>
+                Undo
+              </Button>
+            ) : undefined
+          }
+        >
           If there’s a guard at the gate, show this pass so they can record that you’ve left.
         </Callout>
       )}
@@ -318,7 +359,7 @@ export const ReservationPassPage = () => {
         onClose={() => setExtendOpen(false)}
         maxWidth="sm"
         title="Extend your time"
-        subtitle={`Currently ends at ${formatTime(r.endTime)}. Extensions must stay within the zone’s hours and the daily cut-off.`}
+        subtitle={`${r.status === 'overstay' ? 'Ended' : 'Currently ends'} at ${formatTime(r.endTime)}. Extensions must stay within the zone’s hours and the daily cut-off.`}
         footer={
           <>
             <Button variant="outline" onClick={() => setExtendOpen(false)}>Cancel</Button>
@@ -354,7 +395,7 @@ export const ReservationPassPage = () => {
         onConfirm={() => run('checkout', () => api.checkOutReservation(r.id), 'Checked out. Drive safely.')}
         isLoading={busy === 'checkout'}
         title="Check out now?"
-        message={`Do this as you drive out of bay ${r.slot?.slotNumber}. It becomes free for the next driver straight away, and your pass becomes your exit pass for the gate.`}
+        message={`${stillNear ? 'You still look parked. Check out only if you’re leaving now. ' : ''}Do this as you drive out of bay ${r.slot?.slotNumber}. It becomes free for the next driver straight away, and your pass becomes your exit pass for the gate.`}
         confirmLabel="Check out"
       />
       <ConfirmModal

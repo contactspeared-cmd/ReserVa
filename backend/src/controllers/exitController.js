@@ -25,7 +25,7 @@ export async function getLeaving(req, res, next) {
         slot: { zoneId: zone.id },
         status: 'expired',
         exitedAt: null,
-        checkOutMethod: { not: 'auto' },
+        checkOutMethod: { notIn: ['auto', 'next_driver'] },
         checkedOutAt: { gte: new Date(Date.now() - LEAVING_WINDOW_MINUTES * 60000) },
       },
       include,

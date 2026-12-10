@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
+import { NotificationBell } from './NotificationBell';
 import { Icon } from '../common/Icon';
 import { useAuth } from '../../context/AuthContext';
 import { StaffScopeProvider, useStaffScope } from '../../context/StaffScopeContext';
@@ -131,6 +132,7 @@ function ConsoleShell() {
             <span className={`res-live-dot ${socketConnected ? 'res-live-dot--on' : ''}`} title={socketConnected ? 'Receiving live updates' : 'Reconnecting…'}>
               <span className="res-admin-topbar__label">{socketConnected ? 'Live' : 'Offline'}</span>
             </span>
+            <NotificationBell />
             <button type="button" className="res-btn res-btn--ghost res-btn--sm res-btn--icon" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}>
               <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
             </button>

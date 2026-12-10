@@ -38,7 +38,7 @@ const COPY = {
  * Confirm-then-apply flow for reservation lifecycle changes.
  * `perform(reservation, status, reason)` must return a promise.
  */
-export function useReservationActions({ perform, onDone }) {
+export function useReservationActions({ perform, onDone, bayEmpty }) {
   const toast = useToast();
   const [pending, setPending] = useState(null); // { reservation, status, override?, message? }
   const [busyId, setBusyId] = useState(null);
@@ -47,10 +47,11 @@ export function useReservationActions({ perform, onDone }) {
 
   const confirm = async (reason) => {
     if (!pending) return;
-    const { reservation, status, override } = pending;
+    const { reservation, status, override, empty } = pending;
     setBusyId(`${reservation.id}:${status}`);
     try {
-      await perform(reservation, status, reason, { override: Boolean(override) });
+      if (empty) await bayEmpty(reservation);
+      else await perform(reservation, status, reason, { override: Boolean(override) });
       toast.success(`${COPY[status]?.done || 'Updated'}: ${referenceOf(reservation)}`);
       setPending(null);
       await onDone?.();
@@ -60,13 +61,25 @@ export function useReservationActions({ perform, onDone }) {
         setPending({ reservation, status, override: true, message: err.message });
         return;
       }
+      // The last driver never checked out: let staff confirm the bay is clear.
+      if (bayEmpty && err.code === 'BAY_STILL_OCCUPIED') {
+        setPending({ reservation, status, empty: true });
+        return;
+      }
       toast.error(err.message || 'Could not update the reservation.');
     } finally {
       setBusyId(null);
     }
   };
 
-  const copy = pending?.override
+  const copy = pending?.empty
+    ? {
+        title: 'Is the bay empty?',
+        body: (r) => `Another driver is still checked in at ${r.slot?.slotNumber}. If their car has gone, this checks them out and checks this driver in.`,
+        confirm: 'Bay is empty, check in',
+        variant: 'primary',
+      }
+    : pending?.override
     ? {
         title: 'Check in outside the allowed time?',
         body: () => `${pending.message} You can still check this driver in; your reason is saved in the audit log.`,

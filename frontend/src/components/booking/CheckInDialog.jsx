@@ -26,14 +26,14 @@ export function CheckInDialog({ reservation, isOpen, onClose, onDone }) {
   const away = position && bay ? distanceM(position, bay) : null;
   const near = Boolean(position) && (away === null || away <= rules.checkInRadiusM + Math.min(position.accuracy, 20));
 
-  const submit = async () => {
+  const submit = async (send = api.checkInReservation) => {
     setBusy(true);
     setError(null);
     try {
-      await api.checkInReservation(reservation.id, { position });
+      await send(reservation.id, { position });
       await onDone();
     } catch (err) {
-      setError(err.message);
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -49,7 +49,7 @@ export function CheckInDialog({ reservation, isOpen, onClose, onDone }) {
       footer={
         <>
           <Button variant="outline" onClick={onClose}>Close</Button>
-          <Button icon="check" isLoading={busy} disabled={!near || busy} onClick={submit}>
+          <Button icon="check" isLoading={busy} disabled={!near || busy} onClick={() => submit()}>
             I’m parked, check in
           </Button>
         </>
@@ -71,7 +71,22 @@ export function CheckInDialog({ reservation, isOpen, onClose, onDone }) {
             </p>
           </div>
         )}
-        {error && <Callout tone="danger">{error}</Callout>}
+        {error && (
+          <Callout
+            tone="danger"
+            action={
+              error.code === 'BAY_STILL_OCCUPIED' ? (
+                <Button size="sm" variant="outline" isLoading={busy} onClick={() => submit(api.reportBayEmpty)}>
+                  The bay is empty
+                </Button>
+              ) : undefined
+            }
+          >
+            {error.code === 'BAY_STILL_OCCUPIED'
+              ? 'The last driver hasn’t checked out. If their car has gone, tell us and we’ll check you in. If it’s still there, close this and choose “Someone’s in my bay”.'
+              : error.message}
+          </Callout>
+        )}
         <p className="res-text-sm res-text-muted">
           Trouble checking in? Show your pass to the guard and they can check you in.
         </p>

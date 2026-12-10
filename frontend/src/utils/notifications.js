@@ -13,6 +13,9 @@ export function notificationTarget(n) {
   if (n.type === 'waitlist_slot_available' && data.slotId) {
     return `/reserve?zoneId=${data.zoneId || ''}&slotId=${data.slotId}`;
   }
+  if (n.type?.startsWith('staff_') && data.referenceCode) {
+    return `/staff/check-in?q=${encodeURIComponent(data.referenceCode)}${data.zoneId ? `&zone=${data.zoneId}` : ''}`;
+  }
   if (n.type?.startsWith('reservation_') && data.reservationId) return `/my-reservations/${data.reservationId}`;
   if (n.type?.startsWith('vehicle_')) return '/vehicles';
   if (data.link) return data.link;
@@ -26,6 +29,12 @@ export const NOTIFICATION_ICON = {
   reservation_no_show: 'warning',
   reservation_occupied: 'car',
   reservation_ending: 'timer',
+  reservation_starting: 'timer',
+  reservation_overstay: 'warning',
+  reservation_expired: 'logout',
+  staff_overstay: 'warning',
+  staff_bay_blocked: 'warning',
+  staff_bay_check: 'warning',
   vehicle_verified: 'shield',
   vehicle_rejected: 'warning',
   announcement: 'megaphone',

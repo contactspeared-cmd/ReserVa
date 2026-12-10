@@ -144,6 +144,8 @@ export const api = {
   getReservation: (id) => request(`/reservations/${id}`),
   cancelReservation: (id) => request(`/reservations/${id}/cancel`, { method: 'PATCH' }),
   checkInReservation: (id, proof = {}) => request(`/reservations/${id}/check-in`, json('POST', proof)),
+  reportBayEmpty: (id, proof) => request(`/reservations/${id}/bay-empty`, json('POST', proof)),
+  undoCheckOut: (id) => request(`/reservations/${id}/undo-check-out`, { method: 'POST' }),
   reportBayBlocked: (id) => request(`/reservations/${id}/bay-blocked`, { method: 'POST' }),
   checkOutReservation: (id) => request(`/reservations/${id}/check-out`, { method: 'POST' }),
   extendReservation: (id, extendMinutes) =>
@@ -200,6 +202,7 @@ export const api = {
   createWalkIn: (payload, scope) => request(`/staff/walk-ins${toQuery(scope)}`, json('POST', payload)),
   lookupStaffReservation: (q, scope) => request(`/staff/reservations/lookup${toQuery({ ...scope, q })}`),
   getStaffLeaving: (scope) => request(`/staff/reservations/leaving${toQuery(scope)}`),
+  staffBayEmpty: (id, scope) => request(`/staff/reservations/${id}/bay-empty${toQuery(scope)}`, { method: 'POST' }),
   confirmStaffExit: (id, scope) => request(`/staff/reservations/${id}/exit${toQuery(scope)}`, { method: 'POST' }),
   scanStaffBay: (token) => request('/staff/bays/scan', json('POST', { token })),
   updateStaffReservationStatus: (id, status, scope, reason, opts = {}) =>

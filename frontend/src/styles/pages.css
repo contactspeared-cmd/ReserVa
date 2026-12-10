@@ -141,17 +141,17 @@ a.res-booking-card:hover {
 /* ---------- Notifications ---------- */
 .res-bell__count {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  min-width: 17px;
-  height: 17px;
+  top: 0;
+  right: 0;
+  min-width: 8px;
+  height: 16px;
   padding: 0 4px;
   border-radius: var(--radius-pill);
   background: var(--color-primary);
   color: var(--color-on-primary);
   font-size: 10px;
   font-weight: 700;
-  line-height: 17px;
+  line-height: 16px;
   text-align: center;
   border: 2px solid var(--color-surface);
   box-sizing: content-box;

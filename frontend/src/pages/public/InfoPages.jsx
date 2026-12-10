@@ -27,7 +27,7 @@ const faq = (r) => [
   },
   {
     q: 'What do I do when I leave?',
-    a: 'Open your pass and choose Check out as you drive out of your bay, which frees it for the next driver. Your pass then works as an exit pass for 30 minutes: show it if there’s a guard at the gate. If you forget, the guard can check you out at the gate. You can’t book again until you’re checked out.',
+    a: 'Open your pass and choose Check out as you drive out of your bay, which frees it for the next driver. Your pass then works as an exit pass for 30 minutes: show it if there’s a guard at the gate. If you forget, the guard can check you out at the gate. Checked out by mistake? You can undo it for 2 minutes. You can’t book again until you’re checked out.',
   },
   {
     q: 'Can I stay longer?',

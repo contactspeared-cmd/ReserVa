@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRules } from '../../utils/rules';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useStaffScope } from '../../context/StaffScopeContext';
 import { useToast } from '../../context/ToastContext';
@@ -12,6 +13,7 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Modal } from '../../components/common/Modal';
 import { Callout } from '../../components/common/Callout';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { EmptyState } from '../../components/common/EmptyState';
 import { SkeletonRows } from '../../components/common/Skeleton';
 import { QrScanner } from '../../components/console/QrScanner';
@@ -31,8 +33,13 @@ const DURATIONS = [30, 60, 120, 180, 240, 360, 480];
 
 function ResultCard({ r, highlight, onAction, busyId, onWalkIn, onExit, exitingId }) {
   const { gracePeriodMinutes } = useRules();
-  const actions = reservationActions(r.status);
-  const late = r.status === 'reserved' && Date.now() > new Date(r.startTime).getTime() + gracePeriodMinutes * 60000;
+  const { gone, actions } = (() => {
+    const leaves = Boolean(onExit) && canExit(r);
+    // One way out: the exit button also checks the driver out.
+    return { gone: leaves, actions: reservationActions(r.status).filter((a) => !(leaves && a.status === 'expired')) };
+  })();
+  const stillParked = ['occupied', 'overstay'].includes(r.status);
+  const late = r.status === 'reserved' && Date.now() > Math.max(new Date(r.startTime).getTime(), r.graceFrom ? new Date(r.graceFrom).getTime() : 0) + gracePeriodMinutes * 60000;
   const isTerminal = !canExit(r) && ['expired', 'no_show', 'cancelled'].includes(r.status);
   return (
     <div className={`res-desk-result ${highlight ? 'res-desk-result--match' : ''}`}>
@@ -68,9 +75,9 @@ function ResultCard({ r, highlight, onAction, busyId, onWalkIn, onExit, exitingI
           </Callout>
         )}
         {r.exitedAt && <p className="res-text-sm res-text-muted">Left through the gate at {formatTime(r.exitedAt)}.</p>}
-        {onExit && canExit(r) && (
+        {gone && (
           <Button size="sm" icon="logout" isLoading={exitingId === r.id} onClick={() => onExit(r)}>
-            Leaving through the gate
+            {stillParked ? 'Check out and leave' : 'Has left'}
           </Button>
         )}
         {actions.length > 0 && (
@@ -214,7 +221,7 @@ function WalkInDialog({ isOpen, onClose, scope, onDone }) {
 }
 
 export const StaffCheckInPage = () => {
-  const { scope, zoneId, ready } = useStaffScope();
+  const { scope, zoneId, ready, isAdmin, setZoneId } = useStaffScope();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState(null);
   const [searching, setSearching] = useState(false);
@@ -227,6 +234,8 @@ export const StaffCheckInPage = () => {
   const [parked, setParked] = useState([]);
   const [leaving, setLeaving] = useState([]);
   const [exitingId, setExitingId] = useState(null);
+  const [toExit, setToExit] = useState(null);
+  const [params, setParams] = useSearchParams();
   const toast = useToast();
   const inputRef = useRef(null);
   const lastQuery = useRef('');
@@ -284,16 +293,37 @@ export const StaffCheckInPage = () => {
 
   const { request, busyId, dialog } = useReservationActions({
     perform: (r, status, reason, opts) => api.updateStaffReservationStatus(r.id, status, scope, reason, opts),
+    bayEmpty: (r) => api.staffBayEmpty(r.id, scope),
     onDone: refreshAll,
   });
 
+  // Opened from an alert: ?q=<reference>&zone=<id>
+  const asked = params.get('q');
+  const askedZone = Number(params.get('zone')) || null;
+  useEffect(() => {
+    if (!asked || !ready) return;
+    if (isAdmin && askedZone && askedZone !== zoneId) {
+      setZoneId(askedZone);
+      return;
+    }
+    setQuery(asked);
+    lookup(asked);
+    setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, askedZone, ready, zoneId, lookup]);
+
   // The car is at the gate: checks it out if the driver forgot, and records that it left.
-  const confirmExit = async (r) => {
+  const confirmExit = async (r, sure = false) => {
+    if (!sure && ['occupied', 'overstay'].includes(r.status)) {
+      setToExit(r);
+      return;
+    }
     setExitingId(r.id);
     try {
       const res = await api.confirmStaffExit(r.id, scope);
       toast.success(res.message);
       setBayResult(null);
+      setToExit(null);
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -456,6 +486,15 @@ export const StaffCheckInPage = () => {
       </div>
 
       {dialog}
+      <ConfirmModal
+        isOpen={Boolean(toExit)}
+        onClose={() => setToExit(null)}
+        onConfirm={() => confirmExit(toExit, true)}
+        isLoading={Boolean(exitingId)}
+        title={`Has ${toExit?.vehicle?.plateNumber} left?`}
+        message={`This checks ${toExit?.user?.fullName || 'the driver'} out of bay ${toExit?.slot?.slotNumber}, frees it, and records that the car has left.`}
+        confirmLabel="Check out and leave"
+      />
       <WalkInDialog isOpen={walkIn} onClose={() => setWalkIn(false)} scope={scope} onDone={refreshAll} />
     </div>
   );
