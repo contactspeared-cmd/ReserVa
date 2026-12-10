@@ -284,12 +284,22 @@ model AuditLog {
 PORT=5000
 NODE_ENV=development
 DATABASE_URL="postgresql://reserva_user:reserva_password@localhost:5432/reserva_db?schema=public"
-JWT_SECRET="wmsu_reserva_jwt_super_secret_dev_key_2026"
-CLIENT_ORIGIN="http://localhost:5173"
+JWT_SECRET="a-random-string-of-at-least-32-characters"   # required in production
+CLIENT_ORIGIN="http://localhost:5173"                       # comma-separated list allowed
 BOOTSTRAP_ADMIN_EMAIL="admin@wmsu.edu.ph"
 BOOTSTRAP_ADMIN_PASSWORD="choose-a-strong-password"
 BOOTSTRAP_ADMIN_NAME="Campus Administrator"
+
+# Email for password resets and new-account links.
+# Leave SMTP_HOST empty in development: links are printed to the server log.
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASS=
+MAIL_FROM="WMSU ReserVa <no-reply@wmsu.edu.ph>"
 ```
+
+Booking rules (grace period, durations, booking window, daily cut-off, waitlist hold, vehicles per driver) start from the env defaults in `backend/.env.example` and are then managed by administrators on **Admin → Settings**; saved values are stored in the database and override the env.
 
 ### Frontend (`frontend/.env`)
 ```ini
@@ -318,9 +328,16 @@ VITE_GOOGLE_MAPS_API_KEY="your_google_maps_api_key_here"
    # Push schema to PostgreSQL
    npx prisma db push --schema=./backend/prisma/schema.prisma
 
-   # Seed Campus A & B zones and 280 slots (no demo accounts)
+   # Seed Campus A & B zones and slots (no demo accounts).
+   # Skips when zones already exist; add -- --force to reset campus data (deletes all reservations).
    npm run seed
    ```
+
+4. **Run the checks** (backend tests need the database):
+   ```bash
+   npm test          # backend tests, frontend lint, frontend tests, production build
+   ```
+   The same checks run in GitHub Actions on every pull request (`.github/workflows/ci.yml`).
 
 3. **Run Both Backend and Frontend**:
    ```bash
@@ -338,9 +355,9 @@ Register a normal user account from `/register`. The first admin is created auto
 ### Backend on Render
 - Blueprint: `render.yaml` (web service `reserva-api` + Postgres `reserva-db`)
 - Build: `npm install && npm run build` (from `backend/`)
-- Pre-deploy: `npm run db:deploy` (schema push + campus topology seed)
+- Pre-deploy: `npm run db:deploy` (schema push; the seed only runs on an empty database)
 - Start: `npm start`
-- Required env: `CLIENT_ORIGIN` (Vercel URL), `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`
+- Required env: `CLIENT_ORIGIN` (Vercel URL), `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`; set `SMTP_*` so password-reset emails are delivered
 
 ### Frontend on Vercel
 - Root directory: `frontend`

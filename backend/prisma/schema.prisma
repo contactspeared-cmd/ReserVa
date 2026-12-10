@@ -75,6 +75,7 @@ model Zone {
   gridRows           Int      @default(10)
   gridCols           Int      @default(18)
   status             String   @default("open")
+  archivedAt         DateTime?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -94,6 +95,7 @@ model Slot {
   status       String        @default("available")
   layoutRow    Int           @default(1)
   layoutCol    Int           @default(1)
+  archivedAt   DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -103,6 +105,7 @@ model Slot {
   @@unique([zoneId, slotNumber])
   @@index([zoneId])
   @@index([status])
+  @@index([archivedAt])
   @@map("slots")
 }
 

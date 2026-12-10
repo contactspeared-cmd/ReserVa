@@ -66,7 +66,6 @@ vi.mock('../services/api', async (importOriginal) => {
 });
 
 import { loadGoogleMaps } from '../utils/googleMapsLoader';
-import { api } from '../services/api';
 
 const sampleZones = [
   {

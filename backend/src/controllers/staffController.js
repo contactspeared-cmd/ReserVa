@@ -64,7 +64,7 @@ async function resolveScopeZone(req, res) {
       });
       return null;
     }
-    const zone = await prisma.zone.findUnique({ where: { id: req.user.assignedZoneId } });
+    const zone = await prisma.zone.findFirst({ where: { id: req.user.assignedZoneId } });
     if (!zone) {
       res.status(404).json({ success: false, message: 'Assigned parking zone not found.' });
       return null;
@@ -75,7 +75,7 @@ async function resolveScopeZone(req, res) {
   const requested = parsePositiveIntId(req.query.zoneId ?? req.body?.zoneId);
   const zoneId = requested || req.user.assignedZoneId;
   const zone = zoneId
-    ? await prisma.zone.findUnique({ where: { id: zoneId } })
+    ? await prisma.zone.findFirst({ where: { id: zoneId } })
     : await prisma.zone.findFirst({ orderBy: { id: 'asc' } });
 
   if (!zone) {
@@ -150,10 +150,10 @@ export async function getStaffZone(req, res, next) {
     const scope = await resolveScopeZone(req, res);
     if (!scope) return;
 
-    const zone = await prisma.zone.findUnique({
+    const zone = await prisma.zone.findFirst({
       where: { id: scope.id },
       include: {
-        slots: { orderBy: { slotNumber: 'asc' } },
+        slots: { where: { archivedAt: null }, orderBy: { slotNumber: 'asc' } },
         staffMembers: {
           select: { id: true, fullName: true, email: true, status: true },
           orderBy: { fullName: 'asc' },

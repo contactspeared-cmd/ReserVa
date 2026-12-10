@@ -59,6 +59,7 @@ export async function getDashboard(_req, res, next) {
     const zones = await prisma.zone.findMany({
       include: {
         slots: {
+          where: { archivedAt: null },
           select: { status: true },
         },
       },
@@ -300,7 +301,7 @@ export async function updateUserRoleAdmin(req, res, next) {
         });
         return;
       }
-      const zone = await prisma.zone.findUnique({ where: { id: zoneId } });
+      const zone = await prisma.zone.findFirst({ where: { id: zoneId } });
       if (!zone) {
         res.status(404).json({ success: false, message: 'Selected parking zone not found.' });
         return;

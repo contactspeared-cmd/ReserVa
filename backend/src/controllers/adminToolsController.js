@@ -220,7 +220,7 @@ export async function sendAnnouncement(req, res, next) {
     const { title, message, audience, zoneId } = req.body;
     let zone = null;
     if (audience === 'zone') {
-      zone = zoneId ? await prisma.zone.findUnique({ where: { id: zoneId } }) : null;
+      zone = zoneId ? await prisma.zone.findFirst({ where: { id: zoneId } }) : null;
       if (!zone) {
         res.status(400).json({ success: false, message: 'Choose the zone to notify.' });
         return;
@@ -347,7 +347,7 @@ export async function createUserAdmin(req, res, next) {
       res.status(409).json({ success: false, message: 'An account with this email already exists.' });
       return;
     }
-    if (zoneId && !(await prisma.zone.findUnique({ where: { id: zoneId } }))) {
+    if (zoneId && !(await prisma.zone.findFirst({ where: { id: zoneId } }))) {
       res.status(404).json({ success: false, message: 'Selected zone not found.' });
       return;
     }

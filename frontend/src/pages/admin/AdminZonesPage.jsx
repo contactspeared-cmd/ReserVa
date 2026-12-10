@@ -234,7 +234,7 @@ export const AdminZonesPage = () => {
         isLoading={busy}
         variant="danger"
         title={`Delete ${toDelete?.name}?`}
-        message={`This permanently removes the zone, its ${toDelete?.totalSlots ?? 0} slots and their booking history. Zones with active bookings can’t be deleted. To stop new bookings for now, set the zone to Closed instead.`}
+        message={`The zone and its ${toDelete?.totalSlots ?? 0} slots disappear from booking, staff and admin lists. Past bookings are kept for reports. Zones with active bookings can’t be deleted; to pause bookings for now, set the zone to Closed instead.`}
         confirmLabel="Delete zone"
       />
     </div>

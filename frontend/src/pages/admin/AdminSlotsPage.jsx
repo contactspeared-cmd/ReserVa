@@ -337,7 +337,7 @@ export const AdminSlotsPage = () => {
         isLoading={busy}
         variant="danger"
         title={`Delete slot ${toDelete?.slotNumber}?`}
-        message="Its past bookings are deleted too. Slots with active bookings can’t be deleted. To take a bay out of use temporarily, close it for maintenance instead."
+        message="It disappears from booking and slot lists. Past bookings that used it are kept for reports. Slots with active bookings can’t be deleted; to take a bay out of use for a while, close it for maintenance instead."
         confirmLabel="Delete slot"
       />
     </div>
