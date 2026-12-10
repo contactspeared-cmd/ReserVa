@@ -46,10 +46,10 @@ export const SlotGridCell = ({
         {vehicleType === 'motorcycle' ? 'Moto' : vehicleType.toUpperCase()}
       </div>
       <div style={{ marginTop: '2px' }}>
-        {normStatus === 'available' && <Icon name="check" size={10} />}
-        {normStatus === 'reserved' && <Icon name="clock" size={10} />}
-        {normStatus === 'occupied' && <Icon name="car" size={10} />}
-        {normStatus === 'maintenance' && <Icon name="warning" size={10} />}
+        {normStatus === 'available' && <Icon name="check" size={14} />}
+        {normStatus === 'reserved' && <Icon name="clock" size={14} />}
+        {normStatus === 'occupied' && <Icon name="car" size={14} />}
+        {normStatus === 'maintenance' && <Icon name="warning" size={14} />}
       </div>
     </button>
   );

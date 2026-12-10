@@ -129,7 +129,7 @@ export const ZoneDetailPage = () => {
           rows.map(({ row, slots }) => (
             <div key={row} className="res-stack res-stack--sm">
               <span className="res-text-xs res-text-muted">Row {row}</span>
-              <div className="res-slot-grid">
+              <div className="res-slot-grid res-slot-grid--row">
                 {slots.map((s) => (
                   <SlotGridCell
                     key={s.id}

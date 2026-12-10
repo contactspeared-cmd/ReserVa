@@ -7,6 +7,8 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { UserLayout } from './components/layout/UserLayout';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { AdaptiveLayout } from './components/layout/AdaptiveLayout';
+import { RouteFallback } from './components/layout/RouteFallback';
+import { ScrollToTop } from './components/layout/ScrollToTop';
 
 const page = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })));
 
@@ -54,21 +56,15 @@ const StaffReservationsPage = page(() => import('./pages/staff/StaffReservations
 
 const DesignSystemPage = import.meta.env.DEV ? page(() => import('./pages/DesignSystemPage'), 'DesignSystemPage') : null;
 
-function PageFallback() {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'center', padding: '20vh 0' }} role="status" aria-label="Loading page">
-      <span className="res-spinner res-spinner--lg" />
-    </div>
-  );
-}
-
 export default function App() {
   return (
     <AuthProvider>
       <ToastProvider>
         <BrowserRouter>
+          <ScrollToTop />
           <ErrorBoundary>
-            <Suspense fallback={<PageFallback />}>
+            {/* Outer fallback for pages without a layout (login, landing). Layouts have their own. */}
+            <Suspense fallback={<RouteFallback />}>
               <Routes>
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<LoginPage />} />

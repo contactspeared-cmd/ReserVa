@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { Outlet } from 'react-router-dom';
+import { RouteFallback } from './RouteFallback';
 import { useAuth } from '../../context/AuthContext';
 import { UserLayout } from './UserLayout';
 import { PublicShell } from './PublicShell';
@@ -8,5 +9,11 @@ import { PublicShell } from './PublicShell';
 export const AdaptiveLayout = () => {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) return null;
-  return isAuthenticated ? <UserLayout /> : <PublicShell><Outlet /></PublicShell>;
+  return isAuthenticated ? <UserLayout /> : (
+    <PublicShell>
+      <Suspense fallback={<RouteFallback />}>
+        <Outlet />
+      </Suspense>
+    </PublicShell>
+  );
 };
