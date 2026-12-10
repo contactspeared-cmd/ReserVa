@@ -103,6 +103,8 @@ export const api = {
 
   // Vehicles (admin)
   getAdminVehicles: (params) => request(`/admin/vehicles${toQuery(params)}`),
+  bulkVerifyVehicles: (ids, action, rejectionReason) =>
+    request('/admin/vehicles/bulk-verify', json('POST', { ids, action, rejectionReason })),
   verifyVehicle: (id, action, rejectionReason) =>
     request(`/admin/vehicles/${id}/verify`, json('PATCH', { action, rejectionReason })),
 
@@ -119,6 +121,7 @@ export const api = {
   createSlot: (payload) => request('/slots', json('POST', payload)),
   bulkCreateSlots: (payload) => request('/slots/bulk', json('POST', payload)),
   updateSlot: (id, payload) => request(`/slots/${id}`, json('PUT', payload)),
+  bulkSlotStatus: (ids, status) => request('/slots/bulk-status', json('PATCH', { ids, status })),
   deleteSlot: (id) => request(`/slots/${id}`, { method: 'DELETE' }),
 
   // Reservations (owner)

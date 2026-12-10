@@ -1,56 +1,169 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
+import { Icon } from './Icon';
+import { Skeleton } from './Skeleton';
 
+function compare(a, b) {
+  if (a === b) return 0;
+  if (a === null || a === undefined || a === '') return 1;
+  if (b === null || b === undefined || b === '') return -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  if (a instanceof Date || b instanceof Date) return new Date(a) - new Date(b);
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+}
+
+/**
+ * Data table.
+ * - columns: [{ key, header, render?, sortable?, sortValue?(row), className?, align? }]
+ * - Sorting is client-side unless `onSortChange` is given (then `sort` is controlled).
+ * - `selectable` adds checkboxes; selection is controlled via selectedKeys/onSelectionChange.
+ * - On phones rows become cards (labels from `header`), unless cardsOnMobile={false}.
+ */
 export function Table({
   columns,
   data,
   keyExtractor,
-  emptyMessage = 'No records found.',
+  emptyMessage = 'Nothing matches these filters.',
+  empty,
   isLoading = false,
   onRowClick,
   className = '',
+  sort: controlledSort,
+  onSortChange,
+  defaultSort = null,
+  selectable = false,
+  selectedKeys = [],
+  onSelectionChange,
+  isRowSelectable = () => true,
+  cardsOnMobile = true,
+  maxHeight,
+  caption,
 }) {
-  if (isLoading) {
-    return (
-      <div className="res-table-wrap" style={{ padding: '32px', textAlign: 'center' }}>
-        <div style={{ display: 'inline-block', width: 24, height: 24, border: '3px solid var(--color-border)', borderTopColor: 'var(--color-primary)', borderRadius: '50%', animation: 'resSpin 0.7s linear infinite' }} />
-        <p className="res-helper-text" style={{ marginTop: '8px' }}>Loading data...</p>
-      </div>
-    );
-  }
+  const [localSort, setLocalSort] = useState(defaultSort);
+  const sort = onSortChange ? controlledSort : localSort;
+
+  const rows = useMemo(() => {
+    if (!sort || onSortChange) return data;
+    const col = columns.find((c) => c.key === sort.key);
+    if (!col) return data;
+    const get = col.sortValue || ((row) => row[col.key]);
+    const sorted = [...data].sort((a, b) => compare(get(a), get(b)));
+    return sort.dir === 'desc' ? sorted.reverse() : sorted;
+  }, [data, sort, columns, onSortChange]);
+
+  const toggleSort = (key) => {
+    const next = !sort || sort.key !== key ? { key, dir: 'asc' } : sort.dir === 'asc' ? { key, dir: 'desc' } : null;
+    if (onSortChange) onSortChange(next);
+    else setLocalSort(next);
+  };
+
+  const selectableRows = selectable ? rows.filter(isRowSelectable) : [];
+  const selectedSet = new Set(selectedKeys);
+  const allSelected = selectableRows.length > 0 && selectableRows.every((r) => selectedSet.has(keyExtractor(r)));
+  const someSelected = selectableRows.some((r) => selectedSet.has(keyExtractor(r)));
+
+  const toggleAll = () => {
+    if (allSelected) onSelectionChange?.([]);
+    else onSelectionChange?.(selectableRows.map(keyExtractor));
+  };
+  const toggleOne = (key) => {
+    onSelectionChange?.(selectedSet.has(key) ? selectedKeys.filter((k) => k !== key) : [...selectedKeys, key]);
+  };
+
+  const colCount = columns.length + (selectable ? 1 : 0);
+  const labelOf = (col) => (typeof col.header === 'string' ? col.header : col.label || '');
 
   return (
-    <div className={`res-table-wrap ${className}`}>
-      <table className="res-table">
+    <div
+      className={`res-table-wrap ${cardsOnMobile ? 'res-table-wrap--cards' : ''} ${className}`.trim()}
+      style={maxHeight ? { '--table-max-height': maxHeight } : undefined}
+    >
+      <table className="res-table" aria-busy={isLoading || undefined}>
+        {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
           <tr>
-            {columns.map((col) => (
-              <th key={col.key} className={col.className}>
-                {col.header}
+            {selectable && (
+              <th className="res-table__select" scope="col">
+                <input
+                  type="checkbox"
+                  className="res-checkbox-input"
+                  aria-label="Select all rows on this page"
+                  checked={allSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = !allSelected && someSelected;
+                  }}
+                  onChange={toggleAll}
+                  disabled={selectableRows.length === 0}
+                />
               </th>
-            ))}
+            )}
+            {columns.map((col) => {
+              const active = sort?.key === col.key;
+              const ariaSort = active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : col.sortable ? 'none' : undefined;
+              return (
+                <th key={col.key} scope="col" className={col.className} aria-sort={ariaSort} style={col.align ? { textAlign: col.align } : undefined}>
+                  {col.sortable ? (
+                    <button type="button" className="res-table__sort" data-active={active} onClick={() => toggleSort(col.key)}>
+                      {col.header}
+                      <Icon name={active ? (sort.dir === 'asc' ? 'sortUp' : 'sortDown') : 'sort'} size={13} />
+                    </button>
+                  ) : (
+                    col.header
+                  )}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
-          {data.length === 0 ? (
-            <tr>
-              <td colSpan={columns.length} style={{ textAlign: 'center', padding: '32px', color: 'var(--color-text-muted)' }}>
-                {emptyMessage}
-              </td>
-            </tr>
-          ) : (
-            data.map((row, idx) => (
-              <tr
-                key={keyExtractor(row)}
-                onClick={() => onRowClick && onRowClick(row)}
-                style={{ cursor: onRowClick ? 'pointer' : 'default' }}
-              >
-                {columns.map((col) => (
-                  <td key={col.key} className={col.className}>
-                    {col.render ? col.render(row, idx) : row[col.key]}
+          {isLoading ? (
+            Array.from({ length: 5 }).map((_, i) => (
+              <tr key={`sk-${i}`}>
+                {Array.from({ length: colCount }).map((__, j) => (
+                  <td key={j} data-label="">
+                    <Skeleton height="14px" width={j === 0 ? '70%' : '50%'} />
                   </td>
                 ))}
               </tr>
             ))
+          ) : rows.length === 0 ? (
+            <tr>
+              <td colSpan={colCount} className="res-table__empty" data-label="">
+                {empty || <p className="res-text-muted" style={{ textAlign: 'center' }}>{emptyMessage}</p>}
+              </td>
+            </tr>
+          ) : (
+            rows.map((row, idx) => {
+              const key = keyExtractor(row);
+              const canSelect = selectable && isRowSelectable(row);
+              return (
+                <tr
+                  key={key}
+                  data-clickable={onRowClick ? 'true' : undefined}
+                  aria-selected={selectable ? selectedSet.has(key) : undefined}
+                  onClick={onRowClick ? (e) => {
+                    if (e.target.closest('button, a, input, select, label')) return;
+                    onRowClick(row);
+                  } : undefined}
+                >
+                  {selectable && (
+                    <td className="res-table__select" data-label="">
+                      <input
+                        type="checkbox"
+                        aria-label="Select row"
+                        checked={selectedSet.has(key)}
+                        disabled={!canSelect}
+                        onChange={() => toggleOne(key)}
+                      />
+                    </td>
+                  )}
+                  {columns.map((col) => (
+                    <td key={col.key} className={col.className} data-label={labelOf(col)} style={col.align ? { textAlign: col.align } : undefined}>
+                      {col.render ? col.render(row, idx) : row[col.key]}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })
           )}
         </tbody>
       </table>

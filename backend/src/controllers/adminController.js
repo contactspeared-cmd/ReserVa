@@ -10,6 +10,8 @@ export const usersQuerySchema = z.object({
   memberType: z.string().trim().max(30).optional(),
   status: z.enum(['all', 'active', 'suspended']).optional(),
   search: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().positive().max(200).default(25),
 });
 
 export const updateUserStatusSchema = z.object({
@@ -40,12 +42,11 @@ export async function getDashboard(_req, res, next) {
       where: { verificationStatus: 'pending' },
     });
 
-    const expiredTodayCount = await prisma.reservation.count({
-      where: {
-        status: 'expired',
-        updatedAt: { gte: todayStart },
-      },
-    });
+    const [expiredTodayCount, noShowsToday, activeReservations] = await Promise.all([
+      prisma.reservation.count({ where: { status: 'expired', updatedAt: { gte: todayStart } } }),
+      prisma.reservation.count({ where: { status: 'no_show', updatedAt: { gte: todayStart } } }),
+      prisma.reservation.count({ where: { status: { in: ['reserved', 'occupied'] } } }),
+    ]);
 
     const [dailyParkings, weeklyParkings, monthlyParkings] = await Promise.all([
       prisma.reservation.count({ where: { startTime: { gte: todayStart } } }),
@@ -121,6 +122,8 @@ export async function getDashboard(_req, res, next) {
         maintenanceSlots,
         pendingVehiclesCount,
         expiredTodayCount,
+        noShowsToday,
+        activeReservations,
         staffCount: staffUsers.length,
         totalUsers,
         waitingPreBookings,
@@ -159,7 +162,8 @@ export async function getUsersAdmin(req, res, next) {
       ];
     }
 
-    const users = await prisma.user.findMany({
+    const { page, pageSize } = req.query;
+    const [users, total, roleCounts] = await Promise.all([prisma.user.findMany({
       where,
       select: {
         id: true,
@@ -185,9 +189,26 @@ export async function getUsersAdmin(req, res, next) {
         },
       },
       orderBy: { createdAt: 'desc' },
-    });
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.user.count({ where }),
+    prisma.user.groupBy({ by: ['role'], _count: { _all: true } }),
+    ]);
 
-    res.json({ success: true, count: users.length, users });
+    const counts = { all: 0, user: 0, staff: 0, admin: 0 };
+    for (const g of roleCounts) {
+      counts[g.role] = g._count._all;
+      counts.all += g._count._all;
+    }
+
+    res.json({
+      success: true,
+      count: users.length,
+      users,
+      counts,
+      pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
+    });
   } catch (err) {
     next(err);
   }

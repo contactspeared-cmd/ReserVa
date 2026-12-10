@@ -8,7 +8,14 @@ import {
   updateUserRoleSchema,
   usersQuerySchema,
 } from '../controllers/adminController.js';
-import { getVehiclesAdmin, verifyVehicle, verifyVehicleSchema } from '../controllers/vehicleController.js';
+import {
+  getVehiclesAdmin,
+  verifyVehicle,
+  verifyVehicleSchema,
+  bulkVerifyVehicles,
+  bulkVerifySchema,
+  adminVehiclesQuerySchema,
+} from '../controllers/vehicleController.js';
 import {
   getReservationsAdmin,
   exportReservationsCsv,
@@ -25,7 +32,8 @@ router.use(requireAuth, requireAdmin);
 
 router.get('/dashboard', getDashboard);
 
-router.get('/vehicles', getVehiclesAdmin);
+router.get('/vehicles', validateQuery(adminVehiclesQuerySchema), getVehiclesAdmin);
+router.post('/vehicles/bulk-verify', validateBody(bulkVerifySchema), bulkVerifyVehicles);
 router.patch('/vehicles/:id/verify', validateBody(verifyVehicleSchema), verifyVehicle);
 
 router.get('/reservations', validateQuery(adminReservationsQuerySchema), getReservationsAdmin);

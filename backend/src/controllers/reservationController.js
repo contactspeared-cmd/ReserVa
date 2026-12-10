@@ -14,6 +14,8 @@ export const adminReservationsQuerySchema = z.object({
   date: z.string().refine((v) => v === '' || isIsoDate(v), 'date must be YYYY-MM-DD').optional(),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(200).default(25),
+  sort: z.enum(['createdAt', 'startTime']).default('createdAt'),
+  dir: z.enum(['asc', 'desc']).default('desc'),
 });
 
 /** Builds the Prisma `where` for reservation list filters shared by admin and staff. */
@@ -653,7 +655,7 @@ export async function getReservationsAdmin(req, res, next) {
           vehicle: { select: { id: true, plateNumber: true, model: true, color: true, type: true } },
           slot: { include: { zone: { select: { id: true, name: true } } } },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { [req.query.sort || 'createdAt']: req.query.dir || 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),

@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
@@ -40,19 +41,22 @@ import { DesignSystemPage } from './pages/DesignSystemPage';
 export default function App() {
   return (
     <AuthProvider>
+      <ToastProvider>
       <BrowserRouter>
         <ErrorBoundary>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            <Route
-              path="/design-system"
-              element={
-                <ProtectedRoute requireAdmin>
-                  <DesignSystemPage />
-                </ProtectedRoute>
-              }
-            />
+            {import.meta.env.DEV && (
+              <Route
+                path="/design-system"
+                element={
+                  <ProtectedRoute requireAdmin>
+                    <DesignSystemPage />
+                  </ProtectedRoute>
+                }
+              />
+            )}
 
           
           <Route
@@ -62,6 +66,7 @@ export default function App() {
               </ProtectedRoute>
             }
           >
+            <Route path="/home" element={<Navigate to="/zones" replace />} />
             <Route path="/zones" element={<ParkingZonesPage />} />
             <Route path="/slots" element={<SlotBrowserPage />} />
             <Route path="/reserve" element={<ReserveFlowPage />} />
@@ -85,6 +90,7 @@ export default function App() {
             <Route path="vehicles" element={<AdminVehiclesPage />} />
             <Route path="reservations" element={<AdminReservationsPage />} />
             <Route path="users" element={<AdminUsersPage />} />
+            <Route path="profile" element={<ProfilePage />} />
           </Route>
 
           
@@ -100,6 +106,7 @@ export default function App() {
             <Route path="zone" element={<StaffZonePage />} />
             <Route path="slots" element={<StaffSlotsPage />} />
             <Route path="reservations" element={<StaffReservationsPage />} />
+            <Route path="profile" element={<ProfilePage />} />
           </Route>
 
           
@@ -108,6 +115,7 @@ export default function App() {
           </Routes>
         </ErrorBoundary>
       </BrowserRouter>
+      </ToastProvider>
     </AuthProvider>
   );
 }

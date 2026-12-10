@@ -38,6 +38,8 @@ export const staffReservationsQuerySchema = z.object({
   date: z.string().refine((v) => v === '' || isIsoDate(v), 'date must be YYYY-MM-DD').default(''),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(200).default(25),
+  sort: z.enum(['createdAt', 'startTime']).default('startTime'),
+  dir: z.enum(['asc', 'desc']).default('desc'),
 });
 
 export const staffLookupQuerySchema = z.object({
@@ -289,7 +291,7 @@ export async function getStaffReservations(req, res, next) {
       prisma.reservation.findMany({
         where,
         include: staffReservationInclude,
-        orderBy: { startTime: 'desc' },
+        orderBy: { [req.query.sort]: req.query.dir },
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),

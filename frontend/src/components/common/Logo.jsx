@@ -1,30 +1,48 @@
 import React from 'react';
 
-export const Logo = ({ variant = 'crimson', size = 'md' }) => {
-  const heights = { sm: 28, md: 36, lg: 44 };
-  const h = heights[size];
-
-  const primaryColor = variant === 'light' ? '#FFFFFF' : '#A6192E';
-  const textColor = variant === 'light' ? '#FFFFFF' : '#1A1A1A';
-  const accentColor = variant === 'light' ? '#FDECEE' : '#7A1020';
+/**
+ * ReserVa mark: a parking "P" on WMSU crimson with a gold bay line.
+ * `variant="light"` is for dark backgrounds (console sidebar).
+ */
+export const Logo = ({ variant = 'crimson', size = 'md', showTagline = true }) => {
+  const h = { sm: 30, md: 36, lg: 46 }[size];
+  const light = variant === 'light';
 
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
-      <svg width={h} height={h} viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect width="40" height="40" rx="10" fill={primaryColor} />
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+      <svg width={h} height={h} viewBox="0 0 40 40" aria-hidden="true">
+        <rect width="40" height="40" rx="9" fill={light ? '#FFFFFF' : 'var(--color-primary)'} />
         <path
-          d="M20 9C15.58 9 12 12.58 12 17C12 22.5 20 31 20 31C20 31 28 22.5 28 17C28 12.58 24.42 9 20 9ZM20 20C18.34 20 17 18.66 17 17C17 15.34 18.34 14 20 14C21.66 14 23 15.34 23 17C23 18.66 21.66 20 20 20Z"
-          fill="#FFFFFF"
+          d="M14 30V10h7.2c4.3 0 7 2.4 7 6.3s-2.7 6.4-7 6.4H18.4V30H14Zm4.4-11h2.6c1.9 0 3-1 3-2.7s-1.1-2.6-3-2.6h-2.6V19Z"
+          fill={light ? 'var(--color-primary-maroon)' : '#FFFFFF'}
         />
+        <rect x="8" y="33" width="24" height="3" rx="1.5" fill="var(--color-gold)" />
       </svg>
-      <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1 }}>
-        <span style={{ fontSize: size === 'sm' ? '14px' : size === 'lg' ? '20px' : '17px', fontWeight: 800, color: textColor, letterSpacing: '-0.3px' }}>
-          WMSU <span style={{ color: primaryColor }}>ReserVa</span>
+      <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1 }}>
+        <span
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontSize: size === 'sm' ? 19 : size === 'lg' ? 26 : 22,
+            fontWeight: 700,
+            letterSpacing: '-0.01em',
+            color: light ? '#FFFFFF' : 'var(--color-text)',
+          }}
+        >
+          ReserVa
         </span>
-        <span style={{ fontSize: '9px', fontWeight: 600, color: accentColor, textTransform: 'uppercase', letterSpacing: '0.8px', marginTop: '2px' }}>
-          Campus Parking
-        </span>
-      </div>
-    </div>
+        {showTagline && (
+          <span
+            style={{
+              marginTop: 3,
+              fontSize: 11,
+              fontWeight: 500,
+              color: light ? 'rgba(255,255,255,0.7)' : 'var(--color-text-muted)',
+            }}
+          >
+            WMSU campus parking
+          </span>
+        )}
+      </span>
+    </span>
   );
 };

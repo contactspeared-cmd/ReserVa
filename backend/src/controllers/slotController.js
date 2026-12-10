@@ -35,6 +35,11 @@ export const bulkCreateSlotsSchema = z.object({
   vehicleType: z.enum(['car', 'motorcycle', 'pwd']).default('car'),
 });
 
+export const bulkSlotStatusSchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1).max(500),
+  status: z.enum(['available', 'maintenance']),
+});
+
 export const updateSlotSchema = z.object({
   slotNumber: z.string().trim().min(1, 'Slot number is required').max(20).optional(),
   vehicleType: z.enum(['car', 'motorcycle', 'pwd']).optional(),
@@ -366,6 +371,49 @@ export async function deleteSlot(req, res, next) {
     });
 
     res.json({ success: true, message: `Slot ${slot.slotNumber} deleted.` });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Toggle maintenance for many slots. Slots with an active or upcoming reservation
+ * are skipped (never pulled out from under a driver) and reported back.
+ */
+export async function bulkUpdateSlotStatus(req, res, next) {
+  try {
+    const { ids, status } = req.body;
+    const slots = await prisma.slot.findMany({ where: { id: { in: ids } }, select: { id: true, slotNumber: true, zoneId: true, status: true } });
+
+    const busy = await prisma.reservation.findMany({
+      where: { slotId: { in: ids }, status: { in: ['reserved', 'occupied'] } },
+      select: { slotId: true },
+    });
+    const busyIds = new Set(busy.map((r) => r.slotId));
+
+    // Only toggle between available and maintenance; reserved/occupied follow reservations.
+    const eligible = slots.filter((s) => !busyIds.has(s.id) && ['available', 'maintenance'].includes(s.status));
+    const skipped = slots.filter((s) => !eligible.includes(s)).map((s) => s.slotNumber);
+
+    if (eligible.length) {
+      await prisma.slot.updateMany({ where: { id: { in: eligible.map((s) => s.id) } }, data: { status } });
+      for (const s of eligible) emitSlotUpdate(s.id, status, s.zoneId);
+      await audit(
+        req.user,
+        'SLOTS_BULK_UPDATED',
+        `${actorName(req.user)} set ${eligible.length} slot(s) to ${status}: ${eligible.map((s) => s.slotNumber).join(', ')}.`,
+        { entityType: 'slot' }
+      );
+    }
+
+    res.json({
+      success: true,
+      updated: eligible.length,
+      skipped,
+      message:
+        `${eligible.length} slot${eligible.length === 1 ? '' : 's'} set to ${status}.` +
+        (skipped.length ? ` Skipped ${skipped.length} with active bookings: ${skipped.slice(0, 8).join(', ')}${skipped.length > 8 ? '…' : ''}.` : ''),
+    });
   } catch (err) {
     next(err);
   }

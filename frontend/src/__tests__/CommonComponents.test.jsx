@@ -40,7 +40,7 @@ describe('Modal & ConfirmModal Accessibility', () => {
     const heading = screen.getByText('Accessible Modal');
     expect(dialog).toHaveAttribute('aria-labelledby', heading.id);
 
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
