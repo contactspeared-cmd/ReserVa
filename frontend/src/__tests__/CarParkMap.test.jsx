@@ -129,20 +129,24 @@ describe('CarParkMap Component', () => {
     const slot = { id: 7, slotNumber: 'A1-07', zoneId: 1, latitude: 6.91293, longitude: 122.06087 };
     expect(getGoogleMapsDirectionsUrl(slot)).toContain('destination=6.91293,122.06087');
 
+    // A bare zone routes to its gate, not the lot centre.
     const zone = { id: 1, name: 'Campus A Parking', latitude: 6.912794, longitude: 122.060675 };
-    expect(getGoogleMapsDirectionsUrl(zone)).toContain('destination=6.912794,122.060675');
+    expect(getGoogleMapsDirectionsUrl(zone)).toContain('destination=6.912193523549156,122.06024666166098');
   });
 
-  it('routes through the campus gate before the bay', () => {
+  it('ends the route exactly at the campus gate, keeping the bay in the app', () => {
     const slot = { id: 7, slotNumber: 'A1-07', zoneId: 1, latitude: 6.91293, longitude: 122.06087 };
     const zoneA = { id: 1, name: 'Campus A Parking' };
     const zoneB = { id: 2, name: 'Campus B Parking' };
 
     const urlA = getGoogleMapsDirectionsUrl(slot, zoneA);
-    expect(urlA).toContain('waypoints=6.912193523549156,122.06024666166098');
+    expect(urlA).toContain('destination=6.912193523549156,122.06024666166098');
+    expect(urlA).not.toContain('waypoints');
+    expect(urlA).not.toContain('6.91293,122.06087');
 
     const urlB = getGoogleMapsDirectionsUrl({ ...slot, zoneId: 2 }, zoneB);
-    expect(urlB).toContain('waypoints=6.913344247886586,122.06366297474064');
+    expect(urlB).toContain('destination=6.913344247886586,122.06366297474064');
+    expect(urlB).not.toContain('waypoints');
   });
 
   it('renders 2D street map with clickable campus pins and landmarks toggle', async () => {

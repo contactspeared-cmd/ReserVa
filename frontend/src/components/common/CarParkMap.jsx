@@ -64,17 +64,15 @@ export function getDirectionsPoint(target) {
 }
 
 /**
- * Google Maps directions to a zone, a slot (uses its exact bay coordinates when
- * known), or any { lat, lng }. When the campus is known, the gate is added as a
- * waypoint so the route enters through the correct entrance before the bay.
+ * Google Maps directions to a zone, a slot, or any { lat, lng }. When the
+ * campus is known the driving route ends exactly at its gate: routing into the
+ * lot is unreliable (one-ways, blocked lanes) and the gate is where cars enter.
+ * The exact bay stays pinned inside the app (pass page and map outline).
  */
 export function getGoogleMapsDirectionsUrl(target, zone = null) {
-  const { lat, lng } = getDirectionsPoint(target);
   const gate = getCampusGate(zone || target?.zone || target);
-
-  const parts = ['api=1', `destination=${lat},${lng}`, 'travelmode=driving'];
-  if (gate) parts.push(`waypoints=${gate.lat},${gate.lng}`);
-  return `https://www.google.com/maps/dir/?${parts.join('&')}`;
+  const destination = gate || getDirectionsPoint(target);
+  return `https://www.google.com/maps/dir/?api=1&destination=${destination.lat},${destination.lng}&travelmode=driving`;
 }
 
 export const CarParkMap = ({
