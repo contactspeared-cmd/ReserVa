@@ -95,6 +95,10 @@ model Slot {
   status       String        @default("available")
   layoutRow    Int           @default(1)
   layoutCol    Int           @default(1)
+  // Bay centre on the map and the direction its row runs (traced from satellite imagery).
+  latitude     Float?
+  longitude    Float?
+  bearingDeg   Float?
   archivedAt   DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
