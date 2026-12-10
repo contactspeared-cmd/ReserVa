@@ -61,7 +61,14 @@ export const StaffDashboardPage = () => {
       <PageHeader
         title={zone ? zone.name : 'Staff desk'}
         description={zone ? `${zone.location} · open ${zone.operatingHours}` : undefined}
-        actions={zone && <Badge status={zone.status} />}
+        actions={
+          zone && (
+            <>
+              <Badge status={zone.status} />
+              <Link to="/staff/check-in" className="res-btn res-btn--primary">Open check-in desk</Link>
+            </>
+          )
+        }
       />
 
       {zone?.status === 'closed' && (

@@ -44,6 +44,7 @@ const AdminUsersPage = page(() => import('./pages/admin/AdminUsersPage'), 'Admin
 const StaffDashboardPage = page(() => import('./pages/staff/StaffDashboardPage'), 'StaffDashboardPage');
 const StaffZonePage = page(() => import('./pages/staff/StaffZonePage'), 'StaffZonePage');
 const StaffSlotsPage = page(() => import('./pages/staff/StaffSlotsPage'), 'StaffSlotsPage');
+const StaffCheckInPage = page(() => import('./pages/staff/StaffCheckInPage'), 'StaffCheckInPage');
 const StaffReservationsPage = page(() => import('./pages/staff/StaffReservationsPage'), 'StaffReservationsPage');
 
 const DesignSystemPage = import.meta.env.DEV ? page(() => import('./pages/DesignSystemPage'), 'DesignSystemPage') : null;
@@ -126,6 +127,7 @@ export default function App() {
                   }
                 >
                   <Route index element={<StaffDashboardPage />} />
+                  <Route path="check-in" element={<StaffCheckInPage />} />
                   <Route path="zone" element={<StaffZonePage />} />
                   <Route path="slots" element={<StaffSlotsPage />} />
                   <Route path="reservations" element={<StaffReservationsPage />} />
