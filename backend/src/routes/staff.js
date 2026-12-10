@@ -21,12 +21,15 @@ import {
 } from '../controllers/staffController.js';
 import { requireAuth, requireStaff } from '../middleware/authGuard.js';
 import { validateBody, validateQuery } from '../middleware/validate.js';
+import { scanBayQr } from '../controllers/bayController.js';
 
 const router = Router();
 
 router.use(requireAuth, requireStaff);
 
 router.get('/dashboard', getStaffDashboard);
+
+router.post('/bays/scan', scanBayQr);
 
 router.get('/zone', getStaffZone);
 router.patch('/zone', validateBody(updateStaffZoneSchema), updateStaffZone);

@@ -190,6 +190,8 @@ export const StaffCheckInPage = () => {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(null);
   const [scanning, setScanning] = useState(false);
+  const [bayResult, setBayResult] = useState(null);
+  const [bayError, setBayError] = useState(null);
   const [walkIn, setWalkIn] = useState(false);
   const [arrivals, setArrivals] = useState(null);
   const [parked, setParked] = useState([]);
@@ -248,10 +250,26 @@ export const StaffCheckInPage = () => {
     onDone: refreshAll,
   });
 
-  const onScan = (text) => {
+  const onScan = async (text) => {
     setScanning(false);
-    setQuery(text);
-    lookup(text);
+    const scanned = String(text || '').trim();
+
+    // Bay stickers carry a signed token; everything else is a pass reference.
+    if (scanned.startsWith('RVBAY1.')) {
+      setBayError(null);
+      setBayResult(null);
+      try {
+        setBayResult(await api.scanStaffBay(scanned));
+      } catch (err) {
+        setBayError(err.message);
+      }
+      return;
+    }
+
+    setBayResult(null);
+    setBayError(null);
+    setQuery(scanned);
+    lookup(scanned);
   };
 
   return (
@@ -292,6 +310,21 @@ export const StaffCheckInPage = () => {
           </Card>
 
           {searchError && <Callout tone="danger">{searchError}</Callout>}
+          {bayError && <Callout tone="danger">{bayError}</Callout>}
+          {bayResult && (
+            <Card
+              title={`Bay ${bayResult.slot.slotNumber}`}
+              subtitle={`${bayResult.slot.zone.name} · ${VEHICLE_TYPE_LABEL[bayResult.slot.vehicleType] || bayResult.slot.vehicleType}`}
+            >
+              {bayResult.reservation ? (
+                <ResultCard r={bayResult.reservation} highlight onAction={request} busyId={busyId} />
+              ) : (
+                <Callout tone="info" title="This bay is free right now">
+                  No active booking is parked here. Use Walk-in if a driver arrived without a booking.
+                </Callout>
+              )}
+            </Card>
+          )}
           {results && results.length === 0 && (
             <EmptyState
               bordered

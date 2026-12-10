@@ -10,6 +10,7 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { QRCodeSvg } from '../../components/common/QRCodeSvg';
 import { ErrorState, EmptyState } from '../../components/common/EmptyState';
 import { SkeletonRows } from '../../components/common/Skeleton';
 import { OccupancyMeter } from '../../components/console/OccupancyMeter';
@@ -83,6 +84,11 @@ export const AdminZonesPage = () => {
   const [toDelete, setToDelete] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  const [stickerZone, setStickerZone] = useState(null);
+  const [stickers, setStickers] = useState(null);
+  const [stickersError, setStickersError] = useState(null);
+  const [stickersBusy, setStickersBusy] = useState(false);
+
   const load = useCallback(async () => {
     try {
       setError(null);
@@ -138,6 +144,32 @@ export const AdminZonesPage = () => {
     }
   };
 
+  const openStickers = async (zone) => {
+    setStickerZone(zone);
+    setStickers(null);
+    setStickersError(null);
+    try {
+      const res = await api.getZoneBayTokens(zone.id);
+      setStickers(res.bays);
+    } catch (err) {
+      setStickersError(err.message);
+    }
+  };
+
+  const resyncBays = async () => {
+    if (!stickerZone) return;
+    setStickersBusy(true);
+    try {
+      const res = await api.resyncZoneBays(stickerZone.id);
+      toast.success(res.message);
+      await openStickers(stickerZone);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setStickersBusy(false);
+    }
+  };
+
   return (
     <div className="res-page">
       <PageHeader
@@ -174,6 +206,7 @@ export const AdminZonesPage = () => {
                   </dl>
                   <div className="res-cluster">
                     <Button size="sm" variant="outline" icon="edit" onClick={() => open(z)}>Edit</Button>
+                    <Button size="sm" variant="outline" icon="qr" onClick={() => openStickers(z)}>Bay stickers</Button>
                     <Link to="/admin/slots" className="res-btn res-btn--ghost res-btn--sm">View slots</Link>
                     <Button size="sm" variant="ghost" icon="trash" onClick={() => setToDelete(z)} style={{ marginLeft: 'auto' }} aria-label={`Delete ${z.name}`} />
                   </div>
@@ -237,6 +270,43 @@ export const AdminZonesPage = () => {
         message={`The zone and its ${toDelete?.totalSlots ?? 0} slots disappear from booking, staff and admin lists. Past bookings are kept for reports. Zones with active bookings can’t be deleted; to pause bookings for now, set the zone to Closed instead.`}
         confirmLabel="Delete zone"
       />
+
+      <Modal
+        isOpen={Boolean(stickerZone)}
+        onClose={() => setStickerZone(null)}
+        maxWidth="lg"
+        title={`Bay stickers · ${stickerZone?.name || ''}`}
+        subtitle="Print and post one QR sticker on each bay. Staff scan them to check drivers in and out."
+        footer={
+          <>
+            <Button variant="outline" onClick={resyncBays} isLoading={stickersBusy} disabled={stickersBusy}>
+              Re-position bays
+            </Button>
+            <Button variant="outline" onClick={() => setStickerZone(null)}>Close</Button>
+            <Button icon="file" onClick={() => window.print()} disabled={!stickers?.length}>
+              Print stickers
+            </Button>
+          </>
+        }
+      >
+        {stickersError ? (
+          <Callout tone="danger">{stickersError}</Callout>
+        ) : !stickers ? (
+          <SkeletonRows rows={2} height={80} />
+        ) : stickers.length === 0 ? (
+          <EmptyState icon="qr" title="No bays yet" description="Create slots in this zone first, then print their stickers." />
+        ) : (
+          <div className="res-sticker-sheet">
+            {stickers.map((bay) => (
+              <div key={bay.slotId} className="res-sticker">
+                <QRCodeSvg value={bay.token} size={112} label={`Bay ${bay.slotNumber} sticker`} />
+                <strong className="res-sticker__num">{bay.slotNumber}</strong>
+                <span className="res-sticker__zone">{stickerZone?.name}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

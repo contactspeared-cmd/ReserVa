@@ -121,6 +121,8 @@ export const api = {
   createZone: (payload) => request('/zones', json('POST', payload)),
   updateZone: (id, payload) => request(`/zones/${id}`, json('PUT', payload)),
   deleteZone: (id) => request(`/zones/${id}`, { method: 'DELETE' }),
+  getZoneBayTokens: (zoneId) => request(`/admin/zones/${zoneId}/bay-tokens`),
+  resyncZoneBays: (zoneId) => request(`/admin/zones/${zoneId}/bays/sync`, { method: 'POST' }),
 
   // Slots
   getSlots: (params) => request(`/slots${toQuery(params)}`),
@@ -191,6 +193,7 @@ export const api = {
   lookupStaffVehicle: (plate, scope) => request(`/staff/vehicles/lookup${toQuery({ ...scope, plate })}`),
   createWalkIn: (payload, scope) => request(`/staff/walk-ins${toQuery(scope)}`, json('POST', payload)),
   lookupStaffReservation: (q, scope) => request(`/staff/reservations/lookup${toQuery({ ...scope, q })}`),
+  scanStaffBay: (token) => request('/staff/bays/scan', json('POST', { token })),
   updateStaffReservationStatus: (id, status, scope, reason, opts = {}) =>
     request(
       `/staff/reservations/${id}/status${toQuery(scope)}`,

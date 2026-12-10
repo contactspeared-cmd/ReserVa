@@ -3,6 +3,7 @@ import prisma from '../prisma.js';
 import { BUSINESS_RULES, ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { emitSlotUpdate, emitReservationChange } from '../services/socketService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
+import { haversineM } from '../utils/geo.js';
 import { changeReservationStatus, syncSlotStatus } from '../services/reservationStatusService.js';
 import { notifyUser } from '../services/notificationService.js';
 import { manilaDayRange, isIsoDate } from '../utils/time.js';
@@ -462,6 +463,7 @@ export async function checkInReservation(req, res, next) {
     const isAdmin = req.user.role === 'admin';
     const reservation = await prisma.reservation.findFirst({
       where: isAdmin ? { id: reservationId } : { id: reservationId, userId: req.user.id },
+      include: { slot: true },
     });
 
     if (!reservation) {
@@ -478,10 +480,37 @@ export async function checkInReservation(req, res, next) {
     }
     // Time window (start − grace … start + grace) is enforced by changeReservationStatus.
 
+    // Optional location from the driver's device: confirm they are at the bay.
+    const { latitude, longitude, accuracyM } = req.body || {};
+    let checkIn = null;
+    if (Number.isFinite(latitude) && Number.isFinite(longitude) && reservation.slot.latitude != null) {
+      const distanceM = haversineM(
+        { lat: latitude, lng: longitude },
+        { lat: reservation.slot.latitude, lng: reservation.slot.longitude }
+      );
+      const allowedM = Math.max(75, Number(accuracyM) || 0);
+      if (distanceM > allowedM) {
+        res.status(400).json({
+          success: false,
+          code: 'TOO_FAR_FROM_BAY',
+          message: `You are about ${Math.round(distanceM)} m from bay ${reservation.slot.slotNumber}. Check in when you reach your parking slot.`,
+        });
+        return;
+      }
+      checkIn = {
+        method: 'self_geo',
+        lat: latitude,
+        lng: longitude,
+        accuracyM: Number.isFinite(accuracyM) ? accuracyM : null,
+        distanceM,
+      };
+    }
+
     const updated = await changeReservationStatus({
       reservationId,
       status: 'occupied',
       actor: req.user,
+      checkIn,
     });
 
     res.json({ success: true, message: 'Checked in successfully.', reservation: updated });

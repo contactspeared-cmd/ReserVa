@@ -77,30 +77,60 @@ const slotOrder = (a, b) =>
   (a.layoutRow || 0) - (b.layoutRow || 0) || (a.layoutCol || 0) - (b.layoutCol || 0) || a.id - b.id;
 
 /**
+ * Four corners of a bay from its stored centre and bearing (server-sourced
+ * position). Rows run along the bearing; bays extend to the right of it.
+ */
+export function bayCornersFromSlot(slot) {
+  const size = BAY_SIZE[slotKind(slot)] || BAY_SIZE.car;
+  const rad = ((slot.bearingDeg || 0) * Math.PI) / 180;
+  const along = [Math.sin(rad), Math.cos(rad)]; // east, north
+  const right = [Math.cos(rad), -Math.sin(rad)];
+  const centre = { lat: slot.latitude, lng: slot.longitude };
+  const pt = (s, d) => offset(centre, along[0] * s + right[0] * d, along[1] * s + right[1] * d);
+  return [
+    pt(-size.width / 2, -size.depth / 2),
+    pt(size.width / 2, -size.depth / 2),
+    pt(size.width / 2, size.depth / 2),
+    pt(-size.width / 2, size.depth / 2),
+  ];
+}
+
+/**
  * Places every slot of a zone on a bay. Returns [{ slot, path }].
- * Slots beyond a kind's traced capacity continue along that kind's last row,
- * so nothing is silently dropped when an admin adds slots.
+ * Slots with coordinates stored by the server use them (single source of
+ * truth); the rest fall back to the traced layout. Slots beyond a kind's
+ * traced capacity continue along that kind's last row, so nothing is
+ * silently dropped when an admin adds slots.
  */
 export function placeZoneSlots(zone, slots, fallbackAnchor) {
   const layout = layoutForZone(zone);
   const ordered = [...slots].sort(slotOrder);
-  if (!layout) return gridPlacement(fallbackAnchor, ordered);
 
-  const used = new Map();
-  return ordered.map((slot) => {
-    const kind = slotKind(slot);
-    const strips = layout.filter((s) => s.kind === kind);
-    const pool = strips.length ? strips : layout;
-    const key = pool === strips ? kind : 'any';
-    let n = used.get(key) || 0;
-    used.set(key, n + 1);
-    for (let i = 0; i < pool.length; i += 1) {
-      const last = i === pool.length - 1;
-      if (n < pool[i].count || last) return { slot, path: bayCorners(pool[i], n) };
-      n -= pool[i].count;
-    }
-    return { slot, path: bayCorners(pool[0], 0) };
-  });
+  const placed = (() => {
+    if (!layout) return gridPlacement(fallbackAnchor, ordered);
+
+    const used = new Map();
+    return ordered.map((slot) => {
+      const kind = slotKind(slot);
+      const strips = layout.filter((s) => s.kind === kind);
+      const pool = strips.length ? strips : layout;
+      const key = pool === strips ? kind : 'any';
+      let n = used.get(key) || 0;
+      used.set(key, n + 1);
+      for (let i = 0; i < pool.length; i += 1) {
+        const last = i === pool.length - 1;
+        if (n < pool[i].count || last) return { slot, path: bayCorners(pool[i], n) };
+        n -= pool[i].count;
+      }
+      return { slot, path: bayCorners(pool[0], 0) };
+    });
+  })();
+
+  return placed.map((placement) =>
+    placement.slot.latitude != null && placement.slot.longitude != null
+      ? { slot: placement.slot, path: bayCornersFromSlot(placement.slot) }
+      : placement
+  );
 }
 
 /** Simple rows-and-aisles grid next to the zone pin, for zones with no traced layout. */

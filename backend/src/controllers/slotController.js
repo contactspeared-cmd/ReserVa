@@ -3,6 +3,7 @@ import prisma from '../prisma.js';
 import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { relocateFromSlots, relocationNote } from '../services/relocationService.js';
 import { syncSlotStatus } from '../services/reservationStatusService.js';
+import { resyncBayPositionsSoon } from '../services/bayLayoutService.js';
 import { emitSlotUpdate } from '../services/socketService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { audit, actorName } from '../services/auditService.js';
@@ -192,6 +193,7 @@ export async function createSlot(req, res, next) {
         data: { archivedAt: null, status: status || 'available', vehicleType, ...(layoutRow && { layoutRow }), ...(layoutCol && { layoutCol }) },
       });
       emitSlotUpdate(restored.id, restored.status, restored.zoneId);
+      resyncBayPositionsSoon(zoneId);
       await audit(req.user, 'SLOT_RESTORED', `${actorName(req.user)} restored slot ${restored.slotNumber} (zone #${zoneId}).`, { entityType: 'slot', entityId: restored.id });
       res.status(201).json({ success: true, message: `Slot ${restored.slotNumber} restored.`, slot: restored });
       return;
@@ -209,6 +211,7 @@ export async function createSlot(req, res, next) {
     });
 
     emitSlotUpdate(slot.id, slot.status, slot.zoneId);
+    resyncBayPositionsSoon(zoneId);
     await audit(req.user, 'SLOT_CREATED', `${actorName(req.user)} created slot ${slot.slotNumber} (${slot.vehicleType}) in zone #${zoneId}.`, {
       entityType: 'slot',
       entityId: slot.id,
@@ -265,6 +268,7 @@ export async function bulkCreateSlots(req, res, next) {
       { entityType: 'zone', entityId: zoneId }
     );
     emitSlotUpdate(null, 'bulk_created', zoneId);
+    resyncBayPositionsSoon(zoneId);
 
     res.status(201).json({
       success: true,
@@ -348,6 +352,7 @@ export async function updateSlot(req, res, next) {
     }
 
     emitSlotUpdate(updated.id, updated.status, updated.zoneId);
+    if (layoutRow !== undefined || layoutCol !== undefined || vehicleType) resyncBayPositionsSoon(updated.zoneId);
     const relocation =
       nextStatus === 'maintenance' && slot.status !== 'maintenance' ? await relocateFromSlots([updated], req.user) : null;
 
@@ -410,6 +415,7 @@ export async function deleteSlot(req, res, next) {
       await prisma.slot.delete({ where: { id: slotId } });
     }
     emitSlotUpdate(slotId, 'deleted', slot.zoneId);
+    resyncBayPositionsSoon(slot.zoneId);
     await audit(
       req.user,
       hasHistory ? 'SLOT_ARCHIVED' : 'SLOT_DELETED',

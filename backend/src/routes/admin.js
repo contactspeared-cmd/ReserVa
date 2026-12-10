@@ -42,6 +42,7 @@ import {
 } from '../controllers/adminToolsController.js';
 import { requireAuth, requireAdmin } from '../middleware/authGuard.js';
 import { validateBody, validateQuery } from '../middleware/validate.js';
+import { getZoneBayTokens, resyncZoneBays } from '../controllers/bayController.js';
 
 const router = Router();
 
@@ -74,5 +75,8 @@ router.get('/reports', validateQuery(reportsQuerySchema), getReports);
 
 router.get('/announcements', getAnnouncements);
 router.post('/announcements', validateBody(announcementSchema), sendAnnouncement);
+
+router.get('/zones/:id/bay-tokens', getZoneBayTokens);
+router.post('/zones/:id/bays/sync', resyncZoneBays);
 
 export default router;

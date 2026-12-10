@@ -6,6 +6,7 @@ import { initSocket, closeSocket } from './services/socketService.js';
 import { startAutoExpiryCron } from './services/cronService.js';
 import { bootstrapAdmin } from './services/bootstrapAdmin.js';
 import { loadSettings } from './services/settingsService.js';
+import { syncBayPositions } from './services/bayLayoutService.js';
 
 const PORT = process.env.PORT || 5000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -22,6 +23,14 @@ async function bootstrap() {
     console.log('[DB] Connected successfully to PostgreSQL database.');
 
     await loadSettings();
+
+    const positionedBays = await syncBayPositions().catch((err) => {
+      console.error('[Bays] Failed to sync bay positions:', err.message);
+      return 0;
+    });
+    if (positionedBays > 0) {
+      console.log(`[Bays] Positioned ${positionedBays} parking bay(s) on the map.`);
+    }
 
     const adminBootstrap = await bootstrapAdmin();
     if (adminBootstrap.created) {

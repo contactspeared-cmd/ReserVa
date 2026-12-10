@@ -374,3 +374,48 @@ a.res-booking-card:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Bay QR stickers ---------- */
+.res-sticker-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-4);
+}
+.res-sticker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+  background: #fff;
+  text-align: center;
+}
+.res-sticker__num {
+  font-size: var(--font-size-md);
+}
+.res-sticker__zone {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .res-sticker-sheet,
+  .res-sticker-sheet * {
+    visibility: visible;
+  }
+  .res-sticker-sheet {
+    position: absolute;
+    inset: 0;
+    padding: 12mm;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8mm;
+  }
+  .res-sticker {
+    break-inside: avoid;
+  }
+}
