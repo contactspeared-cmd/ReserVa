@@ -39,8 +39,24 @@ export const CAMPUS_LANDMARKS = [
   { name: 'Science & ILS Quad', lat: 6.91295, lng: 122.06305 },
 ];
 
-export function getGoogleMapsDirectionsUrl(zone) {
-  const { lat, lng } = getZoneCoordinates(zone);
+export function getDirectionsPoint(target) {
+  if (!target) return CAMPUS_COORDINATES.A;
+  if (typeof target.latitude === 'number' && typeof target.longitude === 'number') {
+    return { lat: target.latitude, lng: target.longitude };
+  }
+  if (typeof target.lat === 'number' && typeof target.lng === 'number') {
+    return { lat: target.lat, lng: target.lng };
+  }
+  if (target.zone) return getZoneCoordinates(target.zone);
+  return getZoneCoordinates(target);
+}
+
+/**
+ * Google Maps directions to a zone, a slot (uses its exact bay coordinates when
+ * known), or any { lat, lng }. Passing a slot gives bay-level accuracy.
+ */
+export function getGoogleMapsDirectionsUrl(target) {
+  const { lat, lng } = getDirectionsPoint(target);
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
 }
 
@@ -550,6 +566,17 @@ export const CarParkMap = ({
             <Button variant="outline" onClick={() => setSelectedSlot(null)}>
               Close
             </Button>
+            {selectedSlot && (
+              <a
+                className="res-btn res-btn--outline res-btn--md res-btn--pill"
+                href={getGoogleMapsDirectionsUrl(selectedSlot)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Directions to bay ${selectedSlot.slotNumber}`}
+              >
+                Directions
+              </a>
+            )}
             {selectedSlot &&
               ((selectedSlot.status || '').toLowerCase() === 'available' ? (
                 <Button

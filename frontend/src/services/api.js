@@ -138,7 +138,11 @@ export const api = {
   getMyReservations: () => request('/reservations/mine'),
   getReservation: (id) => request(`/reservations/${id}`),
   cancelReservation: (id) => request(`/reservations/${id}/cancel`, { method: 'PATCH' }),
-  checkInReservation: (id) => request(`/reservations/${id}/check-in`, { method: 'POST' }),
+  checkInReservation: (id, coords) =>
+    request(`/reservations/${id}/check-in`, {
+      method: 'POST',
+      ...(coords ? { body: JSON.stringify(coords) } : {}),
+    }),
   checkOutReservation: (id) => request(`/reservations/${id}/check-out`, { method: 'POST' }),
   extendReservation: (id, extendMinutes) =>
     request(`/reservations/${id}/extend`, json('POST', { extendMinutes })),

@@ -109,7 +109,32 @@ export const ReservationPassPage = () => {
   const grace = data.rules?.gracePeriodMinutes ?? 15;
   const s = passState(r, now, grace);
   const zone = r.slot?.zone;
+  const bayHasCoords = r.slot && r.slot.latitude != null && r.slot.longitude != null;
+  const directionsTarget = bayHasCoords ? r.slot : zone;
   const live = ['reserved', 'occupied', 'overstay'].includes(r.status);
+
+  // Check-in with the device location when the driver allows it, so the server
+  // can confirm they are actually at the bay (it falls back to a plain check-in).
+  const checkInWithLocation = async () => {
+    const coords = await new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        resolve(null);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) =>
+          resolve({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracyM: pos.coords.accuracy,
+          }),
+        () => resolve(null),
+        { timeout: 8000, maximumAge: 30000 }
+      );
+    });
+
+    run('in', () => api.checkInReservation(r.id, coords), 'Checked in. Enjoy your day.');
+  };
 
   let headline = null;
   if (r.status === 'reserved') {
@@ -186,7 +211,7 @@ export const ReservationPassPage = () => {
       {live && (
         <div className="res-cluster">
           {s.canCheckIn && (
-            <Button icon="check" isLoading={busy === 'in'} onClick={() => run('in', () => api.checkInReservation(r.id), 'Checked in. Enjoy your day.')}>
+            <Button icon="check" isLoading={busy === 'in'} onClick={checkInWithLocation}>
               I’ve arrived, check me in
             </Button>
           )}
@@ -200,9 +225,9 @@ export const ReservationPassPage = () => {
               Extend
             </Button>
           )}
-          {zone && (
-            <a className="res-btn res-btn--outline" href={getGoogleMapsDirectionsUrl(zone)} target="_blank" rel="noopener noreferrer">
-              Directions
+          {directionsTarget && (
+            <a className="res-btn res-btn--outline" href={getGoogleMapsDirectionsUrl(directionsTarget)} target="_blank" rel="noopener noreferrer">
+              {bayHasCoords ? `Directions to bay ${r.slot.slotNumber}` : 'Directions'}
             </a>
           )}
           {s.canCancel && (

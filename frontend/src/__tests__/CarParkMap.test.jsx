@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { CarParkMap, CAMPUS_COORDINATES } from '../components/common/CarParkMap';
+import { CarParkMap, CAMPUS_COORDINATES, getGoogleMapsDirectionsUrl } from '../components/common/CarParkMap';
 
 const setMapMock = vi.fn();
 
@@ -123,6 +123,14 @@ describe('CarParkMap Component', () => {
     createdMarkers = [];
     createdPolygons = [];
     loadGoogleMaps.mockResolvedValue(createMockGoogleMaps());
+  });
+
+  it('points directions at the exact bay when the slot has coordinates', () => {
+    const slot = { id: 7, slotNumber: 'A1-07', zoneId: 1, latitude: 6.91293, longitude: 122.06087 };
+    expect(getGoogleMapsDirectionsUrl(slot)).toContain('destination=6.91293,122.06087');
+
+    const zone = { id: 1, name: 'Campus A Parking', latitude: 6.912794, longitude: 122.060675 };
+    expect(getGoogleMapsDirectionsUrl(zone)).toContain('destination=6.912794,122.060675');
   });
 
   it('renders 2D street map with clickable campus pins and landmarks toggle', async () => {
