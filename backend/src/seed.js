@@ -51,13 +51,12 @@ async function main() {
   let indexA = 0;
   for (let i = 1; i <= 20; i++) {
     const numStr = String(i).padStart(2, '0');
-    const isPwd = i <= 4;
     const row = Math.floor(indexA / 10) + 1;
     const col = (indexA % 10) + 1;
     slotsAData.push({
       zoneId: zoneA.id,
       slotNumber: `A1-${numStr}`,
-      vehicleType: isPwd ? 'pwd' : 'car',
+      vehicleType: 'car',
       status: 'available',
       layoutRow: row,
       layoutCol: col,
@@ -101,13 +100,12 @@ async function main() {
   let indexB = 0;
   for (let i = 1; i <= 25; i++) {
     const numStr = String(i).padStart(2, '0');
-    const isPwd = i <= 4;
     const row = Math.floor(indexB / 10) + 1;
     const col = (indexB % 10) + 1;
     slotsBData.push({
       zoneId: zoneB.id,
       slotNumber: `B1-${numStr}`,
-      vehicleType: isPwd ? 'pwd' : 'car',
+      vehicleType: 'car',
       status: 'available',
       layoutRow: row,
       layoutCol: col,
