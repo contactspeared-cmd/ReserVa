@@ -16,7 +16,7 @@ async function safeTransition(id, status, opts = {}) {
     return true;
   } catch (err) {
     // Another actor may have changed it between the query and now.
-    if (err.status !== 400 && err.status !== 404) {
+    if (![400, 404, 409].includes(err.status)) {
       console.error(`[CRON] Failed to set reservation #${id} to ${status}:`, err.message);
     }
     return false;
@@ -121,6 +121,24 @@ export async function runReservationSweep(now = new Date()) {
     reminders += 1;
   }
 
+  // 3b. Remind people whose booking is about to start (unless they only just made it).
+  const lead = 30 * 60 * 1000;
+  const starting = await prisma.reservation.findMany({
+    where: { status: 'reserved', startTime: { gt: now, lte: new Date(now.getTime() + lead) }, startReminderSentAt: null },
+    include: { slot: { include: { zone: { select: { name: true } } } } },
+  });
+  for (const r of starting) {
+    await prisma.reservation.update({ where: { id: r.id }, data: { startReminderSentAt: now } });
+    if (r.startTime.getTime() - r.createdAt.getTime() < lead) continue;
+    await notifyUser(r.userId, {
+      type: 'reservation_starting',
+      title: 'Your parking starts soon',
+      message: `Slot ${r.slot.slotNumber} at ${r.slot.zone.name} is yours in about ${Math.max(1, Math.round((r.startTime - now) / 60000))} minutes. Check in within ${BUSINESS_RULES.GRACE_PERIOD_MINUTES} minutes of the start or it is released.`,
+      data: { reservationId: r.id, referenceCode: r.referenceCode },
+    });
+    reminders += 1;
+  }
+
   // 4. Expire stale waitlist offers and pass the slot to the next person in line.
   const staleOffers = await prisma.preBooking.findMany({
     where: { status: 'notified', expiresAt: { lte: now } },
@@ -149,19 +167,22 @@ export function startAutoExpiryCron() {
     if (running) return; // never overlap runs
     running = true;
     try {
-      // Only one server instance may sweep at a time.
-      const [{ locked }] = await prisma.$queryRaw`SELECT pg_try_advisory_lock(727001) AS locked`;
-      if (!locked) return;
-      try {
-        const result = await runReservationSweep();
-        if (result.noShows || result.ended) {
-          console.log(
-            `[CRON] ${result.noShows} no-shows, ${result.ended} completed, ${result.reminders} reminders at ${new Date().toISOString()}`
-          );
-        }
-      } finally {
-        await prisma.$queryRaw`SELECT pg_advisory_unlock(727001)`;
-      }
+      // Only one server instance may sweep at a time. The lock belongs to this
+      // transaction: a session lock could be taken and released on different pooled
+      // connections, which would leak it and stop the sweep for good.
+      await prisma.$transaction(
+        async (tx) => {
+          const [{ locked }] = await tx.$queryRaw`SELECT pg_try_advisory_xact_lock(727001) AS locked`;
+          if (!locked) return;
+          const result = await runReservationSweep();
+          if (result.noShows || result.ended) {
+            console.log(
+              `[CRON] ${result.noShows} no-shows, ${result.ended} overstays, ${result.reminders} reminders at ${new Date().toISOString()}`
+            );
+          }
+        },
+        { timeout: 55000, maxWait: 5000 }
+      );
     } catch (err) {
       console.error('[CRON] Error during reservation sweep:', err.message);
     } finally {

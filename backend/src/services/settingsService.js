@@ -16,6 +16,9 @@ export const SETTING_DEFINITIONS = [
   { key: 'WAITLIST_OFFER_MINUTES', label: 'Waitlist offer hold', unit: 'minutes', min: 5, max: 120, group: 'Waitlist', help: 'How long a freed slot is held for the next driver on the waitlist.' },
   { key: 'OVERSTAY_GRACE_MINUTES', label: 'Overstay alert after', unit: 'minutes', min: 5, max: 120, group: 'Bookings', help: 'How long after a booking ends before staff are alerted that the car has not left.' },
   { key: 'CHECKIN_RADIUS_M', label: 'Check-in distance', unit: 'metres', min: 10, max: 150, group: 'Bookings', help: 'How close to their bay a driver\'s phone must be to check in. Phone GPS is usually accurate to 5–20 m, worse under trees.' },
+  { key: 'REQUIRE_BAY_QR', label: 'Scan bay sticker to check in', unit: '1 = yes, 0 = no', min: 0, max: 1, group: 'Bookings', help: 'Print the stickers from Zones first. With 0, drivers only need to be near their bay.' },
+  { key: 'NO_SHOW_STRIKES', label: 'No-shows before a pause', unit: 'in 30 days', min: 0, max: 10, group: 'Bookings', help: 'Drivers who reach this many no-shows can’t book for a while. 0 turns this off.' },
+  { key: 'NO_SHOW_COOLDOWN_DAYS', label: 'No-show pause', unit: 'days', min: 1, max: 30, group: 'Bookings' },
   { key: 'MAX_VEHICLES_PER_USER', label: 'Vehicles per driver', unit: 'vehicles', min: 1, max: 10, group: 'Accounts' },
 ];
 
@@ -58,6 +61,7 @@ export function publicRules() {
     dailyCutoffMinutes: BUSINESS_RULES.DAILY_CUTOFF_MINUTES,
     waitlistOfferMinutes: BUSINESS_RULES.WAITLIST_OFFER_MINUTES,
     maxVehiclesPerUser: BUSINESS_RULES.MAX_VEHICLES_PER_USER,
+    requireBayQr: BUSINESS_RULES.REQUIRE_BAY_QR !== 0,
     checkInRadiusM: BUSINESS_RULES.CHECKIN_RADIUS_M,
   };
 }

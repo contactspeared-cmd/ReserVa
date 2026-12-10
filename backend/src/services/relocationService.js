@@ -75,7 +75,7 @@ export async function findAlternativeSlot(tx, reservation, { excludeSlotIds = []
  * used. Cancels (with an explanation) when nothing suitable is free.
  * Returns { outcome: 'moved' | 'cancelled' | 'skipped', slot? }.
  */
-export async function relocateReservation(reservationId, { reason, actor = null, excludeSlotIds = [] } = {}) {
+export async function relocateReservation(reservationId, { reason, actor = null, excludeSlotIds = [], cancelIfNone = true } = {}) {
   const now = new Date();
   const r = await prisma.reservation.findFirst({
     where: { id: reservationId },
@@ -86,16 +86,19 @@ export async function relocateReservation(reservationId, { reason, actor = null,
   const result = await prisma.$transaction(async (tx) => {
     const target = await findAlternativeSlot(tx, r, { excludeSlotIds, now });
     if (!target) return null;
-    const updated = await tx.reservation.update({
-      where: { id: r.id },
+    // The driver may have checked in or cancelled meanwhile: only move what we read.
+    const moved = await tx.reservation.updateMany({
+      where: { id: r.id, status: 'reserved', slotId: r.slotId },
       data: { slotId: target.id },
-      include: { slot: { include: { zone: true } }, vehicle: true },
     });
+    if (moved.count === 0) return { stale: true };
     const oldSync = await syncSlotStatus(tx, r.slotId, now);
     const newSync = await syncSlotStatus(tx, target.id, now);
-    return { updated, target, oldSync, newSync };
-  });
+    return { target, oldSync, newSync };
+  }, { timeout: 20000 });
 
+  if (result?.stale) return { outcome: 'skipped' };
+  if (!result && !cancelIfNone) return { outcome: 'none' };
   if (!result) {
     await changeReservationStatus({
       reservationId: r.id,

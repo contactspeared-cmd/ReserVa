@@ -130,6 +130,7 @@ export async function changeReservationStatus({
   record = true,
   override = false,
   checkIn = null,
+  checkOutMethod = null,
 }) {
   if (!RESERVATION_STATUSES.includes(status)) {
     throw new HttpError(400, `Unknown reservation status "${status}".`);
@@ -174,6 +175,7 @@ export async function changeReservationStatus({
   }
   if (status === 'expired' && (from === 'occupied' || from === 'overstay')) {
     data.checkedOutAt = now;
+    data.checkOutMethod = checkOutMethod || (!actor ? 'auto' : actor.id === reservation.userId ? 'self' : 'staff');
     // Checking out early frees the slot from now on; keep what was booked.
     if (now < reservation.endTime) {
       data.bookedEndTime = reservation.endTime;
@@ -185,9 +187,31 @@ export async function changeReservationStatus({
   let slotResult;
   const updated = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM slots WHERE id = ${reservation.slotId} FOR UPDATE`;
-    const res = await tx.reservation.update({
-      where: { id: reservation.id },
+    // Two cars can't share a bay: check-in opens before the previous booking has to end.
+    if (status === 'occupied') {
+      const parked = await tx.reservation.findFirst({
+        where: { slotId: reservation.slotId, id: { not: reservation.id }, status: { in: ['occupied', 'overstay'] } },
+        select: { id: true },
+      });
+      if (parked) {
+        throw new HttpError(
+          409,
+          `Another car is still checked in at bay ${reservation.slot.slotNumber}. Wait for it to leave, or ask for another bay.`,
+          'BAY_STILL_OCCUPIED'
+        );
+      }
+    }
+    // Only apply the change if the booking is still as we read it, so a check-out and
+    // the housekeeping job (or a move to another bay) can't overwrite each other.
+    const claimed = await tx.reservation.updateMany({
+      where: { id: reservation.id, status: from, slotId: reservation.slotId },
       data,
+    });
+    if (claimed.count === 0) {
+      throw new HttpError(409, 'This booking was just updated. Refresh and try again.', 'STALE_RESERVATION');
+    }
+    const res = await tx.reservation.findUnique({
+      where: { id: reservation.id },
       include: { slot: { include: { zone: true } }, vehicle: true },
     });
     // The slot follows *all* its bookings, so cancelling a future booking never
@@ -208,7 +232,9 @@ export async function changeReservationStatus({
     reason: reason || undefined,
   });
 
-  if (nextSlotStatus === 'available' && slotResult.changed) {
+  // A window was freed, even when the bay's status right now did not change
+  // (e.g. tomorrow's booking was cancelled). Clashes are checked per candidate.
+  if (['cancelled', 'no_show', 'expired'].includes(status) && nextSlotStatus !== 'maintenance') {
     await offerWaitlistForSlot(reservation.slotId).catch((err) =>
       console.error('[Waitlist] Failed to offer slot:', err.message)
     );
@@ -224,16 +250,20 @@ export async function changeReservationStatus({
     );
   }
 
+  const leftBay = status === 'expired' && (from === 'occupied' || from === 'overstay');
+
   // Tell the owner when someone else (or the system) changed their booking.
   const byOwner = actor && actor.id === reservation.userId;
-  if (!byOwner && ['cancelled', 'no_show', 'occupied', 'overstay'].includes(status)) {
+  if (!byOwner && (leftBay || ['cancelled', 'no_show', 'occupied', 'overstay'].includes(status))) {
     const titles = {
+      expired: 'You are checked out',
       overstay: 'Your parking time has ended',
       cancelled: 'Reservation cancelled',
       no_show: 'Reservation marked as no-show',
       occupied: 'You are checked in',
     };
     const messages = {
+      expired: `Booking ${label} was closed by ${actor ? 'campus staff' : 'the system'}.${reason ? ` ${reason}.` : ''}`,
       overstay: `Your booking ${label} ended. Check out as soon as you leave so the next driver can park.`,
       cancelled: `Your reservation ${label} was cancelled by ${actor ? 'campus staff' : 'the system'}.${reason ? ` Reason: ${reason}` : ''}`,
       no_show: `You did not check in for reservation ${label} within the grace period, so the slot was released.`,

@@ -14,6 +14,7 @@ const STATUS_TABS = [
   { id: 'all', label: 'All' },
   { id: 'reserved', label: 'Upcoming' },
   { id: 'occupied', label: 'Parked' },
+  { id: 'overstay', label: 'Overstaying' },
   { id: 'expired', label: 'Completed' },
   { id: 'no_show', label: 'No-shows' },
   { id: 'cancelled', label: 'Cancelled' },

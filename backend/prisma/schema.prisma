@@ -137,6 +137,9 @@ model Reservation {
   bookedEndTime    DateTime? // original end when checked out early
   cancelReason     String?
   overstayAlertedAt DateTime?
+  checkOutMethod    String?   // self | staff | gate | auto
+  exitedAt          DateTime? // left the parking zone, confirmed at the gate
+  startReminderSentAt DateTime?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

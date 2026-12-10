@@ -1,5 +1,5 @@
 export function createRateLimiter(options) {
-  const { windowMs, max, message = 'Too many requests, please try again later.' } = options;
+  const { windowMs, max, keyOf, message = 'Too many requests, please try again later.' } = options;
   const store = new Map();
 
   const cleanupTimer = setInterval(() => {
@@ -13,7 +13,7 @@ export function createRateLimiter(options) {
   cleanupTimer.unref();
 
   return (req, res, next) => {
-    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    const key = keyOf?.(req) || req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
     const existing = store.get(key);
 
@@ -37,6 +37,14 @@ export function createRateLimiter(options) {
     next();
   };
 }
+
+/** Booking changes, per signed-in driver (a whole campus can share one IP address). */
+export const bookingRateLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  max: 40,
+  keyOf: (req) => req.user && `user:${req.user.id}`,
+  message: 'You’re doing that too often. Wait a few minutes and try again.',
+});
 
 export const authRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,

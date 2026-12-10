@@ -89,9 +89,12 @@ export const UsageBarChart = ({
   const highest = maxVal || Math.max(...data.map((d) => d.value), 1);
 
   return (
-    <div style={{ width: '100%', height, display: 'flex', alignItems: 'flex-end', gap: '10px', paddingTop: '24px' }}>
+    // Many days don't fit on a phone: the chart scrolls inside its card, not the page.
+    <div style={{ width: '100%', overflowX: 'auto' }} tabIndex={0} role="group" aria-label="Bar chart">
+    <div style={{ minWidth: data.length * 38, height, display: 'flex', alignItems: 'flex-end', gap: data.length > 14 ? '4px' : '10px', paddingTop: '24px' }}>
       {data.map((item, idx) => {
-        const heightPct = Math.max(8, (item.value / highest) * 100);
+        // Zero shows as no bar; anything above zero stays visible.
+        const heightPct = item.value > 0 ? Math.max(4, (item.value / highest) * 80) : 0;
         return (
           <div
             key={idx}
@@ -124,6 +127,7 @@ export const UsageBarChart = ({
           </div>
         );
       })}
+    </div>
     </div>
   );
 };

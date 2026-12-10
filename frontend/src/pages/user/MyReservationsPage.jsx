@@ -17,7 +17,7 @@ import { PAST_RESERVATION_STATUSES } from '../../constants/status';
 import { formatDay, formatTimeRange, referenceOf } from '../../utils/format';
 
 const isActiveNow = (r, now) =>
-  r.status === 'occupied' || (r.status === 'reserved' && new Date(r.startTime) <= now && new Date(r.endTime) > now);
+  r.status === 'occupied' || r.status === 'overstay' || (r.status === 'reserved' && new Date(r.startTime) <= now && new Date(r.endTime) > now);
 const isUpcoming = (r, now) => r.status === 'reserved' && new Date(r.startTime) > now;
 
 function BookingCard({ r, past }) {

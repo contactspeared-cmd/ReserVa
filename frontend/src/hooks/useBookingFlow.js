@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
+import { ACTIVE_RESERVATION_STATUSES } from '../constants/status';
 import { toCampusDateString } from '../utils/format';
 import {
   DEFAULT_OPERATING_HOURS,
@@ -69,7 +70,7 @@ export function useBookingFlow({ initialZoneId, initialSlotId } = {}) {
       ]);
       setZones(zoneRes.zones || []);
       setVehicles(vehicleRes.vehicles || []);
-      setActiveReservation((resRes.reservations || []).find((r) => ['reserved', 'occupied'].includes(r.status)) || null);
+      setActiveReservation((resRes.reservations || []).find((r) => ACTIVE_RESERVATION_STATUSES.includes(r.status)) || null);
       setWaitlist((waitRes.preBookings || []).filter((p) => ['waiting', 'notified'].includes(p.status)));
       const verified = (vehicleRes.vehicles || []).filter((v) => v.verificationStatus === 'verified');
       setVehicleId((current) => current ?? (verified.length === 1 ? verified[0].id : null));

@@ -22,6 +22,14 @@ const faq = (r) => [
     a: `Check in within ${r.gracePeriodMinutes} minutes of your start time, from your pass or at the gate. After that the booking is marked as a no-show and the slot is released to other drivers.`,
   },
   {
+    q: 'How do I check in?',
+    a: `Open your pass when you arrive and choose Check in. Your phone’s location confirms you’re at your bay${r.requireBayQr ? ', then you scan the sticker on it' : ''}. If that doesn’t work, show your pass to the guard.`,
+  },
+  {
+    q: 'What do I do when I leave?',
+    a: 'Open your pass and choose Check out as you drive out of your bay, which frees it for the next driver. Your pass then works as an exit pass for 30 minutes: show it if there’s a guard at the gate. If you forget, the guard can check you out at the gate. You can’t book again until you’re checked out.',
+  },
+  {
     q: 'Can I stay longer?',
     a: 'Yes, open your pass and choose Extend, as long as the slot isn’t booked after you and it stays within the zone’s hours. We remind you 15 minutes before your time ends.',
   },
@@ -81,7 +89,7 @@ export const PrivacyPage = () => (
       <PageHeader title="Privacy" />
       <p>We collect only what’s needed to run campus parking, in line with the Data Privacy Act of 2012 (RA 10173).</p>
       <h2>What we store</h2>
-      <p>Your name, WMSU email, ID number, college, phone number, vehicle details and OR/CR document, and the history of your bookings.</p>
+      <p>Your name, WMSU email, ID number, college, phone number, vehicle details and OR/CR document, and the history of your bookings. When you check in, we also store where your phone was at that moment, to confirm you were at your bay. We don’t track you at any other time.</p>
       <h2>Who can see it</h2>
       <p>Campus security and parking administrators can see your vehicle documents to verify them. Parking staff see bookings in the zone they manage. Other drivers never see your details.</p>
       <h2>How long we keep it</h2>

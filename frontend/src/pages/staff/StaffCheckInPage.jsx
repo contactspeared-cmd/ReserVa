@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useRules } from '../../utils/rules';
 import { api } from '../../services/api';
 import { useStaffScope } from '../../context/StaffScopeContext';
 import { useToast } from '../../context/ToastContext';
@@ -18,12 +19,21 @@ import { reservationActions } from '../../components/console/ReservationsTable';
 import { useReservationActions } from '../../components/console/useReservationActions';
 import { formatCountdown, formatDay, formatTime, formatTimeRange, referenceOf, toCampusDateString, VEHICLE_TYPE_LABEL } from '../../utils/format';
 
+const LEAVING_WINDOW_MS = 30 * 60000;
+
+/** Whether the desk can record this vehicle leaving through the gate. */
+const canExit = (r) =>
+  !r.exitedAt &&
+  (['occupied', 'overstay'].includes(r.status) ||
+    (r.status === 'expired' && r.checkedOutAt && Date.now() - new Date(r.checkedOutAt).getTime() < LEAVING_WINDOW_MS));
+
 const DURATIONS = [30, 60, 120, 180, 240, 360, 480];
 
-function ResultCard({ r, highlight, onAction, busyId, onWalkIn }) {
+function ResultCard({ r, highlight, onAction, busyId, onWalkIn, onExit, exitingId }) {
+  const { gracePeriodMinutes } = useRules();
   const actions = reservationActions(r.status);
-  const late = r.status === 'reserved' && Date.now() > new Date(r.startTime).getTime() + 15 * 60000;
-  const isTerminal = ['expired', 'no_show', 'cancelled'].includes(r.status);
+  const late = r.status === 'reserved' && Date.now() > new Date(r.startTime).getTime() + gracePeriodMinutes * 60000;
+  const isTerminal = !canExit(r) && ['expired', 'no_show', 'cancelled'].includes(r.status);
   return (
     <div className={`res-desk-result ${highlight ? 'res-desk-result--match' : ''}`}>
       <span className="res-booking-card__bay" style={{ height: 'auto', minHeight: 72 }}>
@@ -43,7 +53,7 @@ function ResultCard({ r, highlight, onAction, busyId, onWalkIn }) {
         <span className="res-cell-secondary">
           {referenceOf(r)} · {formatDay(r.startTime)} {formatTimeRange(r.startTime, r.endTime)}
         </span>
-        {late && <Callout tone="warning">Past the 15-minute grace period. Check in only if the driver is here now.</Callout>}
+        {late && <Callout tone="warning">Past the {gracePeriodMinutes}-minute grace period. Check in only if the driver is here now.</Callout>}
         {isTerminal && (
           <Callout tone="info" title="This booking is already closed">
             {r.status === 'no_show' ? 'It was marked as a no-show. ' : r.status === 'expired' ? 'It has already ended. ' : 'It was cancelled. '}
@@ -56,6 +66,12 @@ function ResultCard({ r, highlight, onAction, busyId, onWalkIn }) {
               </div>
             )}
           </Callout>
+        )}
+        {r.exitedAt && <p className="res-text-sm res-text-muted">Left through the gate at {formatTime(r.exitedAt)}.</p>}
+        {onExit && canExit(r) && (
+          <Button size="sm" icon="logout" isLoading={exitingId === r.id} onClick={() => onExit(r)}>
+            Leaving through the gate
+          </Button>
         )}
         {actions.length > 0 && (
           <div className="res-cluster">
@@ -209,6 +225,9 @@ export const StaffCheckInPage = () => {
   const [walkIn, setWalkIn] = useState(false);
   const [arrivals, setArrivals] = useState(null);
   const [parked, setParked] = useState([]);
+  const [leaving, setLeaving] = useState([]);
+  const [exitingId, setExitingId] = useState(null);
+  const toast = useToast();
   const inputRef = useRef(null);
   const lastQuery = useRef('');
 
@@ -216,12 +235,16 @@ export const StaffCheckInPage = () => {
     if (!ready) return;
     try {
       const today = toCampusDateString();
-      const [due, here] = await Promise.all([
+      const [due, here, late, out] = await Promise.all([
         api.getStaffReservations({ ...scope, status: 'reserved', date: today, sort: 'startTime', dir: 'asc', pageSize: 50 }),
         api.getStaffReservations({ ...scope, status: 'occupied', sort: 'startTime', dir: 'asc', pageSize: 50 }),
+        api.getStaffReservations({ ...scope, status: 'overstay', sort: 'startTime', dir: 'asc', pageSize: 50 }),
+        api.getStaffLeaving(scope),
       ]);
       setArrivals(due.reservations);
-      setParked(here.reservations);
+      // Cars past their time come first: the next driver may be waiting.
+      setParked([...late.reservations, ...here.reservations]);
+      setLeaving(out.reservations);
     } catch {
       setArrivals([]);
     }
@@ -263,6 +286,21 @@ export const StaffCheckInPage = () => {
     perform: (r, status, reason, opts) => api.updateStaffReservationStatus(r.id, status, scope, reason, opts),
     onDone: refreshAll,
   });
+
+  // The car is at the gate: checks it out if the driver forgot, and records that it left.
+  const confirmExit = async (r) => {
+    setExitingId(r.id);
+    try {
+      const res = await api.confirmStaffExit(r.id, scope);
+      toast.success(res.message);
+      setBayResult(null);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setExitingId(null);
+      await refreshAll();
+    }
+  };
 
   const onScan = async (text) => {
     setScanning(false);
@@ -331,7 +369,7 @@ export const StaffCheckInPage = () => {
               subtitle={`${bayResult.slot.zone.name} · ${VEHICLE_TYPE_LABEL[bayResult.slot.vehicleType] || bayResult.slot.vehicleType}`}
             >
               {bayResult.reservation ? (
-                <ResultCard r={bayResult.reservation} highlight onAction={request} busyId={busyId} />
+                <ResultCard r={bayResult.reservation} highlight onAction={request} busyId={busyId} onExit={confirmExit} exitingId={exitingId} />
               ) : (
                 <Callout tone="info" title="This bay is free right now">
                   No active booking is parked here. Use Walk-in if a driver arrived without a booking.
@@ -352,7 +390,7 @@ export const StaffCheckInPage = () => {
           {results && results.length > 0 && (
             <div className="res-stack res-stack--sm" aria-live="polite">
               {results.map((r, i) => (
-                <ResultCard key={r.id} r={r} highlight={i === 0} onAction={request} busyId={busyId} onWalkIn={() => setWalkIn(true)} />
+                <ResultCard key={r.id} r={r} highlight={i === 0} onAction={request} busyId={busyId} onWalkIn={() => setWalkIn(true)} onExit={confirmExit} exitingId={exitingId} />
               ))}
             </div>
           )}
@@ -378,6 +416,21 @@ export const StaffCheckInPage = () => {
               </ul>
             )}
           </Card>
+          {leaving.length > 0 && (
+            <Card title="Heading to the gate" subtitle="Left their bay in the last 30 minutes">
+              <ul className="res-stack res-stack--sm" style={{ listStyle: 'none' }}>
+                {leaving.map((r) => (
+                  <li key={r.id} className="res-cluster res-cluster--between" style={{ flexWrap: 'nowrap' }}>
+                    <span style={{ minWidth: 0 }}>
+                      <span className="res-cell-primary">{r.vehicle?.plateNumber} · <span className="res-code">{r.slot?.slotNumber}</span></span>
+                      <span className="res-cell-secondary">Left the bay at {formatTime(r.checkedOutAt)}</span>
+                    </span>
+                    <Button size="sm" variant="outline" isLoading={exitingId === r.id} onClick={() => confirmExit(r)}>Has left</Button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           <Card title="Parked now" subtitle={`${parked.length} vehicle${parked.length === 1 ? '' : 's'}`}>
             {parked.length === 0 ? (
               <p className="res-text-sm res-text-muted">Nobody is checked in right now.</p>
@@ -387,7 +440,11 @@ export const StaffCheckInPage = () => {
                   <li key={r.id} className="res-cluster res-cluster--between" style={{ flexWrap: 'nowrap' }}>
                     <span style={{ minWidth: 0 }}>
                       <span className="res-cell-primary"><span className="res-code">{r.slot?.slotNumber}</span> · {r.vehicle?.plateNumber}</span>
-                      <span className="res-cell-secondary">Until {formatTime(r.endTime)}</span>
+                      {r.status === 'overstay' ? (
+                        <span className="res-cell-secondary" style={{ color: 'var(--color-danger, #B91C1C)', fontWeight: 600 }}>Should have left at {formatTime(r.endTime)}</span>
+                      ) : (
+                        <span className="res-cell-secondary">Until {formatTime(r.endTime)}</span>
+                      )}
                     </span>
                     <Button size="sm" variant="outline" onClick={() => request(r, 'expired')} disabled={Boolean(busyId)}>Check out</Button>
                   </li>

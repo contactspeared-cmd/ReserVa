@@ -59,7 +59,7 @@ export const staffLookupQuerySchema = z.object({
  * fall back to their own assignment, and finally to the first zone so the staff
  * portal always works for them.
  */
-async function resolveScopeZone(req, res) {
+export async function resolveScopeZone(req, res) {
   if (req.user.role === 'staff') {
     if (!req.user.assignedZoneId) {
       res.status(400).json({
@@ -353,7 +353,7 @@ export async function lookupStaffReservation(req, res, next) {
       take: 10,
     });
 
-    const rank = { occupied: 0, reserved: 1 };
+    const rank = { overstay: 0, occupied: 0, reserved: 1 };
     reservations.sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2));
 
     res.json({ success: true, count: reservations.length, reservations, zone: zoneSummary(zone) });

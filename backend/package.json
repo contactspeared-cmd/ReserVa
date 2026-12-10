@@ -12,7 +12,8 @@
     "prisma:push": "prisma db push",
     "db:deploy": "prisma db push && node src/seed.js",
     "seed": "node src/seed.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "qa": "node scripts/qa-scenarios.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.4.1",

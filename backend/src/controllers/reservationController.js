@@ -3,7 +3,10 @@ import prisma from '../prisma.js';
 import { BUSINESS_RULES, ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { emitSlotUpdate, emitReservationChange } from '../services/socketService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
-import { haversineM } from '../utils/geo.js';
+import { haversineM, bearingDeg, compassWord } from '../utils/geo.js';
+import { verifyBayToken } from '../utils/bayToken.js';
+import { audit, actorName } from '../services/auditService.js';
+import { relocateReservation } from '../services/relocationService.js';
 import { changeReservationStatus, syncSlotStatus } from '../services/reservationStatusService.js';
 import { notifyUser } from '../services/notificationService.js';
 import { manilaDayRange, isIsoDate } from '../utils/time.js';
@@ -57,6 +60,114 @@ export const updateReservationStatusSchema = z.object({
   // Staff/admin can skip the check-in time rules (e.g. a driver arriving late); needs a reason.
   override: z.boolean().optional(),
 });
+
+export const checkInSchema = z.object({
+  bayToken: z.string().trim().max(120).optional(),
+  position: z
+    .object({
+      lat: z.number().min(-90).max(90),
+      lng: z.number().min(-180).max(180),
+      accuracy: z.number().nonnegative(),
+    })
+    .optional(),
+});
+
+/** A GPS fix worse than this can't place a driver at a bay. */
+const MAX_GPS_ERROR_M = 60;
+
+/**
+ * Proof that a driver checking themselves in is at their bay: a GPS fix near it
+ * and (unless switched off in Settings) the signed sticker posted on it.
+ * Returns the facts to store with the check-in, or throws with guidance.
+ */
+export function verifyPresence(slot, { position, bayToken } = {}) {
+  if (!position) {
+    throw new HttpError(400, 'Turn on location so we can confirm you’re at your bay, or ask the guard to check you in.', 'LOCATION_REQUIRED');
+  }
+  if (position.accuracy > MAX_GPS_ERROR_M) {
+    throw new HttpError(400, `Your location is only accurate to ${Math.round(position.accuracy)} m. Step into the open and try again, or ask the guard to check you in.`, 'LOCATION_INACCURATE');
+  }
+  let distanceM = null;
+  if (slot.latitude != null && slot.longitude != null) {
+    const bay = { lat: slot.latitude, lng: slot.longitude };
+    distanceM = haversineM(position, bay);
+    // Allow for GPS error, but never let a phone claiming a huge error through.
+    if (distanceM > BUSINESS_RULES.CHECKIN_RADIUS_M + Math.min(position.accuracy, 20)) {
+      throw new HttpError(
+        400,
+        `Bay ${slot.slotNumber} is about ${Math.round(distanceM)} m to the ${compassWord(bearingDeg(position, bay))}. Check in once you’ve parked there.`,
+        'TOO_FAR_FROM_BAY'
+      );
+    }
+  }
+  if (BUSINESS_RULES.REQUIRE_BAY_QR) {
+    if (!bayToken) throw new HttpError(400, 'Scan the sticker on your bay to check in.', 'BAY_QR_REQUIRED');
+    const scannedId = verifyBayToken(bayToken);
+    if (!scannedId) throw new HttpError(400, 'That isn’t a ReserVa bay sticker.', 'BAY_QR_INVALID');
+    if (scannedId !== slot.id) {
+      throw new HttpError(409, `That’s the sticker for a different bay. Yours is ${slot.slotNumber}.`, 'WRONG_BAY');
+    }
+  }
+  return {
+    method: BUSINESS_RULES.REQUIRE_BAY_QR ? 'self_geo_qr' : 'self_geo',
+    lat: position.lat,
+    lng: position.lng,
+    accuracyM: position.accuracy,
+    distanceM,
+  };
+}
+
+/** A driver arrived and someone else's car is in their bay: move them to another one. */
+export async function reportBayBlocked(req, res, next) {
+  try {
+    const reservationId = parsePositiveIntId(req.params.id);
+    const r = reservationId
+      ? await prisma.reservation.findFirst({
+          where: { id: reservationId, userId: req.user.id },
+          include: { slot: { include: { zone: true } } },
+        })
+      : null;
+    if (!r) throw new HttpError(404, 'Reservation not found or unauthorized.');
+    if (r.status !== 'reserved') throw new HttpError(400, 'Only a booking you haven’t checked in to can be moved.');
+    const grace = BUSINESS_RULES.GRACE_PERIOD_MINUTES * 60000;
+    const now = Date.now();
+    if (now < r.startTime.getTime() - grace || now > r.startTime.getTime() + grace) {
+      throw new HttpError(400, 'You can report a taken bay once check-in is open.');
+    }
+    const earlier = await prisma.auditLog.count({
+      where: { action: 'BAY_BLOCKED', entityType: 'reservation', entityId: r.id },
+    });
+    if (earlier >= 2) throw new HttpError(409, 'You’ve already been moved twice. Please ask the guard for help.');
+
+    await audit(req.user, 'BAY_BLOCKED', `${actorName(req.user)} reported a car in slot ${r.slot.slotNumber} (${r.slot.zone.name}) during their booking ${r.referenceCode}.`, {
+      entityType: 'reservation',
+      entityId: r.id,
+    });
+    const staff = await prisma.user.findMany({
+      where: { status: 'active', OR: [{ role: 'admin' }, { role: 'staff', assignedZoneId: r.slot.zoneId }] },
+      select: { id: true },
+    });
+    for (const u of staff) {
+      await notifyUser(u.id, {
+        type: 'bay_blocked',
+        title: 'Wrong car in a bay',
+        message: `A driver reports someone else is parked in slot ${r.slot.slotNumber} (${r.slot.zone.name}). Booking ${r.referenceCode}.`,
+        data: { reservationId: r.id, referenceCode: r.referenceCode },
+      });
+    }
+
+    const { outcome, slot } = await relocateReservation(r.id, {
+      reason: `Another car was in bay ${r.slot.slotNumber}.`,
+      cancelIfNone: false,
+    });
+    if (outcome !== 'moved') {
+      throw new HttpError(409, 'No other bay is free for your time. The guards have been told; please ask them for help.', 'NO_FREE_BAY');
+    }
+    res.json({ success: true, message: `Your new bay is ${slot.slotNumber} at ${slot.zone.name}.` });
+  } catch (err) {
+    next(err);
+  }
+}
 
 export const extendReservationSchema = z.object({
   extendMinutes: z
@@ -230,6 +341,22 @@ export async function createReservation(req, res, next) {
     }
 
     let slotSync = null;
+    if (BUSINESS_RULES.NO_SHOW_STRIKES > 0) {
+      const strikes = await prisma.reservation.findMany({
+        where: { userId, status: 'no_show', startTime: { gte: new Date(now.getTime() - 30 * 86400000) } },
+        orderBy: { startTime: 'desc' },
+        take: BUSINESS_RULES.NO_SHOW_STRIKES,
+        select: { startTime: true },
+      });
+      const until = strikes.length >= BUSINESS_RULES.NO_SHOW_STRIKES
+        ? new Date(strikes[0].startTime.getTime() + BUSINESS_RULES.NO_SHOW_COOLDOWN_DAYS * 86400000)
+        : null;
+      if (until && until > now) {
+        const day = until.toLocaleString('en-PH', { timeZone: MANILA_TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        throw new HttpError(403, `Booking is paused until ${day} because you missed ${strikes.length} bookings in the last 30 days. Cancel bookings you can’t use to avoid this.`, 'NO_SHOW_COOLDOWN');
+      }
+    }
+
     const reservation = await withReferenceCode('RES', (referenceCode) => prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM slots WHERE id = ${slotId} FOR UPDATE`;
@@ -480,31 +607,9 @@ export async function checkInReservation(req, res, next) {
     }
     // Time window (start − grace … start + grace) is enforced by changeReservationStatus.
 
-    // Optional location from the driver's device: confirm they are at the bay.
-    const { latitude, longitude, accuracyM } = req.body || {};
-    let checkIn = null;
-    if (Number.isFinite(latitude) && Number.isFinite(longitude) && reservation.slot.latitude != null) {
-      const distanceM = haversineM(
-        { lat: latitude, lng: longitude },
-        { lat: reservation.slot.latitude, lng: reservation.slot.longitude }
-      );
-      const allowedM = Math.max(75, Number(accuracyM) || 0);
-      if (distanceM > allowedM) {
-        res.status(400).json({
-          success: false,
-          code: 'TOO_FAR_FROM_BAY',
-          message: `You are about ${Math.round(distanceM)} m from bay ${reservation.slot.slotNumber}. Check in when you reach your parking slot.`,
-        });
-        return;
-      }
-      checkIn = {
-        method: 'self_geo',
-        lat: latitude,
-        lng: longitude,
-        accuracyM: Number.isFinite(accuracyM) ? accuracyM : null,
-        distanceM,
-      };
-    }
+    // Drivers must prove they are at the bay; an admin acting for someone else is trusted.
+    const onBehalf = isAdmin && reservation.userId !== req.user.id;
+    const checkIn = onBehalf ? null : verifyPresence(reservation.slot, req.body);
 
     const updated = await changeReservationStatus({
       reservationId,
@@ -554,7 +659,7 @@ export async function checkOutReservation(req, res, next) {
 
     res.json({
       success: true,
-      message: 'Checked out successfully. The parking slot is now available.',
+      message: 'Checked out. Show your exit pass at the gate if there is a guard.',
       reservation: updated,
     });
   } catch (err) {

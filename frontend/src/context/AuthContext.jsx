@@ -132,7 +132,14 @@ export const AuthProvider = ({ children }) => {
       api
         .getMe()
         .then((res) => setUser(res.user))
-        .catch(() => {});
+        .catch((err) => {
+          // The account itself is blocked (suspended): end the session.
+          if (err?.status === 403) {
+            localStorage.removeItem('reserva_token');
+            setToken(null);
+            setUser(null);
+          }
+        });
     };
     window.addEventListener('reserva:forbidden', onForbidden);
     return () => window.removeEventListener('reserva:forbidden', onForbidden);

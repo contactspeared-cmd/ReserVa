@@ -217,7 +217,6 @@ export async function createSlot(req, res, next) {
       entityId: slot.id,
     });
 
-    resyncBayPositionsSoon(slot.zoneId);
     res.status(201).json({ success: true, message: 'Slot created successfully.', slot });
   } catch (err) {
     next(err);

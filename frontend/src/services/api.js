@@ -47,7 +47,8 @@ async function request(endpoint, options = {}) {
       window.dispatchEvent(new CustomEvent('reserva:unauthorized', { detail: data }));
     }
     // Role/zone may have changed on the server: let the app re-sync the session.
-    if (response.status === 403 && localStorage.getItem('reserva_token')) {
+    // (Not for /auth/me itself: the re-sync calls it, so a suspended account would loop forever.)
+    if (response.status === 403 && localStorage.getItem('reserva_token') && !endpoint.startsWith('/auth/me')) {
       window.dispatchEvent(new CustomEvent('reserva:forbidden', { detail: data }));
     }
     throw new ApiError(data.message || `Request failed with status ${response.status}`, response.status, data);
@@ -142,11 +143,8 @@ export const api = {
   getMyReservations: () => request('/reservations/mine'),
   getReservation: (id) => request(`/reservations/${id}`),
   cancelReservation: (id) => request(`/reservations/${id}/cancel`, { method: 'PATCH' }),
-  checkInReservation: (id, coords) =>
-    request(`/reservations/${id}/check-in`, {
-      method: 'POST',
-      ...(coords ? { body: JSON.stringify(coords) } : {}),
-    }),
+  checkInReservation: (id, proof = {}) => request(`/reservations/${id}/check-in`, json('POST', proof)),
+  reportBayBlocked: (id) => request(`/reservations/${id}/bay-blocked`, { method: 'POST' }),
   checkOutReservation: (id) => request(`/reservations/${id}/check-out`, { method: 'POST' }),
   extendReservation: (id, extendMinutes) =>
     request(`/reservations/${id}/extend`, json('POST', { extendMinutes })),
@@ -201,6 +199,8 @@ export const api = {
   lookupStaffVehicle: (plate, scope) => request(`/staff/vehicles/lookup${toQuery({ ...scope, plate })}`),
   createWalkIn: (payload, scope) => request(`/staff/walk-ins${toQuery(scope)}`, json('POST', payload)),
   lookupStaffReservation: (q, scope) => request(`/staff/reservations/lookup${toQuery({ ...scope, q })}`),
+  getStaffLeaving: (scope) => request(`/staff/reservations/leaving${toQuery(scope)}`),
+  confirmStaffExit: (id, scope) => request(`/staff/reservations/${id}/exit${toQuery(scope)}`, { method: 'POST' }),
   scanStaffBay: (token) => request('/staff/bays/scan', json('POST', { token })),
   updateStaffReservationStatus: (id, status, scope, reason, opts = {}) =>
     request(

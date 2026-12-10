@@ -14,6 +14,8 @@ export const RULES = {
   dailyCutoffMinutes: 16 * 60,
   waitlistOfferMinutes: 20,
   maxVehiclesPerUser: 3,
+  checkInRadiusM: 30,
+  requireBayQr: true,
 };
 
 const listeners = new Set();

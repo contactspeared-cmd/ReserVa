@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
+import { ACTIVE_RESERVATION_STATUSES } from '../../constants/status';
 import { useAuth } from '../../context/AuthContext';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { Card } from '../../components/common/Card';
@@ -38,8 +39,8 @@ export const HomePage = () => {
       ]);
       const reservations = res.reservations || [];
       setData({
-        active: reservations.find((r) => ['reserved', 'occupied'].includes(r.status)) || null,
-        lastDone: reservations.find((r) => !['reserved', 'occupied'].includes(r.status)) || null,
+        active: reservations.find((r) => ACTIVE_RESERVATION_STATUSES.includes(r.status)) || null,
+        lastDone: reservations.find((r) => !ACTIVE_RESERVATION_STATUSES.includes(r.status)) || null,
         vehicles: vehicles.vehicles || [],
         zones: zones.zones || [],
         offers: (wait.preBookings || []).filter((p) => p.status === 'notified'),
@@ -122,7 +123,9 @@ export const HomePage = () => {
               </div>
               <div className="res-pass__foot">
                 <span className="res-text-sm">
-                  {a.status === 'occupied'
+                  {a.status === 'overstay'
+                    ? 'Your time is up. Check out when you leave.'
+                    : a.status === 'occupied'
                     ? `Parked. Ends ${formatCountdown(a.endTime)}.`
                     : new Date(a.startTime) > new Date()
                       ? `Starts ${formatCountdown(a.startTime)}.`

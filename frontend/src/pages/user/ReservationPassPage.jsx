@@ -13,7 +13,21 @@ import { QRCodeSvg } from '../../components/common/QRCodeSvg';
 import { ErrorState } from '../../components/common/EmptyState';
 import { Skeleton } from '../../components/common/Skeleton';
 import { getGoogleMapsDirectionsUrl, getGoogleMapsPinUrl } from '../../components/common/CarParkMap';
+import { CheckInDialog } from '../../components/booking/CheckInDialog';
+import { bayPoint, distanceM } from '../../utils/geo';
 import { formatCountdown, formatDay, formatDuration, formatTime, formatTimeRange, referenceOf, VEHICLE_TYPE_LABEL } from '../../utils/format';
+
+const CHECKED_OUT_BY = {
+  staff: 'by campus staff',
+  gate: 'at the gate',
+  auto: 'automatically, at the end of the day',
+};
+
+/** How long after freeing the bay the pass still works as an exit pass. */
+const EXIT_PASS_MINUTES = 30;
+
+/** Metres from the bay at which a parked driver has clearly driven off. */
+const LEFT_BAY_M = 200;
 
 const EXTEND_OPTIONS = [15, 30, 60, 120];
 
@@ -58,6 +72,9 @@ export const ReservationPassPage = () => {
   const [extendBy, setExtendBy] = useState(30);
   const [confirm, setConfirm] = useState(null); // 'cancel' | 'checkout'
 
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [seemsGone, setSeemsGone] = useState(false);
+
   const load = useCallback(async () => {
     try {
       setError(null);
@@ -71,6 +88,35 @@ export const ReservationPassPage = () => {
     load();
   }, [load]);
   useLiveRefresh(['reservation:changed'], load);
+
+  // Drivers forget to check out. When location is already allowed, notice a parked
+  // driver opening the app far from their bay. Never prompts for permission.
+  const parkedId = ['occupied', 'overstay'].includes(data?.reservation?.status) ? data.reservation.id : null;
+  const parkedBay = parkedId ? bayPoint(data.reservation.slot) : null;
+  const bayLat = parkedBay?.lat;
+  const bayLng = parkedBay?.lng;
+  useEffect(() => {
+    setSeemsGone(false);
+    if (!parkedId || bayLat == null || !navigator.permissions?.query || !navigator.geolocation) return undefined;
+    let cancelled = false;
+    navigator.permissions
+      .query({ name: 'geolocation' })
+      .then((p) => {
+        if (cancelled || p.state !== 'granted') return;
+        navigator.geolocation.getCurrentPosition(
+          ({ coords }) => {
+            const away = distanceM({ lat: coords.latitude, lng: coords.longitude }, { lat: bayLat, lng: bayLng });
+            if (!cancelled && coords.accuracy <= 100 && away > LEFT_BAY_M) setSeemsGone(true);
+          },
+          () => {},
+          { timeout: 10000, maximumAge: 60000 }
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [parkedId, bayLat, bayLng]);
 
   const run = async (key, fn, success) => {
     setBusy(key);
@@ -113,28 +159,10 @@ export const ReservationPassPage = () => {
   const directionsTarget = bayHasCoords ? r.slot : zone;
   const live = ['reserved', 'occupied', 'overstay'].includes(r.status);
 
-  // Check-in with the device location when the driver allows it, so the server
-  // can confirm they are actually at the bay (it falls back to a plain check-in).
-  const checkInWithLocation = async () => {
-    const coords = await new Promise((resolve) => {
-      if (!navigator.geolocation) {
-        resolve(null);
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        (pos) =>
-          resolve({
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracyM: pos.coords.accuracy,
-          }),
-        () => resolve(null),
-        { timeout: 8000, maximumAge: 30000 }
-      );
-    });
-
-    run('in', () => api.checkInReservation(r.id, coords), 'Checked in. Enjoy your day.');
-  };
+  // After freeing the bay, the same QR works as the exit pass for the gate guard.
+  const leaving =
+    r.status === 'expired' && r.checkedOutAt && !r.exitedAt && r.checkOutMethod !== 'auto' &&
+    now - new Date(r.checkedOutAt).getTime() < EXIT_PASS_MINUTES * 60000;
 
   let headline = null;
   if (r.status === 'reserved') {
@@ -178,7 +206,7 @@ export const ReservationPassPage = () => {
             <div className="res-dl__row"><dt>Vehicle</dt><dd className="res-code">{r.vehicle?.plateNumber}</dd></div>
             <div className="res-dl__row"><dt>Type</dt><dd>{VEHICLE_TYPE_LABEL[r.vehicle?.type]}</dd></div>
           </dl>
-          {live && (
+          {(live || leaving) && (
             <div className="res-pass__qr">
               <QRCodeSvg value={r.referenceCode} size={148} label={`QR code for booking ${r.referenceCode}`} />
               {r.status === 'reserved' && (
@@ -212,18 +240,49 @@ export const ReservationPassPage = () => {
         </div>
       </article>
 
+      {leaving && (
+        <Callout tone="success" title="Your bay is free. You can drive out now.">
+          If there’s a guard at the gate, show this pass so they can record that you’ve left.
+        </Callout>
+      )}
+      {seemsGone && (
+        <Callout
+          tone="warning"
+          title="Have you left?"
+          action={<Button size="sm" onClick={() => setConfirm('checkout')}>Check out</Button>}
+        >
+          You look far from bay {r.slot?.slotNumber}. If you took your vehicle, check out so someone else can park.
+        </Callout>
+      )}
+      {r.checkedOutAt && (
+        <section aria-label="Parking receipt">
+          <h2 className="res-section-title">Receipt</h2>
+          <dl className="res-dl">
+            {r.checkedInAt && <div className="res-dl__row"><dt>Parked</dt><dd>{formatTime(r.checkedInAt)}</dd></div>}
+            <div className="res-dl__row"><dt>Left the bay</dt><dd>{formatTime(r.checkedOutAt)} {CHECKED_OUT_BY[r.checkOutMethod] || ''}</dd></div>
+            {r.exitedAt && <div className="res-dl__row"><dt>Left the campus lot</dt><dd>{formatTime(r.exitedAt)}</dd></div>}
+            {r.checkedInAt && <div className="res-dl__row"><dt>Total stay</dt><dd>{formatDuration(r.checkedInAt, r.checkedOutAt)}</dd></div>}
+          </dl>
+        </section>
+      )}
+
       {headline && <Callout tone={r.status === 'reserved' && now > s.checkInCloses ? 'warning' : 'info'}>{headline}</Callout>}
 
       {live && (
         <div className="res-cluster">
           {s.canCheckIn && (
-            <Button icon="check" isLoading={busy === 'in'} onClick={checkInWithLocation}>
-              I’ve arrived, check me in
+            <Button icon="check" onClick={() => setCheckInOpen(true)}>
+              Check in
             </Button>
           )}
           {s.canCheckOut && (
             <Button icon="logout" onClick={() => setConfirm('checkout')}>
               Check out
+            </Button>
+          )}
+          {s.canCheckIn && (
+            <Button variant="outline" icon="warning" onClick={() => setConfirm('blocked')}>
+              Someone’s in my bay
             </Button>
           )}
           {s.canExtend && (
@@ -238,7 +297,7 @@ export const ReservationPassPage = () => {
           )}
           {bayHasCoords && (
             <a className="res-btn res-btn--ghost" href={getGoogleMapsPinUrl(r.slot)} target="_blank" rel="noopener noreferrer">
-              Show my bay
+              {s.canCheckOut ? 'Find my car' : 'Show my bay'}
             </a>
           )}
           {s.canCancel && (
@@ -298,11 +357,30 @@ export const ReservationPassPage = () => {
       <ConfirmModal
         isOpen={confirm === 'checkout'}
         onClose={() => setConfirm(null)}
-        onConfirm={() => run('checkout', () => api.checkOutReservation(r.id), 'Checked out. Thanks for parking with ReserVa.')}
+        onConfirm={() => run('checkout', () => api.checkOutReservation(r.id), 'Checked out. Drive safely.')}
         isLoading={busy === 'checkout'}
         title="Check out now?"
-        message="Only check out once your vehicle has left the slot. It becomes free for the next driver straight away."
+        message={`Do this as you drive out of bay ${r.slot?.slotNumber}. It becomes free for the next driver straight away, and your pass becomes your exit pass for the gate.`}
         confirmLabel="Check out"
+      />
+      <ConfirmModal
+        isOpen={confirm === 'blocked'}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => run('blocked', () => api.reportBayBlocked(r.id), 'You have a new bay. The guards have been told about the other car.')}
+        isLoading={busy === 'blocked'}
+        title="Is another car in your bay?"
+        message={`We’ll move you to the nearest free bay and tell the guards about the car in ${r.slot?.slotNumber}.`}
+        confirmLabel="Find me another bay"
+      />
+      <CheckInDialog
+        reservation={r}
+        isOpen={checkInOpen && s.canCheckIn}
+        onClose={() => setCheckInOpen(false)}
+        onDone={async () => {
+          setCheckInOpen(false);
+          toast.success('Checked in. Enjoy your day.');
+          await load();
+        }}
       />
     </div>
   );
