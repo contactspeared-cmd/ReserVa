@@ -6,6 +6,7 @@ import { parsePositiveIntId } from '../middleware/validate.js';
 import { changeReservationStatus } from '../services/reservationStatusService.js';
 import { notifyUser } from '../services/notificationService.js';
 import { manilaDayRange, isIsoDate } from '../utils/time.js';
+import { overlapWhere } from '../utils/overlap.js';
 
 export const adminReservationsQuerySchema = z.object({
   status: z.enum(['all', 'reserved', 'occupied', 'expired', 'cancelled', 'no_show']).optional(),
@@ -193,7 +194,7 @@ export async function createReservation(req, res, next) {
       return;
     }
 
-    const slot = await prisma.slot.findUnique({
+    const slot = await prisma.slot.findFirst({
       where: { id: slotId },
       include: { zone: true },
     });
@@ -258,14 +259,7 @@ export async function createReservation(req, res, next) {
       }
 
       const conflict = await tx.reservation.findFirst({
-        where: {
-          slotId,
-          status: { in: ['reserved', 'occupied'] },
-          AND: [
-            { startTime: { lt: endTime } },
-            { endTime: { gt: startTime } },
-          ],
-        },
+        where: { slotId, status: { in: ['reserved', 'occupied'] }, ...overlapWhere(startTime, endTime) },
       });
 
       if (conflict) {

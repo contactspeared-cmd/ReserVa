@@ -10,7 +10,7 @@
   "scripts": {
     "start": "npm --prefix backend start",
     "seed": "npm --prefix backend run seed",
-    "test": "npm --prefix backend test && npm --prefix frontend run test && npm --prefix frontend run build",
+    "test": "npm --prefix backend test && npm --prefix frontend run lint && npm --prefix frontend run test && npm --prefix frontend run build",
     "dev": "concurrently -n \"backend,frontend\" -c \"blue,green\" \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",

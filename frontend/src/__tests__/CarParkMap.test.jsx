@@ -5,14 +5,25 @@ import { MemoryRouter } from 'react-router-dom';
 import { CarParkMap, CAMPUS_COORDINATES } from '../components/common/CarParkMap';
 
 const setMapMock = vi.fn();
-const polygonMock = vi.fn().mockImplementation(() => ({
-  setMap: setMapMock,
-  addListener: vi.fn(),
-}));
+
+let createdPolygons = [];
+const polygonMock = vi.fn().mockImplementation((options) => {
+  const instance = {
+    options,
+    listeners: {},
+    setMap: setMapMock,
+    addListener: (event, cb) => {
+      instance.listeners[event] = cb;
+    },
+  };
+  createdPolygons.push(instance);
+  return instance;
+});
 
 let createdMarkers = [];
 
 const setOptionsMock = vi.fn();
+const fitBoundsMock = vi.fn();
 
 const createMockGoogleMaps = () => ({
   Map: vi.fn().mockImplementation(() => ({
@@ -21,6 +32,9 @@ const createMockGoogleMaps = () => ({
     panTo: vi.fn(),
     setZoom: vi.fn(),
     setTilt: vi.fn(),
+    fitBounds: fitBoundsMock,
+    addListener: vi.fn(),
+    getZoom: () => 17,
   })),
   Polygon: polygonMock,
   Marker: vi.fn().mockImplementation((options) => {
@@ -56,7 +70,6 @@ vi.mock('../services/api', async (importOriginal) => {
 });
 
 import { loadGoogleMaps } from '../utils/googleMapsLoader';
-import { api } from '../services/api';
 
 const sampleZones = [
   {
@@ -108,6 +121,7 @@ describe('CarParkMap Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     createdMarkers = [];
+    createdPolygons = [];
     loadGoogleMaps.mockResolvedValue(createMockGoogleMaps());
   });
 
@@ -115,11 +129,13 @@ describe('CarParkMap Component', () => {
     const onSelectCampus = vi.fn();
 
     render(
-      <CarParkMap
-        slots={sampleSlots}
-        zones={sampleZones}
-        onSelectCampus={onSelectCampus}
-      />
+      <MemoryRouter>
+        <CarParkMap
+          slots={sampleSlots}
+          zones={sampleZones}
+          onSelectCampus={onSelectCampus}
+        />
+      </MemoryRouter>
     );
 
     await waitFor(() => {
@@ -128,7 +144,18 @@ describe('CarParkMap Component', () => {
       expect(campusMarkers).toHaveLength(2);
     });
 
-    expect(polygonMock).not.toHaveBeenCalled();
+    expect(polygonMock).toHaveBeenCalled();
+    const bay = createdPolygons[0];
+    expect(bay.options.paths).toHaveLength(4);
+    expect(bay.options.strokeColor).toBe('#15803D');
+    expect(bay.options.fillColor).toBe('#16A34A');
+
+    // Clicking a bay opens its booking modal.
+    bay.listeners.click();
+    expect(await screen.findByText('Slot A1-01')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /book this slot/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
     expect(screen.queryByTestId('slots-availability-overlay')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /3D/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Hybrid/i })).not.toBeInTheDocument();
@@ -162,7 +189,11 @@ describe('CarParkMap Component', () => {
       { ...sampleZones[1], latitude: undefined, longitude: undefined },
     ];
 
-    render(<CarParkMap slots={sampleSlots} zones={zonesWithoutCoords} />);
+    render(
+      <MemoryRouter>
+        <CarParkMap slots={sampleSlots} zones={zonesWithoutCoords} />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       const campusMarkers = createdMarkers.filter((m) => m.options.clickable);

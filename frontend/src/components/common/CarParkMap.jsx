@@ -1,6 +1,21 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
+import { Modal } from './Modal';
+import { Badge } from './Badge';
+import { Button } from './Button';
 import { loadGoogleMaps } from '../../utils/googleMapsLoader';
+import { campusKey, placeZoneSlots, placementBounds } from './parkingLayout';
+
+/** Below this zoom the campus pins show; at or above it the bays take over. */
+const BAY_ZOOM = 19;
+
+export const SLOT_STATUS_STYLE = {
+  available: { fill: '#16A34A', stroke: '#15803D', label: 'Available' },
+  reserved: { fill: '#A6192E', stroke: '#7A1020', label: 'Reserved' },
+  occupied: { fill: '#52525B', stroke: '#3F3F46', label: 'Occupied' },
+  maintenance: { fill: '#F59E0B', stroke: '#B45309', label: 'Maintenance' },
+};
 
 export const CAMPUS_COORDINATES = {
   A: { lat: 6.912794, lng: 122.060675 },
@@ -8,7 +23,7 @@ export const CAMPUS_COORDINATES = {
 };
 
 function isCampusBZone(zone) {
-  return zone.id === 2 || /\bcampus\s*b\b|\bzone\s*b\b/i.test(zone.name);
+  return campusKey(zone) === 'B';
 }
 
 export function getZoneCoordinates(zone) {
@@ -39,14 +54,28 @@ export const CarParkMap = ({
   const mapInstanceRef = useRef(null);
   const markersRef = useRef([]);
   const landmarkMarkersRef = useRef([]);
+  const slotOverlaysRef = useRef([]);
+  const navigate = useNavigate();
 
   const [activeCampusId, setActiveCampusId] = useState(() => {
     return zones.length > 0 ? zones[0].id : 1;
   });
 
+  const [selectedSlot, setSelectedSlot] = useState(null);
   const [showLandmarks, setShowLandmarks] = useState(true);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(null);
+  const [zoom, setZoomLevel] = useState(17);
+
+  // Every zone's bays, placed on the traced lots (computed once per data change).
+  const placementsByZone = useMemo(() => {
+    const map = new Map();
+    zones.forEach((zone) => {
+      const zoneSlots = slots.filter((s) => s.zoneId === zone.id);
+      map.set(zone.id, placeZoneSlots(zone, zoneSlots, getZoneCoordinates(zone)));
+    });
+    return map;
+  }, [zones, slots]);
 
   useEffect(() => {
     if (zones.length > 0 && !zones.some((z) => z.id === activeCampusId)) {
@@ -82,6 +111,11 @@ export const CarParkMap = ({
     landmarkMarkersRef.current = [];
   };
 
+  const clearSlotOverlays = () => {
+    slotOverlaysRef.current.forEach((polygon) => polygon.setMap(null));
+    slotOverlaysRef.current = [];
+  };
+
   useEffect(() => {
     let isCancelled = false;
 
@@ -97,14 +131,15 @@ export const CarParkMap = ({
             zoom: zones.length > 1 ? 17 : 18,
             maxZoom: 21,
             minZoom: 15,
-            mapTypeId: 'roadmap',
+            mapTypeId: 'hybrid',
             mapTypeControl: false,
-            streetViewControl: false,
+            streetViewControl: true,
             fullscreenControl: true,
             zoomControl: true,
             tilt: 0,
           });
           mapInstanceRef.current = map;
+          map.addListener?.('zoom_changed', () => setZoomLevel(map.getZoom?.() ?? 17));
           setMapReady(true);
         }
       })
@@ -123,6 +158,7 @@ export const CarParkMap = ({
     return () => {
       clearMarkers();
       clearLandmarkMarkers();
+      clearSlotOverlays();
       mapInstanceRef.current = null;
       mapsApiRef.current = null;
     };
@@ -191,6 +227,7 @@ export const CarParkMap = ({
       const marker = new maps.Marker({
         position,
         map,
+        visible: zoom < BAY_ZOOM,
         clickable: true,
         title: `${zone.name} (${availableCount}/${totalCount} available) - Click to book`,
         zIndex: isActive ? 3 : 2,
@@ -211,21 +248,84 @@ export const CarParkMap = ({
       });
 
       marker.addListener('click', () => {
-        setActiveCampusId(zone.id);
+        focusZone(zone);
         onSelectCampus?.(zone);
       });
 
       markersRef.current.push(marker);
     });
-  }, [zones, slots, activeCampusId, mapReady, onSelectCampus]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zones, slots, activeCampusId, mapReady, onSelectCampus, zoom]);
 
-  const handleFocusCampus = (zone) => {
+  // Draw an outlined parking bay for every slot, on the lots traced from the
+  // satellite imagery, coloured by status so the map matches the legend.
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const maps = mapsApiRef.current;
+    if (!map || !maps || !mapReady) return;
+
+    clearSlotOverlays();
+
+    const placements = [...placementsByZone.values()].flat();
+
+    placements.forEach(({ slot, path }) => {
+      const statusKey = (slot.status || 'available').toLowerCase();
+      const style = SLOT_STATUS_STYLE[statusKey] || SLOT_STATUS_STYLE.available;
+
+      const polygon = new maps.Polygon({
+        paths: path,
+        strokeColor: style.stroke,
+        strokeOpacity: 1,
+        strokeWeight: 2,
+        fillColor: style.fill,
+        fillOpacity: 0.45,
+        map,
+        clickable: true,
+        zIndex: 5,
+      });
+
+      polygon.addListener('click', () => setSelectedSlot(slot));
+      slotOverlaysRef.current.push(polygon);
+    });
+  }, [placementsByZone, mapReady]);
+
+  /** Selects a campus and zooms the map so all of its bays fill the view. */
+  function focusZone(zone) {
     setActiveCampusId(zone.id);
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.panTo(getZoneCoordinates(zone));
-      mapInstanceRef.current.setZoom(18);
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const bounds = placementBounds(placementsByZone.get(zone.id) || []);
+    if (bounds && map.fitBounds) {
+      map.fitBounds(bounds, 48);
+      // Never stop short of the zoom where bays are big enough to tap.
+      mapsApiRef.current?.event?.addListenerOnce?.(map, 'idle', () => {
+        if ((map.getZoom?.() ?? BAY_ZOOM) < BAY_ZOOM) map.setZoom(BAY_ZOOM);
+      });
+    } else {
+      map.panTo(getZoneCoordinates(zone));
+      map.setZoom(BAY_ZOOM);
     }
-  };
+  }
+  const handleFocusCampus = focusZone;
+
+  // Open on the first campus's bays rather than a zoomed-out overview.
+  const initialFocusDone = useRef(false);
+  useEffect(() => {
+    if (!mapReady || initialFocusDone.current || zones.length === 0) return;
+    const zone = zones.find((z) => z.id === activeCampusId) || zones[0];
+    if (!(placementsByZone.get(zone.id) || []).length) return;
+    initialFocusDone.current = true;
+    // Fit once the map has laid itself out; fitting earlier is ignored.
+    const event = mapsApiRef.current?.event;
+    if (event?.addListenerOnce) {
+      event.addListenerOnce(mapInstanceRef.current, 'idle', () => focusZone(zone));
+    } else {
+      focusZone(zone);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, placementsByZone]);
+
+  const activeZone = zones.find((z) => z.id === activeCampusId);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
@@ -302,6 +402,11 @@ export const CarParkMap = ({
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+          {activeZone && (
+            <Button variant="outline" size="sm" icon="info" onClick={() => navigate(`/zones/${activeZone.id}`)}>
+              Zone details
+            </Button>
+          )}
           <button
             type="button"
             onClick={() => setShowLandmarks((prev) => !prev)}
@@ -392,9 +497,106 @@ export const CarParkMap = ({
           }}
         >
           <Icon name="map" size={14} />
-          <span>Click a campus pin (A or B) to book a parking slot</span>
+          <span>Click a parking bay outline to view or book that slot</span>
+        </div>
+
+        <div
+          aria-label="Map legend"
+          style={{
+            position: 'absolute',
+            right: '16px',
+            bottom: '16px',
+            zIndex: 10,
+            background: 'rgba(255, 255, 255, 0.94)',
+            backdropFilter: 'blur(8px)',
+            borderRadius: '10px',
+            padding: '8px 12px',
+            border: '1px solid var(--color-border)',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.14)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '10px',
+            fontSize: '11px',
+            fontWeight: 600,
+            color: 'var(--color-text)',
+          }}
+        >
+          {Object.entries(SLOT_STATUS_STYLE).map(([key, style]) => (
+            <span key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span
+                style={{
+                  width: '14px',
+                  height: '8px',
+                  borderRadius: '2px',
+                  border: `2px solid ${style.stroke}`,
+                  background: `${style.fill}4D`,
+                  display: 'inline-block',
+                }}
+              />
+              {style.label}
+            </span>
+          ))}
         </div>
       </div>
+
+      <Modal
+        isOpen={!!selectedSlot}
+        onClose={() => setSelectedSlot(null)}
+        title={selectedSlot ? `Slot ${selectedSlot.slotNumber}` : ''}
+        subtitle={selectedSlot ? zones.find((z) => z.id === selectedSlot.zoneId)?.name || 'Campus parking' : ''}
+        maxWidth="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setSelectedSlot(null)}>
+              Close
+            </Button>
+            {selectedSlot &&
+              ((selectedSlot.status || '').toLowerCase() === 'available' ? (
+                <Button
+                  variant="primary"
+                  icon="ticket"
+                  onClick={() => navigate(`/reserve?zoneId=${selectedSlot.zoneId}&slotId=${selectedSlot.id}`)}
+                >
+                  Book this slot
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  icon="bell"
+                  onClick={() => navigate(`/reserve?zoneId=${selectedSlot.zoneId}`)}
+                >
+                  Join the waitlist
+                </Button>
+              ))}
+          </>
+        }
+      >
+        {selectedSlot && (
+          <div className="res-stack res-stack--sm">
+            <div className="res-cluster res-cluster--between">
+              <span className="res-text-muted">Status</span>
+              <Badge status={selectedSlot.status} />
+            </div>
+            <div className="res-cluster res-cluster--between">
+              <span className="res-text-muted">Vehicle type</span>
+              <span style={{ textTransform: 'capitalize', fontWeight: 600 }}>
+                {selectedSlot.vehicleType === 'pwd' ? 'Car (PWD)' : selectedSlot.vehicleType}
+              </span>
+            </div>
+            <div className="res-cluster res-cluster--between">
+              <span className="res-text-muted">Campus zone</span>
+              <span style={{ fontWeight: 600 }}>
+                {zones.find((z) => z.id === selectedSlot.zoneId)?.name || '—'}
+              </span>
+            </div>
+            <p className="res-text-sm res-text-muted" style={{ margin: 0 }}>
+              {(selectedSlot.status || '').toLowerCase() === 'available'
+                ? 'Availability is for right now. The booking page checks your exact date and time.'
+                : 'This bay is not free right now. You can pre-book the next available slot from the booking page.'}
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

@@ -6,7 +6,8 @@ export function isOriginAllowed(origin, allowedOriginEnv) {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const isLocalhost = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  // Any localhost origin is allowed for local development only.
+  const isLocalhost = process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   return configuredOrigins.includes(origin) || isLocalhost;
 }
 

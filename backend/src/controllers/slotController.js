@@ -136,6 +136,7 @@ export async function getSlotsAvailability(_req, res, next) {
         name: true,
         capacity: true,
         slots: {
+          where: { archivedAt: null },
           select: { status: true },
         },
       },
@@ -177,8 +178,19 @@ export async function createSlot(req, res, next) {
     const existing = await prisma.slot.findUnique({
       where: { zoneId_slotNumber: { zoneId, slotNumber } },
     });
-    if (existing) {
+    if (existing && !existing.archivedAt) {
       res.status(409).json({ success: false, message: `Slot ${slotNumber} already exists in this zone.` });
+      return;
+    }
+    if (existing) {
+      // Re-adding a removed slot restores it (and its history) instead of failing.
+      const restored = await prisma.slot.update({
+        where: { id: existing.id },
+        data: { archivedAt: null, status: status || 'available', vehicleType, ...(layoutRow && { layoutRow }), ...(layoutCol && { layoutCol }) },
+      });
+      emitSlotUpdate(restored.id, restored.status, restored.zoneId);
+      await audit(req.user, 'SLOT_RESTORED', `${actorName(req.user)} restored slot ${restored.slotNumber} (zone #${zoneId}).`, { entityType: 'slot', entityId: restored.id });
+      res.status(201).json({ success: true, message: `Slot ${restored.slotNumber} restored.`, slot: restored });
       return;
     }
 
@@ -225,7 +237,7 @@ export async function bulkCreateSlots(req, res, next) {
       });
     }
 
-    const zone = await prisma.zone.findUnique({ where: { id: zoneId } });
+    const zone = await prisma.zone.findFirst({ where: { id: zoneId } });
     if (!zone) {
       res.status(404).json({ success: false, message: 'Zone not found.' });
       return;
@@ -236,6 +248,12 @@ export async function bulkCreateSlots(req, res, next) {
       skipDuplicates: true,
     });
 
+    // Bring back any archived slots in this range.
+    const restored = await prisma.slot.updateMany({
+      where: { zoneId, slotNumber: { in: slotsToInsert.map((s) => s.slotNumber) }, archivedAt: { not: null } },
+      data: { archivedAt: null, status: 'available', vehicleType },
+    });
+    result.count += restored.count;
     const skipped = slotsToInsert.length - result.count;
     await audit(
       req.user,
@@ -265,7 +283,7 @@ export async function updateSlot(req, res, next) {
     }
     const { slotNumber, vehicleType, status, layoutRow, layoutCol } = req.body;
 
-    const slot = await prisma.slot.findUnique({ where: { id: slotId } });
+    const slot = await prisma.slot.findFirst({ where: { id: slotId } });
     if (!slot) {
       res.status(404).json({ success: false, message: 'Slot not found.' });
       return;
@@ -357,20 +375,28 @@ export async function deleteSlot(req, res, next) {
       return;
     }
 
-    const slot = await prisma.slot.findUnique({ where: { id: slotId }, include: { zone: { select: { name: true } } } });
+    const slot = await prisma.slot.findFirst({ where: { id: slotId }, include: { zone: { select: { name: true } } } });
     if (!slot) {
       res.status(404).json({ success: false, message: 'Slot not found.' });
       return;
     }
 
-    await prisma.slot.delete({ where: { id: slotId } });
+    // Slots with booking history are archived so past bookings keep their slot.
+    const hasHistory = await prisma.reservation.count({ where: { slotId } });
+    if (hasHistory) {
+      await prisma.slot.update({ where: { id: slotId }, data: { archivedAt: new Date(), status: 'maintenance' } });
+    } else {
+      await prisma.slot.delete({ where: { id: slotId } });
+    }
     emitSlotUpdate(slotId, 'deleted', slot.zoneId);
-    await audit(req.user, 'SLOT_DELETED', `${actorName(req.user)} deleted slot ${slot.slotNumber} from ${slot.zone.name}.`, {
-      entityType: 'slot',
-      entityId: slotId,
-    });
+    await audit(
+      req.user,
+      hasHistory ? 'SLOT_ARCHIVED' : 'SLOT_DELETED',
+      `${actorName(req.user)} ${hasHistory ? 'archived' : 'deleted'} slot ${slot.slotNumber} from ${slot.zone.name}.`,
+      { entityType: 'slot', entityId: slotId }
+    );
 
-    res.json({ success: true, message: `Slot ${slot.slotNumber} deleted.` });
+    res.json({ success: true, archived: Boolean(hasHistory), message: `Slot ${slot.slotNumber} removed.${hasHistory ? ' Its past bookings are kept.' : ''}` });
   } catch (err) {
     next(err);
   }

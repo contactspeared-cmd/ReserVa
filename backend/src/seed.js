@@ -4,6 +4,14 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
+  // Deploys run this on every release, so never wipe a database that is in use.
+  const force = process.argv.includes('--force');
+  const existing = await prisma.zone.count();
+  if (existing > 0 && !force) {
+    console.log(`Seed skipped: ${existing} zone(s) already exist. Run "npm run seed -- --force" to reset campus data (deletes all reservations).`);
+    return;
+  }
+
   await prisma.auditLog.deleteMany({});
   await prisma.reservation.deleteMany({});
   await prisma.slot.deleteMany({});

@@ -52,7 +52,7 @@ function withStats(zone) {
 export async function getZones(_req, res, next) {
   try {
     const zones = await prisma.zone.findMany({
-      include: { slots: { select: { status: true, vehicleType: true } } },
+      include: { slots: { where: { archivedAt: null }, select: { status: true, vehicleType: true } } },
       orderBy: { id: 'asc' },
     });
 
@@ -70,9 +70,9 @@ export async function getZoneById(req, res, next) {
       return;
     }
 
-    const zone = await prisma.zone.findUnique({
+    const zone = await prisma.zone.findFirst({
       where: { id: zoneId },
-      include: { slots: { orderBy: { slotNumber: 'asc' } } },
+      include: { slots: { where: { archivedAt: null }, orderBy: { slotNumber: 'asc' } } },
     });
 
     if (!zone) {
@@ -109,7 +109,7 @@ export async function updateZone(req, res, next) {
       return;
     }
 
-    const existing = await prisma.zone.findUnique({ where: { id: zoneId } });
+    const existing = await prisma.zone.findFirst({ where: { id: zoneId } });
     if (!existing) {
       res.status(404).json({ success: false, message: 'Zone not found.' });
       return;
@@ -142,7 +142,7 @@ export async function deleteZone(req, res, next) {
       return;
     }
 
-    const zone = await prisma.zone.findUnique({ where: { id: zoneId } });
+    const zone = await prisma.zone.findFirst({ where: { id: zoneId } });
     if (!zone) {
       res.status(404).json({ success: false, message: 'Zone not found.' });
       return;
@@ -163,15 +163,35 @@ export async function deleteZone(req, res, next) {
       return;
     }
 
-    await prisma.zone.delete({ where: { id: zoneId } });
+    // Keep booking history: zones that were ever booked are archived, not erased.
+    const hasHistory = await prisma.reservation.count({ where: { slot: { zoneId } } });
+    if (hasHistory) {
+      const now = new Date();
+      await prisma.$transaction([
+        prisma.slot.updateMany({ where: { zoneId }, data: { archivedAt: now } }),
+        prisma.zone.update({ where: { id: zoneId }, data: { archivedAt: now, status: 'closed' } }),
+        prisma.user.updateMany({ where: { assignedZoneId: zoneId }, data: { assignedZoneId: null } }),
+        prisma.preBooking.updateMany({ where: { zoneId, status: { in: ['waiting', 'notified'] } }, data: { status: 'cancelled' } }),
+      ]);
+    } else {
+      await prisma.zone.delete({ where: { id: zoneId } });
+    }
     emitSlotUpdate(null, 'zone_deleted', zoneId);
 
-    await audit(req.user, 'ZONE_DELETED', `${actorName(req.user)} deleted zone ${zone.name} and its slots.`, {
-      entityType: 'zone',
-      entityId: zoneId,
-    });
+    await audit(
+      req.user,
+      hasHistory ? 'ZONE_ARCHIVED' : 'ZONE_DELETED',
+      `${actorName(req.user)} ${hasHistory ? 'archived' : 'deleted'} zone ${zone.name} and its slots.`,
+      { entityType: 'zone', entityId: zoneId }
+    );
 
-    res.json({ success: true, message: `${zone.name} and its slots were deleted.` });
+    res.json({
+      success: true,
+      archived: Boolean(hasHistory),
+      message: hasHistory
+        ? `${zone.name} was removed. Its ${hasHistory} past booking${hasHistory === 1 ? '' : 's'} stay in reports and history.`
+        : `${zone.name} and its slots were deleted.`,
+    });
   } catch (err) {
     next(err);
   }

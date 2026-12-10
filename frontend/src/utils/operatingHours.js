@@ -1,6 +1,9 @@
+import { RULES } from './rules';
+
 export const DEFAULT_OPERATING_HOURS = { open: '05:30', close: '21:00' };
 
 // Reservations are capped at 4:00 PM (16:00) and never overnight
+/** @deprecated read RULES.dailyCutoffMinutes; kept for the default value. */
 export const RESERVATION_CLOSE_CAP_MINUTES = 16 * 60;
 
 export function parseOperatingHours(hoursStr) {
@@ -37,7 +40,7 @@ export function formatTimeLabel(timeStr) {
  */
 export function getStartTimeRange({ operatingHours, selectedDate, todayIso, durationHours, now = new Date() }) {
   const openMin = timeToMinutes(operatingHours.open);
-  const closeMin = Math.min(timeToMinutes(operatingHours.close), RESERVATION_CLOSE_CAP_MINUTES);
+  const closeMin = Math.min(timeToMinutes(operatingHours.close), RULES.dailyCutoffMinutes);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const isToday = selectedDate === todayIso;
 
@@ -53,7 +56,7 @@ export function getStartTimeRange({ operatingHours, selectedDate, todayIso, dura
  */
 export function getDefaultStartTime(operatingHours = DEFAULT_OPERATING_HOURS, now = new Date()) {
   const openMin = timeToMinutes(operatingHours.open);
-  const closeMin = Math.min(timeToMinutes(operatingHours.close), RESERVATION_CLOSE_CAP_MINUTES);
+  const closeMin = Math.min(timeToMinutes(operatingHours.close), RULES.dailyCutoffMinutes);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const earliest = Math.max(openMin, Math.ceil((nowMin + 1) / 15) * 15);
   const fallback = Math.max(openMin, closeMin - 60);

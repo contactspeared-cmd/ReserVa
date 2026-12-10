@@ -1,6 +1,7 @@
 import prisma from '../prisma.js';
 import { emitNotification } from './socketService.js';
 import { BUSINESS_RULES } from '../config/constants.js';
+import { overlapWhere } from '../utils/overlap.js';
 
 /**
  * A vehicle can park in a slot when the slot's vehicle type matches.
@@ -19,7 +20,7 @@ async function hasConflictingReservation(slotId, startTime, endTime) {
     where: {
       slotId,
       status: { in: ['reserved', 'occupied'] },
-      AND: [{ startTime: { lt: endTime } }, { endTime: { gt: startTime } }],
+      ...overlapWhere(startTime, endTime),
     },
   });
   return Boolean(conflict);
@@ -69,7 +70,7 @@ async function createOffer(preBooking, slot) {
  * Called whenever a slot becomes available again (cancel, expiry, checkout).
  */
 export async function offerWaitlistForSlot(slotId) {
-  const slot = await prisma.slot.findUnique({
+  const slot = await prisma.slot.findFirst({
     where: { id: slotId },
     include: { zone: true },
   });

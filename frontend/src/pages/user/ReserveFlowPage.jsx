@@ -14,6 +14,7 @@ import { SlotGridCell } from '../../components/common/SlotGridCell';
 import { Badge } from '../../components/common/Badge';
 import { formatDay, formatTimeRange, referenceOf, VEHICLE_TYPE_LABEL } from '../../utils/format';
 import { formatTimeLabel } from '../../utils/operatingHours';
+import { useRules } from '../../utils/rules';
 
 const STEPS = ['Zone', 'Vehicle and time', 'Slot', 'Confirm'];
 
@@ -55,6 +56,7 @@ export const ReserveFlowPage = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const [params] = useSearchParams();
+  const rules = useRules();
   const flow = useBookingFlow({ initialZoneId: params.get('zoneId'), initialSlotId: params.get('slotId') });
   const [step, setStep] = useState(params.get('zoneId') ? 1 : 0);
   const [busy, setBusy] = useState(false);
@@ -249,6 +251,8 @@ export const ReserveFlowPage = () => {
                 onStartTimeChange={flow.setStartTime}
                 onDurationChange={flow.setDurationHours}
                 operatingHours={flow.operatingHours}
+                maxDaysAhead={rules.maxDaysAhead}
+                maxDurationHours={rules.maxDurationHours}
               />
             </section>
           )}
@@ -323,7 +327,7 @@ export const ReserveFlowPage = () => {
                 ))}
               </dl>
               <Callout tone="info">
-                Arrive and check in within 15 minutes of {formatTimeLabel(flow.startTime)}, or the slot is released and the booking is marked as a no-show.
+                Arrive and check in within {rules.gracePeriodMinutes} minutes of {formatTimeLabel(flow.startTime)}, or the slot is released and the booking is marked as a no-show.
               </Callout>
             </section>
           )}

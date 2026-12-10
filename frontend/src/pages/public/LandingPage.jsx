@@ -4,16 +4,18 @@ import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { PublicShell } from '../../components/layout/PublicShell';
 import { homeFor } from '../auth/LoginPage';
+import { useRules } from '../../utils/rules';
 
-const STEPS = [
+const steps = (r) => [
   { title: 'Register your vehicle', body: 'Add your plate and upload the OR/CR. Campus security checks it, usually within a working day.' },
-  { title: 'Reserve a slot', body: 'Pick a zone, a time up to three days ahead and a slot that fits your car or motorcycle.' },
-  { title: 'Show your pass', body: 'Arrive within 15 minutes of your start, scan in at the gate and check out when you leave.' },
+  { title: 'Reserve a slot', body: `Pick a zone, a time up to ${r.maxDaysAhead} days ahead and a slot that fits your car or motorcycle.` },
+  { title: 'Show your pass', body: `Arrive within ${r.gracePeriodMinutes} minutes of your start, scan in at the gate and check out when you leave.` },
 ];
 
 export const LandingPage = () => {
   const { user, isLoading } = useAuth();
   const [zones, setZones] = useState(null);
+  const rules = useRules();
 
   useEffect(() => {
     api.getZones().then((res) => setZones(res.zones || [])).catch(() => setZones([]));
@@ -61,7 +63,7 @@ export const LandingPage = () => {
       <section className="res-stack" aria-labelledby="how-heading" style={{ marginTop: 'var(--space-16)' }}>
         <h2 id="how-heading" className="res-page-header__title" style={{ fontSize: 'var(--font-size-lg)' }}>How it works</h2>
         <ol className="res-landing__steps">
-          {STEPS.map((s, i) => (
+          {steps(rules).map((s, i) => (
             <li key={s.title}>
               <span className="res-landing__step-num" aria-hidden="true">{i + 1}</span>
               <h3 className="res-section-title">{s.title}</h3>

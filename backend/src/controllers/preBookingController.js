@@ -71,7 +71,7 @@ export async function createPreBooking(req, res, next) {
 
     let zone = null;
     if (zoneId) {
-      zone = await prisma.zone.findUnique({ where: { id: zoneId } });
+      zone = await prisma.zone.findFirst({ where: { id: zoneId } });
       if (!zone) {
         res.status(404).json({ success: false, message: 'Preferred parking zone not found.' });
         return;

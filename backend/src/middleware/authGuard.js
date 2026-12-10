@@ -1,7 +1,24 @@
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import prisma from '../prisma.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'wmsu_reserva_jwt_super_secret_dev_key_2026';
+/**
+ * Production must set JWT_SECRET (server.js refuses to boot otherwise). In
+ * development and tests a random per-process secret is used instead of a
+ * shared hard-coded one, so a leaked default can never sign real tokens.
+ */
+function resolveSecret() {
+  const configured = process.env.JWT_SECRET;
+  if (configured && configured.length >= 32) return configured;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET must be set to 32+ characters in production.');
+  }
+  if (configured) return configured;
+  console.warn('[Auth] JWT_SECRET is not set; using a temporary secret. Sessions end when the server restarts.');
+  return crypto.randomBytes(48).toString('hex');
+}
+
+const JWT_SECRET = resolveSecret();
 
 export function verifyToken(token) {
   return jwt.verify(token, JWT_SECRET);
