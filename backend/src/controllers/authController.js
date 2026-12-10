@@ -1,7 +1,9 @@
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import prisma from '../prisma.js';
 import { signToken } from '../middleware/authGuard.js';
+import { sendMail } from '../services/mailService.js';
 
 const SUFFIX_VALUES = ['', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
 
@@ -174,7 +176,11 @@ export async function login(req, res, next) {
     }
 
     if (user.status === 'suspended') {
-      res.status(403).json({ success: false, message: 'Your account has been suspended by the administrator.' });
+      res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_SUSPENDED',
+        message: `Your account is suspended${user.suspendedReason ? `: ${user.suspendedReason}` : ''}. Contact the campus parking office.`,
+      });
       return;
     }
 
@@ -336,13 +342,115 @@ export async function changePassword(req, res, next) {
     }
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
-    await prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id: userId },
-      data: { passwordHash },
+      data: { passwordHash, passwordChangedAt: new Date() },
     });
 
-    res.json({ success: true, message: 'Password changed successfully.' });
+    // Other devices are signed out; this one gets a fresh session.
+    res.json({ success: true, message: 'Password changed. Other devices have been signed out.', token: signToken(updated) });
   } catch (err) {
     next(err);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Password reset
+// ---------------------------------------------------------------------------
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Please enter a valid email address'),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().min(20, 'This reset link is invalid.'),
+    password: strongPasswordSchema,
+    confirmPassword: z.string().optional(),
+  })
+  .refine((d) => d.confirmPassword === undefined || d.confirmPassword === d.password, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
+const RESET_TTL_MINUTES = 30;
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+export async function forgotPassword(req, res, next) {
+  try {
+    const email = req.body.email.toLowerCase();
+    const generic = {
+      success: true,
+      message: 'If an account uses that email, a reset link is on its way. It expires in 30 minutes.',
+    };
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user || user.status === 'suspended') {
+      res.json(generic);
+      return;
+    }
+
+    // One live link at a time.
+    await prisma.passwordResetToken.updateMany({
+      where: { userId: user.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+
+    const token = crypto.randomBytes(32).toString('base64url');
+    await prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: hashToken(token),
+        expiresAt: new Date(Date.now() + RESET_TTL_MINUTES * 60 * 1000),
+      },
+    });
+
+    const origin = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',')[0].trim();
+    const link = `${origin}/reset-password?token=${encodeURIComponent(token)}`;
+    await sendMail({
+      to: user.email,
+      subject: 'Reset your ReserVa password',
+      text: `Hi ${user.firstName || user.fullName},\n\nUse this link to choose a new ReserVa password. It expires in ${RESET_TTL_MINUTES} minutes and works once:\n${link}\n\nIf you didn't ask for this, you can ignore this email; your password stays the same.\n\nWMSU ReserVa`,
+      html: `<p>Hi ${escapeHtml(user.firstName || user.fullName)},</p><p>Use this link to choose a new ReserVa password. It expires in ${RESET_TTL_MINUTES} minutes and works once:</p><p><a href="${link}">Reset my password</a></p><p>If you didn't ask for this, you can ignore this email; your password stays the same.</p><p>WMSU ReserVa</p>`,
+    });
+
+    res.json(generic);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function resetPassword(req, res, next) {
+  try {
+    const { token, password } = req.body;
+    const record = await prisma.passwordResetToken.findUnique({
+      where: { tokenHash: hashToken(token) },
+      include: { user: true },
+    });
+
+    if (!record || record.usedAt || record.expiresAt < new Date() || record.user.status === 'suspended') {
+      res.status(400).json({
+        success: false,
+        code: 'RESET_LINK_INVALID',
+        message: 'This reset link has expired or was already used. Request a new one.',
+      });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: record.userId },
+        data: { passwordHash, passwordChangedAt: new Date() },
+      }),
+      prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+    ]);
+
+    res.json({ success: true, message: 'Password updated. Sign in with your new password.' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+function escapeHtml(s = '') {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }

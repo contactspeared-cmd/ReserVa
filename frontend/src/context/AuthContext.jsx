@@ -93,6 +93,23 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  // Replace the stored session token (e.g. after a password change).
+  const setSessionToken = (nextToken) => {
+    localStorage.setItem('reserva_token', nextToken);
+    setToken(nextToken);
+  };
+
+  // The API reports a session the server rejects (expired, password changed, suspended).
+  useEffect(() => {
+    const onUnauthorized = () => {
+      localStorage.removeItem('reserva_token');
+      setToken(null);
+      setUser(null);
+    };
+    window.addEventListener('reserva:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('reserva:unauthorized', onUnauthorized);
+  }, []);
+
   const refreshUser = async () => {
     try {
       const res = await api.getMe();
@@ -115,6 +132,7 @@ export const AuthProvider = ({ children }) => {
         register,
         logout,
         refreshUser,
+        setSessionToken,
         socket,
         socketConnected,
       }}

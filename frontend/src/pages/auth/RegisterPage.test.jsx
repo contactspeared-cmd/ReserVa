@@ -145,7 +145,7 @@ describe('RegisterPage', () => {
       });
     });
     expect(mockNavigate).toHaveBeenCalledWith('/login', {
-      state: { message: 'Account created successfully! Please sign in with your new account.' },
+      state: { message: 'Account created. Sign in with your new password.' },
     });
   });
 });

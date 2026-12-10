@@ -754,3 +754,37 @@ export async function updateReservationStatusAdmin(req, res, next) {
     next(err);
   }
 }
+
+/** A single reservation for its owner (or staff/admin), used by the digital pass page. */
+export async function getReservationById(req, res, next) {
+  try {
+    const reservationId = parsePositiveIntId(req.params.id);
+    if (!reservationId) {
+      res.status(400).json({ success: false, message: 'Invalid reservation ID.' });
+      return;
+    }
+    const privileged = ['admin', 'staff'].includes(req.user.role);
+    const reservation = await prisma.reservation.findFirst({
+      where: privileged ? { id: reservationId } : { id: reservationId, userId: req.user.id },
+      include: {
+        slot: { include: { zone: true } },
+        vehicle: { select: { id: true, plateNumber: true, type: true, make: true, model: true, color: true } },
+        user: { select: { id: true, fullName: true, email: true } },
+      },
+    });
+    if (!reservation || (req.user.role === 'staff' && reservation.slot.zoneId !== req.user.assignedZoneId)) {
+      res.status(404).json({ success: false, message: 'Reservation not found.' });
+      return;
+    }
+    res.json({
+      success: true,
+      reservation,
+      rules: {
+        gracePeriodMinutes: BUSINESS_RULES.GRACE_PERIOD_MINUTES,
+        maxDurationHours: BUSINESS_RULES.MAX_DURATION_HOURS,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}

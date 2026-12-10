@@ -331,7 +331,7 @@ export const CarParkMap = ({
         style={{
           position: 'relative',
           width: '100%',
-          height: '620px',
+          height: 'clamp(280px, 48vh, 440px)',
           borderRadius: 'var(--radius-card)',
           overflow: 'hidden',
           border: '1px solid var(--color-border)',

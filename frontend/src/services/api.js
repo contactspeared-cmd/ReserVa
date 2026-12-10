@@ -42,6 +42,10 @@ async function request(endpoint, options = {}) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
+    // A stored session the server no longer accepts: let the app sign out.
+    if (response.status === 401 && localStorage.getItem('reserva_token') && !endpoint.startsWith('/auth/login')) {
+      window.dispatchEvent(new CustomEvent('reserva:unauthorized', { detail: data }));
+    }
     throw new ApiError(data.message || `Request failed with status ${response.status}`, response.status, data);
   }
 
@@ -88,6 +92,9 @@ export const api = {
   getMe: () => request('/auth/me'),
   updateMe: (payload) => request('/auth/me', json('PATCH', payload)),
   logout: () => request('/auth/logout', { method: 'POST' }),
+  forgotPassword: (email) => request('/auth/forgot-password', json('POST', { email })),
+  resetPassword: (token, password, confirmPassword) =>
+    request('/auth/reset-password', json('POST', { token, password, confirmPassword })),
   changePassword: (currentPassword, newPassword) =>
     request('/auth/change-password', json('POST', { currentPassword, newPassword })),
 
@@ -127,6 +134,7 @@ export const api = {
   // Reservations (owner)
   createReservation: (payload) => request('/reservations', json('POST', payload)),
   getMyReservations: () => request('/reservations/mine'),
+  getReservation: (id) => request(`/reservations/${id}`),
   cancelReservation: (id) => request(`/reservations/${id}/cancel`, { method: 'PATCH' }),
   checkInReservation: (id) => request(`/reservations/${id}/check-in`, { method: 'POST' }),
   checkOutReservation: (id) => request(`/reservations/${id}/check-out`, { method: 'POST' }),
@@ -142,6 +150,8 @@ export const api = {
   getNotifications: (params) => request(`/notifications${toQuery(params)}`),
   markNotificationRead: (id) => request(`/notifications/${id}/read`, { method: 'PATCH' }),
   markAllNotificationsRead: () => request('/notifications/read-all', { method: 'PATCH' }),
+  deleteNotification: (id) => request(`/notifications/${id}`, { method: 'DELETE' }),
+  clearReadNotifications: () => request('/notifications/read', { method: 'DELETE' }),
 
   // Admin reservations
   getAdminReservations: (params) => request(`/admin/reservations${toQuery(params)}`),

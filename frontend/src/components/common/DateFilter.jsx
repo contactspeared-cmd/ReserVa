@@ -74,24 +74,24 @@ export const DateFilter = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: '170px' }}>
+    <div className="res-cluster">
+      <div className="res-field" style={{ minWidth: 170 }}>
         <select
           className="res-select-field"
           aria-label={ariaLabel}
           value={value.preset}
           onChange={(e) => handlePresetChange(e.target.value)}
         >
-          <option value="all">All Time</option>
+          <option value="all">Any time</option>
           <option value="today">Today</option>
-          <option value="past-week">Past Week</option>
-          <option value="past-month">Past Month</option>
-          <option value="this-month">This Month</option>
-          <option value="this-year">This Year</option>
-          <option value="month">Selected Month</option>
-          <option value="year">Selected Year</option>
+          <option value="past-week">Past 7 days</option>
+          <option value="past-month">Past 30 days</option>
+          <option value="this-month">This month</option>
+          <option value="this-year">This year</option>
+          <option value="month">Pick a month</option>
+          <option value="year">Pick a year</option>
         </select>
-        <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
+        <div className="res-field__icon res-field__icon--right">
           <Icon name="chevronDown" size={16} />
         </div>
       </div>
@@ -108,7 +108,7 @@ export const DateFilter = ({
       )}
 
       {value.preset === 'year' && (
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: '120px' }}>
+        <div className="res-field" style={{ minWidth: 120 }}>
           <select
             className="res-select-field"
             aria-label={yearAriaLabel}
@@ -121,7 +121,7 @@ export const DateFilter = ({
               </option>
             ))}
           </select>
-          <div style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: 'var(--color-text-muted)', display: 'flex' }}>
+          <div className="res-field__icon res-field__icon--right">
             <Icon name="chevronDown" size={16} />
           </div>
         </div>

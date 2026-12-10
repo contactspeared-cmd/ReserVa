@@ -135,7 +135,7 @@ describe('DateTimePicker label associations', () => {
     );
 
     expect(screen.getByLabelText('Date')).toBeInTheDocument();
-    expect(screen.getByLabelText('Start Time')).toBeInTheDocument();
+    expect(screen.getByLabelText('Start time')).toBeInTheDocument();
     expect(screen.getByLabelText('Duration')).toBeInTheDocument();
   });
 });

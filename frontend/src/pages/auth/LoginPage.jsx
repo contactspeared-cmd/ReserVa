@@ -1,103 +1,86 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Logo } from '../../components/common/Logo';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
+import { Icon } from '../../components/common/Icon';
+import { AuthShell } from '../../components/layout/AuthShell';
+
+export function homeFor(user) {
+  if (user?.role === 'admin') return '/admin';
+  if (user?.role === 'staff') return '/staff';
+  return '/home';
+}
 
 export const LoginPage = () => {
-  const { login } = useAuth();
+  const { login, user, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const successMessage = location.state?.message;
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  const from = location.state?.from?.pathname ? `${location.state.from.pathname}${location.state.from.search || ''}` : null;
+  const notice = location.state?.message;
+
+  if (!authLoading && user) return <Navigate to={from || homeFor(user)} replace />;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!email.trim() || !password) {
+      setError('Enter your WMSU email and password.');
+      return;
+    }
     setError(null);
     setIsLoading(true);
     try {
-      const user = await login(email, password);
-      if (user.role === 'admin') {
-        navigate('/admin');
-      } else if (user.role === 'staff') {
-        navigate('/staff');
-      } else {
-        navigate('/zones');
-      }
+      const signedIn = await login(email.trim(), password);
+      navigate(from || homeFor(signedIn), { replace: true });
     } catch (err) {
-      setError(err.message || 'Failed to log in. Please check your credentials.');
+      setError(err.message || 'Sign-in failed. Check your email and password.');
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="res-auth-page">
-      <div className="res-auth-page__panel">
-        <div className="res-auth-page__brand">
-          <div className="res-auth-page__logo">
-            <Logo size="lg" />
-          </div>
-          <h1 className="res-auth-page__title">Sign In</h1>
-          <p className="res-auth-page__subtitle">
-            Western Mindanao State University · Campus Parking Reservation
-          </p>
+    <AuthShell
+      title="Sign in"
+      subtitle="Use your @wmsu.edu.ph account."
+      footer={
+        <>
+          New to ReserVa?{' '}
+          <Link to="/register" className="res-auth-page__link">
+            Create an account
+          </Link>
+        </>
+      }
+    >
+      {notice && !error && (
+        <div className="res-auth-alert res-auth-alert--success" role="status">
+          <Icon name="check" size={16} />
+          {notice}
         </div>
-
-        <div className="res-card">
-          {successMessage && (
-            <div className="res-auth-alert res-auth-alert--success" role="status">
-              {successMessage}
-            </div>
-          )}
-          {error && (
-            <div className="res-auth-alert" role="alert">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit}>
-            <Input
-              label="WMSU Email Address"
-              type="email"
-              placeholder="e.g. juan.delacruz@wmsu.edu.ph"
-              leftIcon="user"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <Input
-              label="Password"
-              type="password"
-              placeholder="••••••••"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              isLoading={isLoading}
-              style={{ width: '100%', marginTop: '8px' }}
-            >
-              Sign In to ReserVa
-            </Button>
-          </form>
-
-          <p className="res-auth-page__footer">
-            Don't have an account?{' '}
-            <Link to="/register" className="res-auth-page__link">
-              Register here
-            </Link>
-          </p>
+      )}
+      {error && (
+        <div className="res-auth-alert" role="alert">
+          <Icon name="warning" size={16} />
+          {error}
         </div>
-      </div>
-    </div>
+      )}
+      <form onSubmit={handleSubmit} noValidate>
+        <Input label="WMSU email" type="email" autoComplete="email" placeholder="name@wmsu.edu.ph" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <p style={{ textAlign: 'right', marginTop: 'calc(var(--space-2) * -1)', marginBottom: 'var(--space-5)' }}>
+          <Link to="/forgot-password" className="res-auth-page__link res-text-sm">
+            Forgot your password?
+          </Link>
+        </p>
+        <Button type="submit" size="lg" fullWidth isLoading={isLoading} loadingText="Signing in">
+          Sign in
+        </Button>
+      </form>
+    </AuthShell>
   );
 };

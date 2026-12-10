@@ -1356,3 +1356,29 @@ a.res-stat:hover {
     font-size: var(--font-size-lg);
   }
 }
+
+/* Date / time / duration picker */
+.res-datetime__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3);
+}
+
+/* Password requirement checklist */
+.res-checklist {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 4px var(--space-3);
+  margin: calc(var(--space-2) * -1) 0 var(--space-4);
+  list-style: none;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+.res-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.res-checklist__item--ok {
+  color: var(--color-success);
+}
