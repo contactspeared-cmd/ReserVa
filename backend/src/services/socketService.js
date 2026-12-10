@@ -13,7 +13,7 @@ export function initSocket(server, allowedOrigin) {
     },
   });
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const authToken = socket.handshake.auth?.token;
     const headerAuth = socket.handshake.headers?.authorization;
     const token =
@@ -28,7 +28,14 @@ export function initSocket(server, allowedOrigin) {
     }
 
     try {
-      const user = verifyToken(token);
+      const { id } = verifyToken(token);
+      // The token remembers the role from sign-in; someone made staff since then
+      // would otherwise get no live updates until they signed in again.
+      const user = await prisma.user.findUnique({
+        where: { id },
+        select: { id: true, role: true, status: true, assignedZoneId: true },
+      });
+      if (!user || user.status === 'suspended') return next(new Error('Account unavailable'));
       socket.data.user = user;
       return next();
     } catch {
@@ -36,7 +43,7 @@ export function initSocket(server, allowedOrigin) {
     }
   });
 
-  io.on('connection', async (socket) => {
+  io.on('connection', (socket) => {
     const user = socket.data.user;
     if (user?.id) {
       socket.join(`user:${user.id}`);
@@ -60,15 +67,7 @@ export function initSocket(server, allowedOrigin) {
 
     // Staff receive reservation events for their assigned zone.
     if (user?.id && user.role === 'staff') {
-      try {
-        const dbUser = await prisma.user.findUnique({
-          where: { id: user.id },
-          select: { assignedZoneId: true },
-        });
-        if (dbUser?.assignedZoneId) socket.join(`zone:${dbUser.assignedZoneId}`);
-      } catch {
-        // Room membership is best-effort.
-      }
+      if (user.assignedZoneId) socket.join(`zone:${user.assignedZoneId}`);
     }
   });
 
@@ -91,6 +90,17 @@ export function closeSocket() {
       resolve();
     });
   });
+}
+
+/**
+ * An account's role, zone or status changed: tell its open pages, then make them
+ * reconnect so they join the right rooms.
+ */
+export function refreshUserSockets(userId) {
+  if (!io) return;
+  const room = io.in(`user:${userId}`);
+  room.emit('account:updated');
+  setTimeout(() => io?.in(`user:${userId}`).disconnectSockets(true), 250);
 }
 
 /** Slot status is public (anyone can browse availability), so it is broadcast. */
@@ -116,6 +126,7 @@ export function emitReservationChange(action, info = {}) {
       status: info.status ?? action,
       slotId: info.slotId ?? null,
       zoneId: info.zoneId ?? null,
+      ...(info.slotNumber ? { slotNumber: info.slotNumber } : {}),
       ...(info.reason ? { reason: info.reason } : {}),
     },
     timestamp: new Date().toISOString(),

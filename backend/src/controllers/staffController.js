@@ -40,7 +40,7 @@ export const staffSlotsQuerySchema = z.object({
 
 export const staffReservationsQuerySchema = z.object({
   zoneId: z.coerce.number().int().positive().optional(),
-  status: z.enum(['all', 'reserved', 'occupied', 'overstay', 'expired', 'cancelled', 'no_show']).default('all'),
+  status: z.enum(['all', 'active', 'reserved', 'occupied', 'overstay', 'expired', 'cancelled', 'no_show']).default('all'),
   search: z.string().trim().max(100).default(''),
   date: z.string().refine((v) => v === '' || isIsoDate(v), 'date must be YYYY-MM-DD').default(''),
   page: z.coerce.number().int().positive().default(1),
@@ -293,7 +293,7 @@ export async function updateStaffSlot(req, res, next) {
 }
 
 const staffReservationInclude = {
-  user: { select: { id: true, fullName: true, email: true, phone: true } },
+  user: { select: { id: true, fullName: true, email: true, phone: true, memberType: true, idNumber: true, college: true } },
   vehicle: { select: { id: true, plateNumber: true, model: true, color: true, type: true } },
   slot: { select: { id: true, slotNumber: true, vehicleType: true } },
 };
@@ -356,7 +356,21 @@ export async function lookupStaffReservation(req, res, next) {
     const rank = { overstay: 0, occupied: 0, reserved: 1 };
     reservations.sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2));
 
-    res.json({ success: true, count: reservations.length, reservations, zone: zoneSummary(zone) });
+    // A valid pass for another zone isn't "not found": say where it belongs (nothing personal).
+    const other = reservations.length
+      ? null
+      : await prisma.reservation.findFirst({
+          where: { referenceCode: { equals: term, mode: 'insensitive' } },
+          select: { slot: { select: { zone: { select: { id: true, name: true } } } } },
+        });
+
+    res.json({
+      success: true,
+      count: reservations.length,
+      reservations,
+      zone: zoneSummary(zone),
+      elsewhere: other ? other.slot.zone : null,
+    });
   } catch (err) {
     next(err);
   }

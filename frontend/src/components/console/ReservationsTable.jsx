@@ -22,7 +22,7 @@ export function reservationActions(status) {
  * Reservation list shared by the admin and staff consoles.
  * onAction(row, nextStatus) is called for lifecycle buttons.
  */
-export function ReservationsTable({ rows, isLoading, onAction, showZone = false, busyId, empty, sort, onSortChange }) {
+export function ReservationsTable({ rows, isLoading, onAction, onView, showZone = false, busyId, empty, sort, onSortChange }) {
   const columns = [
     {
       key: 'reference',
@@ -32,7 +32,13 @@ export function ReservationsTable({ rows, isLoading, onAction, showZone = false,
       render: (r) => (
         <div>
           <span className="res-code res-code--accent">{referenceOf(r)}</span>
-          <span className="res-cell-primary">{r.user?.fullName || '—'}</span>
+          {onView ? (
+            <button type="button" className="res-link-button res-cell-primary" style={{ display: 'block' }} onClick={() => onView(r)}>
+              {r.user?.fullName || 'View booking'}
+            </button>
+          ) : (
+            <span className="res-cell-primary">{r.user?.fullName || '—'}</span>
+          )}
           <span className="res-cell-secondary">{r.user?.email}</span>
         </div>
       ),

@@ -39,7 +39,7 @@ export const STAFF_NAV = [
     title: 'My zone',
     items: [
       { to: '/staff/check-in', label: 'Check-in desk', icon: 'qr' },
-      { to: '/staff/reservations', label: 'Reservations', icon: 'ticket' },
+      { to: '/staff/reservations', label: 'Bookings', icon: 'users' },
       { to: '/staff/slots', label: 'Slots', icon: 'car' },
       { to: '/staff/zone', label: 'Zone settings', icon: 'settings' },
     ],

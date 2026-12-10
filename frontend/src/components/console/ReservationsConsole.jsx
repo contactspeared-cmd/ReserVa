@@ -7,10 +7,12 @@ import { EmptyState, ErrorState } from '../common/EmptyState';
 import { ReservationsTable } from './ReservationsTable';
 import { useReservationActions } from './useReservationActions';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { BookingDetails } from './BookingDetails';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { toCampusDateString } from '../../utils/format';
 
 const STATUS_TABS = [
+  { id: 'active', label: 'Current and upcoming' },
   { id: 'all', label: 'All' },
   { id: 'reserved', label: 'Upcoming' },
   { id: 'occupied', label: 'Parked' },
@@ -29,14 +31,15 @@ const PAGE_SIZE = 25;
  * - zones: optional list for a zone filter (admin)
  * - scopeKey: changes force a reload (staff zone switch)
  */
-export function ReservationsConsole({ fetchPage, perform, zones, showZone = false, scopeKey, onFiltersChange, defaultDate = '' }) {
-  const [status, setStatus] = useState('all');
+export function ReservationsConsole({ fetchPage, perform, zones, showZone = false, scopeKey, onFiltersChange, defaultDate = '', defaultStatus = 'all', defaultSort = { key: 'startTime', dir: 'desc' } }) {
+  const [status, setStatus] = useState(defaultStatus);
+  const [viewing, setViewing] = useState(null);
   const [zoneId, setZoneId] = useState('all');
   const [date, setDate] = useState(defaultDate);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search.trim(), 350);
   const [page, setPage] = useState(1);
-  const [sort, setSort] = useState({ key: 'startTime', dir: 'desc' });
+  const [sort, setSort] = useState(defaultSort);
 
   const [rows, setRows] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
@@ -91,9 +94,9 @@ export function ReservationsConsole({ fetchPage, perform, zones, showZone = fals
 
   const { request, busyId, dialog } = useReservationActions({ perform, onDone: () => load({ quiet: true }) });
 
-  const hasFilters = status !== 'all' || zoneId !== 'all' || date || debouncedSearch;
+  const hasFilters = status !== defaultStatus || zoneId !== 'all' || date || debouncedSearch;
   const clearFilters = () => {
-    setStatus('all');
+    setStatus(defaultStatus);
     setZoneId('all');
     setDate('');
     setSearch('');
@@ -141,6 +144,7 @@ export function ReservationsConsole({ fetchPage, perform, zones, showZone = fals
             isLoading={isLoading}
             showZone={showZone}
             onAction={request}
+            onView={setViewing}
             busyId={busyId}
             sort={sort}
             onSortChange={(next) => setSort(next || { key: 'createdAt', dir: 'desc' })}
@@ -165,6 +169,7 @@ export function ReservationsConsole({ fetchPage, perform, zones, showZone = fals
         </>
       )}
 
+      <BookingDetails reservation={viewing} onClose={() => setViewing(null)} />
       {dialog}
     </div>
   );

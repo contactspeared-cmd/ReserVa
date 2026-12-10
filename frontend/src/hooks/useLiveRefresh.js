@@ -11,6 +11,19 @@ export function useLiveRefresh(events, refresh, { delay = 400, enabled = true } 
   refreshRef.current = refresh;
   const key = events.join('|');
 
+  // Safety net when the live connection is down or an event was missed: refresh on
+  // returning to the page, and every minute while it's on screen.
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const refreshIfVisible = () => document.visibilityState === 'visible' && refreshRef.current?.();
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    const poll = setInterval(refreshIfVisible, 60000);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+      clearInterval(poll);
+    };
+  }, [enabled]);
+
   useEffect(() => {
     if (!socket || !enabled) return undefined;
     let timer = null;

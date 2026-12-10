@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRules } from '../../utils/rules';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useStaffScope } from '../../context/StaffScopeContext';
 import { useToast } from '../../context/ToastContext';
@@ -16,6 +16,7 @@ import { Callout } from '../../components/common/Callout';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { EmptyState } from '../../components/common/EmptyState';
 import { SkeletonRows } from '../../components/common/Skeleton';
+import { parseScan } from '../../utils/qr';
 import { QrScanner } from '../../components/console/QrScanner';
 import { reservationActions } from '../../components/console/ReservationsTable';
 import { useReservationActions } from '../../components/console/useReservationActions';
@@ -238,6 +239,10 @@ export const StaffCheckInPage = () => {
   const [params, setParams] = useSearchParams();
   const toast = useToast();
   const inputRef = useRef(null);
+  const resultsRef = useRef(null);
+  const [later, setLater] = useState([]);
+  const [listError, setListError] = useState(null);
+  const [elsewhere, setElsewhere] = useState(null);
   const lastQuery = useRef('');
 
   const loadLists = useCallback(async () => {
@@ -245,17 +250,21 @@ export const StaffCheckInPage = () => {
     try {
       const today = toCampusDateString();
       const [due, here, late, out] = await Promise.all([
-        api.getStaffReservations({ ...scope, status: 'reserved', date: today, sort: 'startTime', dir: 'asc', pageSize: 50 }),
+        api.getStaffReservations({ ...scope, status: 'reserved', sort: 'startTime', dir: 'asc', pageSize: 50 }),
         api.getStaffReservations({ ...scope, status: 'occupied', sort: 'startTime', dir: 'asc', pageSize: 50 }),
         api.getStaffReservations({ ...scope, status: 'overstay', sort: 'startTime', dir: 'asc', pageSize: 50 }),
         api.getStaffLeaving(scope),
       ]);
-      setArrivals(due.reservations);
+      const isToday = (r) => toCampusDateString(r.startTime) <= today;
+      setArrivals(due.reservations.filter(isToday));
+      setLater(due.reservations.filter((r) => !isToday(r)));
+      setListError(null);
       // Cars past their time come first: the next driver may be waiting.
       setParked([...late.reservations, ...here.reservations]);
       setLeaving(out.reservations);
-    } catch {
+    } catch (err) {
       setArrivals([]);
+      setListError(err.message);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, zoneId]);
@@ -270,6 +279,9 @@ export const StaffCheckInPage = () => {
       try {
         const res = await api.lookupStaffReservation(q, scope);
         setResults(res.reservations);
+        setElsewhere(res.elsewhere || null);
+        // On a phone the result is below the fold.
+        requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
       } catch (err) {
         setSearchError(err.message);
         setResults(null);
@@ -297,11 +309,17 @@ export const StaffCheckInPage = () => {
     onDone: refreshAll,
   });
 
-  // Opened from an alert: ?q=<reference>&zone=<id>
+  // Opened from an alert (?q=<reference>&zone=<id>) or a QR code (?q= or ?bay=)
   const asked = params.get('q');
+  const askedBay = params.get('bay');
   const askedZone = Number(params.get('zone')) || null;
   useEffect(() => {
-    if (!asked || !ready) return;
+    if (!ready || !(asked || askedBay)) return;
+    if (askedBay) {
+      setParams({}, { replace: true });
+      onScan(askedBay);
+      return;
+    }
     if (isAdmin && askedZone && askedZone !== zoneId) {
       setZoneId(askedZone);
       return;
@@ -310,7 +328,7 @@ export const StaffCheckInPage = () => {
     lookup(asked);
     setParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asked, askedZone, ready, zoneId, lookup]);
+  }, [asked, askedBay, askedZone, ready, zoneId, lookup]);
 
   // The car is at the gate: checks it out if the driver forgot, and records that it left.
   const confirmExit = async (r, sure = false) => {
@@ -334,14 +352,15 @@ export const StaffCheckInPage = () => {
 
   const onScan = async (text) => {
     setScanning(false);
-    const scanned = String(text || '').trim();
+    const { bay, q: scanned } = parseScan(text);
 
     // Bay stickers carry a signed token; everything else is a pass reference.
-    if (scanned.startsWith('RVBAY1.')) {
+    if (bay) {
       setBayError(null);
       setBayResult(null);
+      setResults(null);
       try {
-        setBayResult(await api.scanStaffBay(scanned));
+        setBayResult(await api.scanStaffBay(bay));
       } catch (err) {
         setBayError(err.message);
       }
@@ -391,6 +410,8 @@ export const StaffCheckInPage = () => {
             )}
           </Card>
 
+          <div ref={resultsRef} />
+          {listError && <Callout tone="danger" title="Couldn’t load your zone’s bookings">{listError}</Callout>}
           {searchError && <Callout tone="danger">{searchError}</Callout>}
           {bayError && <Callout tone="danger">{bayError}</Callout>}
           {bayResult && (
@@ -407,7 +428,22 @@ export const StaffCheckInPage = () => {
               )}
             </Card>
           )}
-          {results && results.length === 0 && (
+          {results && results.length === 0 && elsewhere && (
+            <Callout
+              tone="warning"
+              title={`This booking is for ${elsewhere.name}`}
+              action={
+                isAdmin ? (
+                  <Button size="sm" variant="outline" onClick={() => setParams({ q: lastQuery.current, zone: String(elsewhere.id) })}>
+                    Switch to it
+                  </Button>
+                ) : undefined
+              }
+            >
+              {isAdmin ? 'You’re viewing a different zone.' : 'Send the driver to that zone. Its staff can check them in.'}
+            </Callout>
+          )}
+          {results && results.length === 0 && !elsewhere && (
             <EmptyState
               bordered
               icon="search"
@@ -437,7 +473,7 @@ export const StaffCheckInPage = () => {
                 {arrivals.map((r) => (
                   <li key={r.id} className="res-cluster res-cluster--between" style={{ flexWrap: 'nowrap' }}>
                     <button type="button" className="res-notice__body" onClick={() => { setQuery(r.referenceCode); setResults([r]); lastQuery.current = r.referenceCode; }}>
-                      <span className="res-cell-primary"><span className="res-code">{r.slot?.slotNumber}</span> · {r.vehicle?.plateNumber}</span>
+                      <span className="res-cell-primary"><span className="res-code">{r.slot?.slotNumber}</span> · {r.vehicle?.plateNumber} · {r.user?.fullName}</span>
                       <span className="res-cell-secondary">{formatTime(r.startTime)} · {formatCountdown(r.startTime)}</span>
                     </button>
                     <Button size="sm" onClick={() => request(r, 'occupied')} disabled={Boolean(busyId)}>Check in</Button>
@@ -461,6 +497,22 @@ export const StaffCheckInPage = () => {
               </ul>
             </Card>
           )}
+          {later.length > 0 && (
+            <Card
+              title="Booked for later"
+              subtitle={`${later.length} upcoming`}
+              headerAction={<Link to="/staff/reservations" className="res-text-sm">See all</Link>}
+            >
+              <ul className="res-stack res-stack--sm" style={{ listStyle: 'none' }}>
+                {later.slice(0, 5).map((r) => (
+                  <li key={r.id}>
+                    <span className="res-cell-primary"><span className="res-code">{r.slot?.slotNumber}</span> · {r.vehicle?.plateNumber} · {r.user?.fullName}</span>
+                    <span className="res-cell-secondary">{formatDay(r.startTime)}, {formatTimeRange(r.startTime, r.endTime)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           <Card title="Parked now" subtitle={`${parked.length} vehicle${parked.length === 1 ? '' : 's'}`}>
             {parked.length === 0 ? (
               <p className="res-text-sm res-text-muted">Nobody is checked in right now.</p>
@@ -469,7 +521,7 @@ export const StaffCheckInPage = () => {
                 {parked.map((r) => (
                   <li key={r.id} className="res-cluster res-cluster--between" style={{ flexWrap: 'nowrap' }}>
                     <span style={{ minWidth: 0 }}>
-                      <span className="res-cell-primary"><span className="res-code">{r.slot?.slotNumber}</span> · {r.vehicle?.plateNumber}</span>
+                      <span className="res-cell-primary"><span className="res-code">{r.slot?.slotNumber}</span> · {r.vehicle?.plateNumber} · {r.user?.fullName}</span>
                       {r.status === 'overstay' ? (
                         <span className="res-cell-secondary" style={{ color: 'var(--color-danger, #B91C1C)', fontWeight: 600 }}>Should have left at {formatTime(r.endTime)}</span>
                       ) : (

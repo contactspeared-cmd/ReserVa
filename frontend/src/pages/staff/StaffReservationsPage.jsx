@@ -3,7 +3,6 @@ import { api } from '../../services/api';
 import { PageHeader } from '../../components/common/PageHeader';
 import { ReservationsConsole } from '../../components/console/ReservationsConsole';
 import { useStaffScope } from '../../context/StaffScopeContext';
-import { toCampusDateString } from '../../utils/format';
 
 export const StaffReservationsPage = () => {
   const { scope, zoneId, ready } = useStaffScope();
@@ -12,12 +11,13 @@ export const StaffReservationsPage = () => {
   return (
     <div className="res-page">
       <PageHeader
-        title="Reservations"
-        description="Bookings in your zone. Today's are shown first; clear the date to see everything."
+        title="Bookings"
+        description="Everyone who has booked in your zone. Choose a booking to see the driver’s details."
       />
       <ReservationsConsole
         scopeKey={zoneId}
-        defaultDate={toCampusDateString()}
+        defaultStatus="active"
+        defaultSort={{ key: 'startTime', dir: 'asc' }}
         fetchPage={(params) => api.getStaffReservations({ ...params, ...scope })}
         perform={(r, status, reason, opts) => api.updateStaffReservationStatus(r.id, status, scope, reason, opts)}
       />

@@ -9,6 +9,7 @@ import { Badge } from '../../components/common/Badge';
 import { Callout } from '../../components/common/Callout';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { passQr } from '../../utils/qr';
 import { QRCodeSvg } from '../../components/common/QRCodeSvg';
 import { ErrorState } from '../../components/common/EmptyState';
 import { Skeleton } from '../../components/common/Skeleton';
@@ -239,7 +240,7 @@ export const ReservationPassPage = () => {
           </dl>
           {(live || leaving) && (
             <div className="res-pass__qr">
-              <QRCodeSvg value={r.referenceCode} size={148} label={`QR code for booking ${r.referenceCode}`} />
+              <QRCodeSvg value={passQr(r.referenceCode)} size={176} label={`QR code for booking ${r.referenceCode}`} />
             </div>
           )}
         </div>

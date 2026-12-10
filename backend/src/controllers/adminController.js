@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import prisma from '../prisma.js';
 import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
+import { refreshUserSockets } from '../services/socketService.js';
 import { cancelUpcoming } from '../services/relocationService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { audit, actorName } from '../services/auditService.js';
@@ -260,6 +261,7 @@ export async function updateUserStatusAdmin(req, res, next) {
       data: { status, suspendedReason },
       select: { id: true, fullName: true, email: true, status: true, suspendedReason: true },
     });
+    refreshUserSockets(targetUserId);
 
     let cancelled = 0;
     if (status === 'suspended' && user.status !== 'suspended') {
@@ -356,6 +358,7 @@ export async function updateUserRoleAdmin(req, res, next) {
         assignedZone: { select: { id: true, name: true } },
       },
     });
+    refreshUserSockets(targetUserId);
 
     await audit(
       req.user,

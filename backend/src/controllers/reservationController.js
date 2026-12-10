@@ -15,7 +15,7 @@ import { parseOperatingHours } from '../utils/operatingHours.js';
 import { HttpError } from '../utils/httpError.js';
 
 export const adminReservationsQuerySchema = z.object({
-  status: z.enum(['all', 'reserved', 'occupied', 'overstay', 'expired', 'cancelled', 'no_show']).optional(),
+  status: z.enum(['all', 'active', 'reserved', 'occupied', 'overstay', 'expired', 'cancelled', 'no_show']).optional(),
   zoneId: z.coerce.number().int().positive().optional(),
   search: z.string().trim().max(100).optional(),
   date: z.string().refine((v) => v === '' || isIsoDate(v), 'date must be YYYY-MM-DD').optional(),
@@ -28,7 +28,8 @@ export const adminReservationsQuerySchema = z.object({
 /** Builds the Prisma `where` for reservation list filters shared by admin and staff. */
 export function buildReservationFilter({ status, search, date }) {
   const where = {};
-  if (status && status !== 'all') where.status = status;
+  if (status === 'active') where.status = { in: ACTIVE_RESERVATION_STATUSES };
+  else if (status && status !== 'all') where.status = status;
   if (date) {
     const { start, end } = manilaDayRange(date);
     where.startTime = { gte: start, lt: end };
@@ -432,6 +433,7 @@ export async function createReservation(req, res, next) {
       userId,
       slotId,
       zoneId: slot.zoneId,
+      slotNumber: slot.slotNumber,
     });
 
     await notifyUser(userId, {
@@ -795,7 +797,7 @@ export async function getReservationsAdmin(req, res, next) {
       prisma.reservation.findMany({
         where,
         include: {
-          user: { select: { id: true, fullName: true, email: true, memberType: true, phone: true } },
+          user: { select: { id: true, fullName: true, email: true, memberType: true, phone: true, idNumber: true, college: true } },
           vehicle: { select: { id: true, plateNumber: true, model: true, color: true, type: true } },
           slot: { include: { zone: { select: { id: true, name: true } } } },
         },

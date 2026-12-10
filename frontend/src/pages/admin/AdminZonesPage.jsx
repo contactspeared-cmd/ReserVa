@@ -10,6 +10,7 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { bayQr } from '../../utils/qr';
 import { QRCodeSvg } from '../../components/common/QRCodeSvg';
 import { ErrorState, EmptyState } from '../../components/common/EmptyState';
 import { SkeletonRows } from '../../components/common/Skeleton';
@@ -299,7 +300,7 @@ export const AdminZonesPage = () => {
           <div className="res-sticker-sheet">
             {stickers.map((bay) => (
               <div key={bay.slotId} className="res-sticker">
-                <QRCodeSvg value={bay.token} size={112} label={`Bay ${bay.slotNumber} sticker`} />
+                <QRCodeSvg value={bayQr(bay.token)} size={112} label={`Bay ${bay.slotNumber} sticker`} />
                 <strong className="res-sticker__num">{bay.slotNumber}</strong>
                 <span className="res-sticker__zone">{stickerZone?.name}</span>
               </div>

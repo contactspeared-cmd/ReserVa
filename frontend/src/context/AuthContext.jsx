@@ -34,6 +34,8 @@ export const AuthProvider = ({ children }) => {
 
     s.on('connect', handleConnect);
     s.on('disconnect', handleDisconnect);
+    // An administrator changed this account's role, zone or status.
+    s.on('account:updated', () => window.dispatchEvent(new CustomEvent('reserva:forbidden')));
     setSocketConnected(s.connected);
     setSocket(s);
 

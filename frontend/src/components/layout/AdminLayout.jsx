@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
+import { useToast } from '../../context/ToastContext';
 import { NotificationBell } from './NotificationBell';
 import { Icon } from '../common/Icon';
 import { useAuth } from '../../context/AuthContext';
@@ -40,7 +41,8 @@ function ZonePicker() {
 
 function ConsoleShell() {
   const location = useLocation();
-  const { socketConnected, isAdmin } = useAuth();
+  const { socket, socketConnected, isAdmin } = useAuth();
+  const toast = useToast();
   const isStaffPortal = location.pathname.startsWith('/staff');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -49,6 +51,15 @@ function ConsoleShell() {
   usePaletteShortcut(setPaletteOpen);
 
   useEffect(() => setSidebarOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const onChange = ({ action, reservation }) => {
+      if (action === 'created') toast.info(`New booking${reservation?.slotNumber ? `: slot ${reservation.slotNumber}` : ''}`);
+    };
+    socket.on('reservation:changed', onChange);
+    return () => socket.off('reservation:changed', onChange);
+  }, [socket, toast]);
 
   useEffect(() => {
     document.body.style.overflow = sidebarOpen ? 'hidden' : '';
