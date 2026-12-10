@@ -20,7 +20,7 @@ export const ReserveFlowPage = () => {
   const [error, setError] = useState(null);
 
   const now = new Date();
-  const todayStr = now.toISOString().split('T')[0];
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const [selectedDate, setSelectedDate] = useState(todayStr);
   const [selectedTime, setSelectedTime] = useState('08:00');
   const [durationHours, setDurationHours] = useState(2);
@@ -130,12 +130,19 @@ export const ReserveFlowPage = () => {
   const handleConfirmReservation = async () => {
     if (!selectedVehicleId || !selectedSlotId) return;
 
+    const [startH, startM] = selectedTime.split(':').map(Number);
+    const startTotalMin = startH * 60 + startM;
+    if (startTotalMin >= 16 * 60 || startTotalMin + durationHours * 60 > 16 * 60) {
+      setError('Reservations cannot extend beyond 4:00 PM (16:00) or overnight.');
+      return;
+    }
+
     setError(null);
     setIsLoading(true);
 
     try {
-      const windowStart = new Date(`${selectedDate}T${selectedTime}:00`);
-      const windowEnd = new Date(`${selectedDate}T${computedEndTime}:00`);
+      const windowStart = new Date(`${selectedDate}T${selectedTime}:00+08:00`);
+      const windowEnd = new Date(`${selectedDate}T${computedEndTime}:00+08:00`);
 
       const res = await api.createReservation({
         vehicleId: selectedVehicleId,

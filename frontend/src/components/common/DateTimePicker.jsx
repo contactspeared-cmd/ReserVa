@@ -17,10 +17,17 @@ export const DateTimePicker = ({
   const dateId = `${baseId}-date`;
   const startTimeId = `${baseId}-start-time`;
   const durationId = `${baseId}-duration`;
+  const formatLocalDate = (d) => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
   const dateOptions = Array.from({ length: maxDaysAhead + 1 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
-    const isoDate = d.toISOString().split('T')[0];
+    const isoDate = formatLocalDate(d);
     const labelText =
       i === 0
         ? 'Today'
@@ -34,7 +41,9 @@ export const DateTimePicker = ({
   const [openH, openM] = operatingHours.open.split(':').map(Number);
   const [closeH, closeM] = operatingHours.close.split(':').map(Number);
   const startMin = openH * 60 + openM;
-  const endMin = closeH * 60 + closeM - durationHours * 60;
+  // Cap at 4:00 PM (16:00) and disallow overnight parking
+  const effectiveCloseMin = Math.min(closeH * 60 + closeM, 16 * 60);
+  const endMin = effectiveCloseMin - durationHours * 60;
 
   for (let m = startMin; m <= endMin; m += 15) {
     const hh = String(Math.floor(m / 60)).padStart(2, '0');

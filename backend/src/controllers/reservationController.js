@@ -23,20 +23,76 @@ export const extendReservationSchema = z.object({
     .max(240, 'Cannot extend by more than 4 hours'),
 });
 
-function isWithinOperatingHours(operatingHours, startTime, endTime) {
-  if (!operatingHours) return true;
+const MANILA_TZ = 'Asia/Manila';
+const MAX_RESERVATION_END_MINUTES = 16 * 60; // 4:00 PM PHT
+
+export function getManilaDateTimeParts(date) {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: MANILA_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const parts = Object.fromEntries(
+    formatter.formatToParts(date).map((p) => [p.type, p.value])
+  );
+  const hour = Number(parts.hour === '24' ? '0' : parts.hour);
+  const minute = Number(parts.minute);
+  return {
+    dateStr: `${parts.year}-${parts.month}-${parts.day}`,
+    totalMinutes: hour * 60 + minute,
+  };
+}
+
+export function validateReservationTimeWindow(operatingHours, startTime, endTime) {
+  const startParts = getManilaDateTimeParts(startTime);
+  const endParts = getManilaDateTimeParts(endTime);
+
+  if (startParts.dateStr !== endParts.dateStr) {
+    return {
+      valid: false,
+      code: 'OVERNIGHT_NOT_ALLOWED',
+      message: 'Overnight parking is not allowed. Reservations must start and end on the same day.',
+    };
+  }
+
+  if (
+    startParts.totalMinutes >= MAX_RESERVATION_END_MINUTES ||
+    endParts.totalMinutes > MAX_RESERVATION_END_MINUTES
+  ) {
+    return {
+      valid: false,
+      code: 'BEYOND_CUTOFF_TIME',
+      message: 'Reservations cannot start at or extend beyond 4:00 PM (16:00).',
+    };
+  }
+
+  if (!operatingHours) return { valid: true };
   const parts = operatingHours.split('-').map((s) => s.trim());
-  if (parts.length !== 2) return true;
+  if (parts.length !== 2) return { valid: true };
   const [openH, openM] = parts[0].split(':').map(Number);
   const [closeH, closeM] = parts[1].split(':').map(Number);
-  if ([openH, openM, closeH, closeM].some((n) => Number.isNaN(n))) return true;
+  if ([openH, openM, closeH, closeM].some((n) => Number.isNaN(n))) return { valid: true };
 
-  const startHourMin = startTime.getHours() * 60 + startTime.getMinutes();
-  const endHourMin = endTime.getHours() * 60 + endTime.getMinutes();
   const openTotalMin = openH * 60 + openM;
   const closeTotalMin = closeH * 60 + closeM;
 
-  return startHourMin >= openTotalMin && endHourMin <= closeTotalMin;
+  if (startParts.totalMinutes < openTotalMin || endParts.totalMinutes > closeTotalMin) {
+    return {
+      valid: false,
+      code: 'OUTSIDE_OPERATING_HOURS',
+      message: `Booking time falls outside the zone operating hours (${operatingHours}).`,
+    };
+  }
+
+  return { valid: true };
+}
+
+function isWithinOperatingHours(operatingHours, startTime, endTime) {
+  return validateReservationTimeWindow(operatingHours, startTime, endTime).valid;
 }
 
 export async function createReservation(req, res, next) {
@@ -130,10 +186,11 @@ export async function createReservation(req, res, next) {
       return;
     }
 
-    if (!isWithinOperatingHours(slot.zone.operatingHours, startTime, endTime)) {
+    const timeWindowCheck = validateReservationTimeWindow(slot.zone.operatingHours, startTime, endTime);
+    if (!timeWindowCheck.valid) {
       res.status(400).json({
         success: false,
-        message: `Booking time falls outside the zone operating hours (${slot.zone.operatingHours}).`,
+        message: timeWindowCheck.message,
       });
       return;
     }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { validateReservationTimeWindow } from '../src/controllers/reservationController.js';
 
 test('WMSU ReserVa Core Business Rules Validation', async (t) => {
   
@@ -83,5 +84,37 @@ test('WMSU ReserVa Core Business Rules Validation', async (t) => {
 
     assert.equal(beforeStart.getTime() < startTime.getTime(), true); 
     assert.equal(afterStart.getTime() < startTime.getTime(), false); 
+  });
+
+  await t.test('Validates operating hours in Asia/Manila, blocks overnight parking, and blocks beyond 4:00 PM', () => {
+    const validMorning = validateReservationTimeWindow(
+      '05:30 - 21:00',
+      new Date('2026-12-10T08:00:00+08:00'),
+      new Date('2026-12-10T10:00:00+08:00')
+    );
+    assert.equal(validMorning.valid, true);
+
+    const endsAtFourPm = validateReservationTimeWindow(
+      '05:30 - 21:00',
+      new Date('2026-12-10T14:00:00+08:00'),
+      new Date('2026-12-10T16:00:00+08:00')
+    );
+    assert.equal(endsAtFourPm.valid, true);
+
+    const beyondFourPm = validateReservationTimeWindow(
+      '05:30 - 21:00',
+      new Date('2026-12-10T15:00:00+08:00'),
+      new Date('2026-12-10T17:00:00+08:00')
+    );
+    assert.equal(beyondFourPm.valid, false);
+    assert.equal(beyondFourPm.code, 'BEYOND_CUTOFF_TIME');
+
+    const overnight = validateReservationTimeWindow(
+      '05:30 - 21:00',
+      new Date('2026-12-10T22:00:00+08:00'),
+      new Date('2026-12-11T08:00:00+08:00')
+    );
+    assert.equal(overnight.valid, false);
+    assert.equal(overnight.code, 'OVERNIGHT_NOT_ALLOWED');
   });
 });

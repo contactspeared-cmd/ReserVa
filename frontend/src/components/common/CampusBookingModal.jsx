@@ -25,7 +25,10 @@ export const CampusBookingModal = ({
 }) => {
   const navigate = useNavigate();
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, []);
   const [selectedDate, setSelectedDate] = useState(todayStr);
   const [selectedTime, setSelectedTime] = useState('08:00');
   const [durationHours, setDurationHours] = useState(2);
@@ -147,11 +150,20 @@ export const CampusBookingModal = ({
   const handleBook = async () => {
     if (!selectedVehicleId || !selectedSlotId) return;
     setError(null);
+
+    const [startH, startM] = selectedTime.split(':').map(Number);
+    const startTotalMin = startH * 60 + startM;
+    const endTotalMin = startTotalMin + durationHours * 60;
+    if (endTotalMin > 16 * 60 || startTotalMin >= 16 * 60) {
+      setError('Reservations cannot extend beyond 4:00 PM (16:00) or overnight.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      const windowStart = new Date(`${selectedDate}T${selectedTime}:00`);
-      const windowEnd = new Date(`${selectedDate}T${computedEndTime}:00`);
+      const windowStart = new Date(`${selectedDate}T${selectedTime}:00+08:00`);
+      const windowEnd = new Date(`${selectedDate}T${computedEndTime}:00+08:00`);
 
       const res = await api.createReservation({
         vehicleId: selectedVehicleId,
