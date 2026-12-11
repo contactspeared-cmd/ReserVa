@@ -173,7 +173,7 @@ export const ReservationPassPage = () => {
   if (error && !data) {
     return (
       <div className="res-page">
-        <PageHeader title="Parking pass" backTo="/my-reservations" backLabel="My bookings" />
+        <PageHeader title="Parking pass" backTo="/my-reservations" backLabel="My Bookings" />
         <ErrorState title={error.status === 404 ? 'Booking not found' : undefined} message={error.message} onRetry={error.status === 404 ? undefined : load} />
       </div>
     );
@@ -220,7 +220,7 @@ export const ReservationPassPage = () => {
 
   return (
     <div className="res-page" style={{ maxWidth: 620 }}>
-      <PageHeader title="Parking pass" backTo="/my-reservations" backLabel="My bookings" />
+      <PageHeader title="Parking pass" backTo="/my-reservations" backLabel="My Bookings" />
 
       {params.get('new') && r.status === 'reserved' && (
         <Callout tone="success" title="You’re booked">

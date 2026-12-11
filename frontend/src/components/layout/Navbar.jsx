@@ -9,9 +9,9 @@ import { initialsOf, ROLE_LABEL } from '../../utils/format';
 
 export const USER_NAV = [
   { to: '/home', label: 'Home', icon: 'home' },
-  { to: '/zones', label: 'Find parking', icon: 'map' },
+  { to: '/zones', label: 'Find Parking', icon: 'map' },
   { to: '/reserve', label: 'Reserve', icon: 'plus' },
-  { to: '/my-reservations', label: 'My bookings', icon: 'ticket' },
+  { to: '/my-reservations', label: 'My Bookings', icon: 'ticket' },
   { to: '/vehicles', label: 'Vehicles', icon: 'car' },
 ];
 

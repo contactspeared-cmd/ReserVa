@@ -82,7 +82,7 @@ export const ParkingZonesPage = () => {
   return (
     <div className="res-page">
       <PageHeader
-        title="Find parking"
+        title="Find Parking"
         description="Live availability across campus. Free counts update as drivers arrive and leave."
         actions={<Link to="/reserve" className="res-btn res-btn--primary">Reserve a slot</Link>}
       />

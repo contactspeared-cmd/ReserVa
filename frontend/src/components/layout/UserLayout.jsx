@@ -34,7 +34,7 @@ export const UserLayout = () => {
           return (
             <Link key={tab.to} to={tab.to} aria-current={active ? 'page' : undefined} className={`res-bottomnav-item ${active ? 'res-bottomnav-item--active' : ''}`}>
               <Icon name={tab.icon} size={21} />
-              <span>{tab.label === 'Find parking' ? 'Find' : tab.label === 'My bookings' ? 'Bookings' : tab.label}</span>
+              <span>{tab.label === 'Find Parking' ? 'Find' : tab.label === 'My Bookings' ? 'Bookings' : tab.label}</span>
             </Link>
           );
         })}

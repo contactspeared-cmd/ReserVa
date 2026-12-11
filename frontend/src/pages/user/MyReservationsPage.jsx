@@ -144,7 +144,7 @@ export const MyReservationsPage = () => {
   return (
     <div className="res-page">
       <PageHeader
-        title="My bookings"
+        title="My Bookings"
         description="Open a booking to see its pass, check in or out, extend or cancel."
         actions={
           <Button icon="plus" onClick={() => navigate('/reserve')}>

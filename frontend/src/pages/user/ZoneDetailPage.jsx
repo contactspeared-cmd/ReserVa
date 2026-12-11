@@ -58,7 +58,7 @@ export const ZoneDetailPage = () => {
   if (error && !zone) {
     return (
       <div className="res-page">
-        <PageHeader title="Zone" backTo="/zones" backLabel="Find parking" />
+        <PageHeader title="Zone" backTo="/zones" backLabel="Find Parking" />
         <ErrorState title={error.status === 404 ? 'Zone not found' : undefined} message={error.message} onRetry={error.status === 404 ? undefined : load} />
       </div>
     );
@@ -86,7 +86,7 @@ export const ZoneDetailPage = () => {
         title={zone.name}
         description={`${zone.location} · open ${zone.operatingHours}`}
         backTo="/zones"
-        backLabel="Find parking"
+        backLabel="Find Parking"
         actions={
           <>
             <a className="res-btn res-btn--outline" href={getGoogleMapsDirectionsUrl(zone)} target="_blank" rel="noopener noreferrer">
