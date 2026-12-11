@@ -94,20 +94,55 @@ export async function updateSettings(req, res, next) {
 // ---------------------------------------------------------------------------
 // Reports
 // ---------------------------------------------------------------------------
-export const reportsQuerySchema = z.object({ from: isoDate, to: isoDate, zoneId: z.coerce.number().int().positive().optional() });
+export const reportsQuerySchema = z.object({
+  range: z.enum(['today', 'week', 'month', 'year', 'all', 'custom']).default('month'),
+  from: isoDate,
+  to: isoDate,
+  zoneId: z.coerce.number().int().positive().optional(),
+});
+
+const shiftManilaDays = (dateStr, days) =>
+  manilaTodayStr(new Date(manilaDayRange(dateStr).start.getTime() + days * 86400000 + 12 * 3600000));
+
+/**
+ * Turns a range preset into Manila calendar dates.
+ * `all` returns from: null - the controller fills it with the first booking.
+ */
+export function resolveReportRange({ range = 'month', from = '', to = '', now = new Date() }) {
+  const today = manilaTodayStr(now);
+  if (range === 'today') return { from: today, to: today };
+  if (range === 'week') return { from: shiftManilaDays(today, -6), to: today };
+  if (range === 'month') return { from: `${today.slice(0, 7)}-01`, to: today };
+  if (range === 'year') return { from: `${today.slice(0, 4)}-01-01`, to: today };
+  if (range === 'all') return { from: null, to: today };
+  if (range === 'custom') {
+    return {
+      from: isIsoDate(from) ? from : shiftManilaDays(today, -29),
+      to: isIsoDate(to) ? to : today,
+    };
+  }
+  return { from: shiftManilaDays(today, -29), to: today };
+}
 
 export async function getReports(req, res, next) {
   try {
-    const today = manilaTodayStr();
-    const to = req.query.to || today;
-    const from = req.query.from || manilaTodayStr(new Date(manilaDayRange(to).start.getTime() - 29 * 86400000 + 12 * 3600000));
+    const range = req.query.range || 'month';
+    const resolved = resolveReportRange({ range, from: req.query.from, to: req.query.to });
+    const to = resolved.to;
+    let from = resolved.from;
+
+    if (!from) {
+      const earliest = await prisma.reservation.aggregate({ _min: { startTime: true } });
+      from = earliest._min.startTime ? manilaTodayStr(earliest._min.startTime) : to;
+    }
+
     const start = manilaDayRange(from).start;
     const end = manilaDayRange(to).end;
     if (end <= start) {
       res.status(400).json({ success: false, message: 'The start date must be on or before the end date.' });
       return;
     }
-    if (end - start > 366 * 86400000) {
+    if (range !== 'all' && end - start > 366 * 86400000) {
       res.status(400).json({ success: false, message: 'Choose a range of one year or less.' });
       return;
     }
@@ -146,6 +181,28 @@ export async function getReports(req, res, next) {
       ),
     ]);
 
+    const [uniqueDrivers, byVehicleType, parkedMinutes] = await Promise.all([
+      prisma.$queryRawUnsafe(
+        `SELECT COUNT(DISTINCT r."userId")::int AS n
+         FROM reservations r JOIN slots s ON s.id = r."slotId"
+         WHERE r."startTime" AT TIME ZONE 'UTC' >= $1 AND r."startTime" AT TIME ZONE 'UTC' < $2 ${zoneSql}`,
+        ...params
+      ),
+      prisma.$queryRawUnsafe(
+        `SELECT v.type, COUNT(*)::int AS n
+         FROM reservations r JOIN slots s ON s.id = r."slotId" JOIN vehicles v ON v.id = r."vehicleId"
+         WHERE r."startTime" AT TIME ZONE 'UTC' >= $1 AND r."startTime" AT TIME ZONE 'UTC' < $2 ${zoneSql}
+         GROUP BY 1 ORDER BY 2 DESC`,
+        ...params
+      ),
+      prisma.$queryRawUnsafe(
+        `SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (COALESCE(r."checkedOutAt", r."endTime") - COALESCE(r."checkedInAt", r."startTime"))) / 60), 0)::float AS total_minutes
+         FROM reservations r JOIN slots s ON s.id = r."slotId"
+         WHERE r."startTime" AT TIME ZONE 'UTC' >= $1 AND r."startTime" AT TIME ZONE 'UTC' < $2 AND r.status IN ('expired', 'overstay') ${zoneSql}`,
+        ...params
+      ),
+    ]);
+
     // Fill every day in the range so charts have no gaps.
     const days = [];
     for (let t = start.getTime(); t < end.getTime(); t += 86400000) {
@@ -172,17 +229,29 @@ export async function getReports(req, res, next) {
     const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, n: 0 }));
     for (const row of byHour) hours[row.hour].n = row.n;
 
+    const dailyRows = days.map((d) => dayMap[d]);
+    const peakDay = dailyRows.reduce((best, d) => (d.total > (best?.total ?? -1) ? d : best), null);
+    const busiestHour = hours.reduce((best, h) => (h.n > (best?.n ?? -1) ? h : best), null);
+
     const decided = totals.expired + totals.no_show;
     res.json({
       success: true,
-      range: { from, to },
+      range: { from, to, preset: range },
       totals,
+      statusBreakdown: Object.entries(totals)
+        .filter(([key, n]) => key !== 'total' && n > 0)
+        .map(([status, n]) => ({ status, n })),
       noShowRate: decided ? totals.no_show / decided : 0,
       cancellationRate: totals.total ? totals.cancelled / totals.total : 0,
       averageMinutes: Math.round(durations[0]?.avg_minutes || 0),
-      daily: days.map((d) => dayMap[d]),
+      totalParkedMinutes: Math.round(parkedMinutes[0]?.total_minutes || 0),
+      uniqueDrivers: uniqueDrivers[0]?.n || 0,
+      peakDay: peakDay && peakDay.total > 0 ? { day: peakDay.day, total: peakDay.total } : null,
+      busiestHour: busiestHour && busiestHour.n > 0 ? busiestHour : null,
+      daily: dailyRows,
       zones: Object.values(zones),
       hours,
+      vehicleTypes: byVehicleType,
     });
   } catch (err) {
     next(err);
