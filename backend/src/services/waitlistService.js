@@ -106,7 +106,7 @@ async function createOffer(preBooking, slot, { alternative = false } = {}) {
  * Offers a newly released slot to the earliest matching pre-booking.
  * Called whenever a slot becomes available again (cancel, expiry, checkout).
  */
-export async function offerWaitlistForSlot(slotId) {
+export async function offerWaitlistForSlot(slotId, { excludePreBookingId = null } = {}) {
   const slot = await prisma.slot.findFirst({
     where: { id: slotId },
     include: { zone: true },
@@ -115,10 +115,12 @@ export async function offerWaitlistForSlot(slotId) {
   if (!slot || slot.status === 'maintenance' || slot.zone.status === 'closed') return null;
   if (await liveOfferFor(prisma, slot.id)) return null; // one live offer per bay
   const now = new Date();
+  const notExcluded = excludePreBookingId ? { id: { not: excludePreBookingId } } : {};
 
   const candidates = await prisma.preBooking.findMany({
     where: {
       status: 'waiting',
+      ...notExcluded,
       AND: [
         { OR: [{ slotId: slot.id }, { slotId: null }] },
         { OR: [{ zoneId: null }, { zoneId: slot.zoneId }] },
@@ -139,7 +141,12 @@ export async function offerWaitlistForSlot(slotId) {
   // Nobody waiting for this zone matched. Offer the bay to the earliest driver
   // waiting elsewhere as an alternative they can accept or decline.
   const alternatives = await prisma.preBooking.findMany({
-    where: { status: 'waiting', zoneId: { not: null }, NOT: { zoneId: slot.zoneId } },
+    where: {
+      status: 'waiting',
+      zoneId: { not: null },
+      NOT: { zoneId: slot.zoneId },
+      ...notExcluded,
+    },
     include: { vehicle: true, user: { select: { status: true } }, zone: { select: { id: true, name: true } } },
     orderBy: { createdAt: 'asc' },
   });

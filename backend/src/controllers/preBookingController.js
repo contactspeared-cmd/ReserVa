@@ -235,7 +235,7 @@ export async function releasePreBooking(req, res, next) {
     });
 
     if (offeredSlotId) {
-      await offerWaitlistForSlot(offeredSlotId).catch((err) => {
+      await offerWaitlistForSlot(offeredSlotId, { excludePreBookingId: preBookingId }).catch((err) => {
         console.error('[PreBooking] Failed to re-offer slot:', err.message);
       });
     }
