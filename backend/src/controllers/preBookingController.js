@@ -199,3 +199,49 @@ export async function cancelPreBooking(req, res, next) {
     next(err);
   }
 }
+
+/**
+ * Declines a waitlist offer (usually an alternative zone): the driver keeps
+ * their place in line and the bay is passed to the next person.
+ */
+export async function releasePreBooking(req, res, next) {
+  try {
+    const preBookingId = parsePositiveIntId(req.params.id);
+    if (!preBookingId) {
+      res.status(400).json({ success: false, message: 'Invalid pre-booking ID.' });
+      return;
+    }
+
+    const entry = await prisma.preBooking.findFirst({ where: { id: preBookingId, userId: req.user.id } });
+    if (!entry) {
+      res.status(404).json({ success: false, message: 'Pre-booking not found or unauthorized.' });
+      return;
+    }
+    if (entry.status !== 'notified') {
+      res.status(400).json({ success: false, message: `This offer is already ${entry.status}.` });
+      return;
+    }
+
+    const offeredSlotId = entry.slotId;
+    await prisma.preBooking.update({
+      where: { id: preBookingId },
+      data: {
+        status: 'waiting',
+        slotId: null,
+        notifiedAt: null,
+        expiresAt: null,
+        offerAlternative: false,
+      },
+    });
+
+    if (offeredSlotId) {
+      await offerWaitlistForSlot(offeredSlotId).catch((err) => {
+        console.error('[PreBooking] Failed to re-offer slot:', err.message);
+      });
+    }
+
+    res.json({ success: true, message: 'Offer declined. You keep your place in the waitlist.' });
+  } catch (err) {
+    next(err);
+  }
+}

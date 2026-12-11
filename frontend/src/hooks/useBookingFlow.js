@@ -146,9 +146,10 @@ export function useBookingFlow({ initialZoneId, initialSlotId } = {}) {
     loadSlots();
   }, [loadSlots]);
 
+  const availableSlots = useMemo(() => slots.filter((s) => s.isAvailableInWindow), [slots]);
   const bookableSlots = useMemo(
-    () => slots.filter((s) => s.isAvailableInWindow && slotFitsVehicle(s, vehicle)),
-    [slots, vehicle]
+    () => availableSlots.filter((s) => slotFitsVehicle(s, vehicle)),
+    [availableSlots, vehicle]
   );
 
   // Keep a chosen slot selected: drop it when it is no longer free, and bring
@@ -218,6 +219,7 @@ export function useBookingFlow({ initialZoneId, initialSlotId } = {}) {
     timeWindow,
     // slots
     slots,
+    availableSlots,
     bookableSlots,
     slotsLoading,
     slotsError,

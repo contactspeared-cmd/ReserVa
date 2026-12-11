@@ -13,6 +13,12 @@ export function notificationTarget(n) {
   if (n.type === 'waitlist_slot_available' && data.slotId) {
     return `/reserve?zoneId=${data.zoneId || ''}&slotId=${data.slotId}`;
   }
+  if (n.type === 'waitlist_alternative_available' && data.slotId) {
+    const q = new URLSearchParams({ zoneId: data.zoneId || '', slotId: data.slotId, alt: '1' });
+    if (data.preBookingId) q.set('preBook', data.preBookingId);
+    if (data.preferredZoneName) q.set('from', data.preferredZoneName);
+    return `/reserve?${q.toString()}`;
+  }
   if (n.type?.startsWith('staff_') && data.referenceCode) {
     return `/staff/check-in?q=${encodeURIComponent(data.referenceCode)}${data.zoneId ? `&zone=${data.zoneId}` : ''}`;
   }
@@ -24,6 +30,7 @@ export function notificationTarget(n) {
 
 export const NOTIFICATION_ICON = {
   waitlist_slot_available: 'bell',
+  waitlist_alternative_available: 'bell',
   reservation_confirmed: 'ticket',
   reservation_cancelled: 'close',
   reservation_no_show: 'warning',

@@ -197,6 +197,9 @@ model PreBooking {
   status     String    @default("waiting")
   notifiedAt DateTime?
   expiresAt  DateTime?
+  // True when the offer is for a slot outside the driver's preferred zone:
+  // declining or letting it expire puts them back in the queue.
+  offerAlternative Boolean @default(false)
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 

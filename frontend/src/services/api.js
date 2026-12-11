@@ -156,6 +156,7 @@ export const api = {
   createPreBooking: (payload) => request('/prebookings', json('POST', payload)),
   getMyPreBookings: () => request('/prebookings/mine'),
   cancelPreBooking: (id) => request(`/prebookings/${id}/cancel`, { method: 'PATCH' }),
+  releasePreBooking: (id) => request(`/prebookings/${id}/release`, { method: 'PATCH' }),
 
   // Notifications
   getNotifications: (params) => request(`/notifications${toQuery(params)}`),

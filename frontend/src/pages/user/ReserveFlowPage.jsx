@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useBookingFlow, zoneAllowsVehicle } from '../../hooks/useBookingFlow';
+import { useBookingFlow, zoneAllowsVehicle, slotFitsVehicle } from '../../hooks/useBookingFlow';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useToast } from '../../context/ToastContext';
 import { PageHeader } from '../../components/common/PageHeader';
@@ -67,6 +67,11 @@ export const ReserveFlowPage = () => {
   const [busy, setBusy] = useState(false);
   const [pickMode, setPickMode] = useState(params.get('slotId') ? 'choose' : 'auto');
 
+  const altOffer = params.get('alt') === '1';
+  const altPreBookId = params.get('preBook');
+  const altFromZone = params.get('from');
+  const [altDismissed, setAltDismissed] = useState(false);
+
   useLiveRefresh(['slot:updated', 'reservation:changed'], flow.reloadSlots, { enabled: step >= 2 });
 
   // Zone picked from a link but it doesn't exist any more.
@@ -83,6 +88,14 @@ export const ReserveFlowPage = () => {
   ][step];
 
   const chosenSlot = pickMode === 'auto' ? flow.bookableSlots[0] : flow.slot;
+
+  const hasMotorcycleMismatch = flow.availableSlots.some(
+    (s) => s.vehicleType === 'motorcycle' && !slotFitsVehicle(s, flow.vehicle)
+  );
+  const hasCarMismatch = flow.availableSlots.some(
+    (s) => s.vehicleType !== 'motorcycle' && !slotFitsVehicle(s, flow.vehicle)
+  );
+  const hasRegisteredMotorcycle = flow.vehicles.some((v) => v.type === 'motorcycle');
 
   const confirm = async () => {
     setBusy(true);
@@ -106,6 +119,20 @@ export const ReserveFlowPage = () => {
     try {
       const res = await flow.joinWaitlist();
       toast.success(res.message);
+      navigate('/my-reservations?tab=waitlist');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Declines the alternative-zone offer and keeps the waitlist place. */
+  const keepWaiting = async () => {
+    setBusy(true);
+    try {
+      if (altPreBookId) await api.releasePreBooking(altPreBookId);
+      toast.success('Offer declined. You keep your place in the waitlist.');
       navigate('/my-reservations?tab=waitlist');
     } catch (err) {
       toast.error(err.message);
@@ -215,6 +242,27 @@ export const ReserveFlowPage = () => {
   return (
     <div className="res-page">
       <PageHeader title="Reserve a slot" description="Pick where, when and which vehicle. Arrive within the grace period and check in from your pass." />
+
+      {altOffer && !altDismissed && (
+        <Callout
+          tone="info"
+          title="A slot opened at another zone"
+          action={
+            <div className="res-cluster">
+              <Button variant="outline" size="sm" onClick={keepWaiting} isLoading={busy}>
+                Keep waiting
+              </Button>
+              <Button size="sm" onClick={() => setAltDismissed(true)}>
+                Book here
+              </Button>
+            </div>
+          }
+        >
+          You’re waiting for {altFromZone || 'another zone'}, but a slot is free here for your window. Book
+          it here instead, or keep your place in line.
+        </Callout>
+      )}
+
       <Steps current={step} />
 
       <div className="res-booking">
@@ -290,7 +338,7 @@ export const ReserveFlowPage = () => {
             <section aria-labelledby="step-slot" className="res-stack">
               <div className="res-cluster res-cluster--between">
                 <h2 id="step-slot" className="res-section-title">Choose a slot</h2>
-                {flow.bookableSlots.length > 0 && (
+                {flow.availableSlots.length > 0 && (
                   <div className="res-tabs res-tabs--segmented" role="radiogroup" aria-label="How to pick a slot">
                     <button type="button" role="radio" aria-checked={pickMode === 'auto'} className={`res-tab res-tab--segmented ${pickMode === 'auto' ? 'res-tab--active' : ''}`} onClick={() => setPickMode('auto')}>
                       Any free slot
@@ -302,51 +350,85 @@ export const ReserveFlowPage = () => {
                 )}
               </div>
 
-              {flow.preferredSlotUnavailable && (
-                <Callout tone="warning" title="The bay you picked isn’t free for this time">
-                  {flow.preferredSlot?.slotNumber ? `Slot ${flow.preferredSlot.slotNumber}` : 'Your chosen slot'} has no free space in this window.
-                  Change the time on the previous step, or pick another slot below.
-                </Callout>
-              )}
+              {flow.preferredSlotUnavailable && (() => {
+                const mismatch = flow.preferredSlot && !slotFitsVehicle(flow.preferredSlot, flow.vehicle);
+                return (
+                  <Callout
+                    tone="warning"
+                    title={mismatch ? 'The bay you picked doesn’t fit your vehicle' : 'The bay you picked isn’t free for this time'}
+                  >
+                    {flow.preferredSlot?.slotNumber ? `Slot ${flow.preferredSlot.slotNumber}` : 'Your chosen slot'}{' '}
+                    {mismatch
+                      ? `is a ${flow.preferredSlot.vehicleType === 'motorcycle' ? 'motorcycle' : 'car'} bay and can’t be booked with your selected vehicle. Pick another slot below.`
+                      : 'has no free space in this window. Change the time on the previous step, or pick another slot below.'}
+                  </Callout>
+                );
+              })()}
 
               {flow.slotsLoading && !flow.slots.length ? (
                 <SkeletonRows rows={3} height={56} />
               ) : flow.slotsError ? (
                 <ErrorState message={flow.slotsError} onRetry={flow.reloadSlots} bordered={false} />
-              ) : flow.bookableSlots.length === 0 ? (
-                <div className="res-stack">
-                  <Callout tone="warning" title="No free slots for this time">
-                    Every {flow.vehicle?.type === 'motorcycle' ? 'motorcycle' : 'car'} slot in {flow.zone?.name} is taken for{' '}
-                    {formatTimeRange(flow.timeWindow.startIso, flow.timeWindow.endIso)}. Try another time, or join the waitlist and we’ll notify you
-                    when one opens.
-                  </Callout>
-                  <div className="res-cluster">
-                    <Button onClick={joinWaitlist} isLoading={busy} icon="bell">
-                      Join the waitlist
-                    </Button>
-                    <Button variant="outline" onClick={() => setStep(1)}>
-                      Change the time
-                    </Button>
-                  </div>
-                </div>
-              ) : pickMode === 'auto' ? (
-                <p className="res-text-sm">
-                  <strong className="res-nums">{flow.bookableSlots.length}</strong> slots fit your {VEHICLE_TYPE_LABEL[flow.vehicle?.type]?.toLowerCase()} for this time.
-                  We’ll give you <span className="res-code">{chosenSlot?.slotNumber}</span>.
-                </p>
               ) : (
-                <div className="res-slot-grid" aria-label="Free slots">
-                  {flow.bookableSlots.map((s) => (
-                    <SlotGridCell
-                      key={s.id}
-                      slotNumber={s.slotNumber}
-                      status="available"
-                      vehicleType={s.vehicleType}
-                      isSelected={flow.slotId === s.id}
-                      onClick={() => flow.setSlotId(s.id)}
-                    />
-                  ))}
-                </div>
+                <>
+                  {flow.bookableSlots.length === 0 && (
+                    <div className="res-stack">
+                      <Callout tone="warning" title="No free slots for this time">
+                        Every {flow.vehicle?.type === 'motorcycle' ? 'motorcycle' : 'car'} slot in {flow.zone?.name} is taken for{' '}
+                        {formatTimeRange(flow.timeWindow.startIso, flow.timeWindow.endIso)}. Try another time, or join the waitlist and we’ll notify you
+                        when one opens.
+                      </Callout>
+                      <div className="res-cluster">
+                        <Button onClick={joinWaitlist} isLoading={busy} icon="bell">
+                          Join the waitlist
+                        </Button>
+                        <Button variant="outline" onClick={() => setStep(1)}>
+                          Change the time
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {pickMode === 'auto' && flow.bookableSlots.length > 0 && (
+                    <p className="res-text-sm">
+                      <strong className="res-nums">{flow.bookableSlots.length}</strong> slots fit your {VEHICLE_TYPE_LABEL[flow.vehicle?.type]?.toLowerCase()} for this time.
+                      We’ll give you <span className="res-code">{chosenSlot?.slotNumber}</span>.
+                    </p>
+                  )}
+
+                  {pickMode === 'choose' && flow.availableSlots.length > 0 && (
+                    <>
+                      <div className="res-slot-grid" aria-label="Slots for this time">
+                        {flow.availableSlots.map((s) => {
+                          const fits = slotFitsVehicle(s, flow.vehicle);
+                          return (
+                            <SlotGridCell
+                              key={s.id}
+                              slotNumber={s.slotNumber}
+                              status="available"
+                              vehicleType={s.vehicleType}
+                              isSelected={flow.slotId === s.id}
+                              disabled={!fits}
+                              className={fits ? '' : 'res-slot-cell--mismatch'}
+                              onClick={() => flow.setSlotId(s.id)}
+                            />
+                          );
+                        })}
+                      </div>
+                      {(hasMotorcycleMismatch || hasCarMismatch) && (
+                        <p className="res-helper-text">
+                          {hasMotorcycleMismatch && (
+                            <>
+                              Motorcycle bays are shown but can only be booked with a motorcycle.
+                              {!hasRegisteredMotorcycle ? ' You don’t have a registered motorcycle yet - add one under My Vehicles.' : ''}
+                            </>
+                          )}
+                          {hasCarMismatch && ' Car bays can only be booked with a car.'}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </>
               )}
             </section>
           )}

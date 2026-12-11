@@ -85,6 +85,10 @@ export const AdminZonesPage = () => {
   const [toDelete, setToDelete] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('name');
+
   const [stickerZone, setStickerZone] = useState(null);
   const [stickers, setStickers] = useState(null);
   const [stickersError, setStickersError] = useState(null);
@@ -104,6 +108,25 @@ export const AdminZonesPage = () => {
     load();
   }, [load]);
   useLiveRefresh(['slot:updated'], load, { delay: 800 });
+
+  const normalizedQuery = search.trim().toLowerCase();
+  const hasActiveFilters = normalizedQuery !== '' || statusFilter !== 'all' || sortBy !== 'name';
+  const filteredZones = (zones || [])
+    .filter((z) => {
+      if (normalizedQuery && !`${z.name} ${z.location}`.toLowerCase().includes(normalizedQuery)) return false;
+      if (statusFilter !== 'all' && z.status !== statusFilter) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'available-desc') return (b.availableSlots || 0) - (a.availableSlots || 0);
+      if (sortBy === 'slots-desc') return (b.totalSlots || 0) - (a.totalSlots || 0);
+      return a.name.localeCompare(b.name);
+    });
+  const clearFilters = () => {
+    setSearch('');
+    setStatusFilter('all');
+    setSortBy('name');
+  };
 
   const open = (zone) => {
     setErrors({});
@@ -179,15 +202,65 @@ export const AdminZonesPage = () => {
         actions={<Button icon="plus" onClick={() => open('new')}>Add zone</Button>}
       />
 
+      {zones && zones.length > 0 && (
+        <div className="res-filter-bar">
+          <Input
+            groupClassName="res-filter-bar__search res-form-group--flush"
+            label="Search"
+            type="search"
+            leftIcon="search"
+            placeholder="Zone name or location"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <Select
+            groupClassName="res-form-group--flush"
+            label="Status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            options={[
+              { value: 'all', label: 'Any status' },
+              { value: 'open', label: 'Open' },
+              { value: 'closed', label: 'Closed' },
+            ]}
+          />
+          <Select
+            groupClassName="res-form-group--flush"
+            label="Sort by"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            options={[
+              { value: 'name', label: 'Name (A–Z)' },
+              { value: 'available-desc', label: 'Most free' },
+              { value: 'slots-desc', label: 'Most slots' },
+            ]}
+          />
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" icon="close" onClick={clearFilters}>
+              Clear
+            </Button>
+          )}
+        </div>
+      )}
+
       {error && !zones ? (
         <ErrorState message={error} onRetry={load} />
       ) : !zones ? (
         <SkeletonRows rows={2} height={180} />
       ) : zones.length === 0 ? (
         <EmptyState bordered icon="map" title="No zones yet" description="Add your first parking area, then create its slots." actionLabel="Add zone" onAction={() => open('new')} />
+      ) : filteredZones.length === 0 ? (
+        <EmptyState
+          bordered
+          icon="search"
+          title="No zones match your filters"
+          description="Try another search term or status."
+          actionLabel="Clear filters"
+          onAction={clearFilters}
+        />
       ) : (
         <div className="res-grid-2">
-          {zones.map((z) => {
+          {filteredZones.map((z) => {
             const mismatch = z.totalSlots !== z.capacity;
             return (
               <Card key={z.id} title={z.name} subtitle={z.location} headerAction={<Badge status={z.status} size="sm" />}>

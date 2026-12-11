@@ -47,7 +47,7 @@ async function isEligibleCandidate(candidate, now = new Date()) {
 /** When an offered window begins: its start, or now if that has passed. */
 const usableFrom = (preBooking) => new Date(Math.max(Date.now(), preBooking.startTime));
 
-async function createOffer(preBooking, slot) {
+async function createOffer(preBooking, slot, { alternative = false } = {}) {
   const expiresAt = new Date(Date.now() + BUSINESS_RULES.WAITLIST_OFFER_MINUTES * 60 * 1000);
   const payload = JSON.stringify({
     preBookingId: preBooking.id,
@@ -59,6 +59,9 @@ async function createOffer(preBooking, slot) {
     plateNumber: preBooking.vehicle?.plateNumber || null,
     startTime: usableFrom(preBooking).toISOString(),
     endTime: preBooking.endTime.toISOString(),
+    alternative,
+    preferredZoneId: preBooking.zoneId,
+    preferredZoneName: preBooking.zone?.name || null,
   });
 
   // Lock the bay so two releases can't offer it twice, and only take a
@@ -73,6 +76,7 @@ async function createOffer(preBooking, slot) {
         slotId: slot.id,
         notifiedAt: new Date(),
         expiresAt,
+        offerAlternative: alternative,
       },
     });
     if (claimed.count === 0) return null;
@@ -80,9 +84,13 @@ async function createOffer(preBooking, slot) {
     const notification = await tx.notification.create({
       data: {
         userId: preBooking.userId,
-        type: 'waitlist_slot_available',
-        title: 'A parking slot opened up',
-        message: `Slot ${slot.slotNumber}${slot.zone?.name ? ` at ${slot.zone.name}` : ''} is now available for your pre-booked window. Continue to book it before someone else does.`,
+        type: alternative ? 'waitlist_alternative_available' : 'waitlist_slot_available',
+        title: alternative ? 'A slot opened at another zone' : 'A parking slot opened up',
+        message: alternative
+          ? `Slot ${slot.slotNumber}${slot.zone?.name ? ` at ${slot.zone.name}` : ''} is free for your window${
+              preBooking.zone?.name ? `, but you're waiting for ${preBooking.zone.name}` : ''
+            }. Book this one instead, or keep waiting.`
+          : `Slot ${slot.slotNumber}${slot.zone?.name ? ` at ${slot.zone.name}` : ''} is now available for your pre-booked window. Continue to book it before someone else does.`,
         data: payload,
       },
     });
@@ -116,7 +124,7 @@ export async function offerWaitlistForSlot(slotId) {
         { OR: [{ zoneId: null }, { zoneId: slot.zoneId }] },
       ],
     },
-    include: { vehicle: true, user: { select: { status: true } } },
+    include: { vehicle: true, user: { select: { status: true } }, zone: { select: { id: true, name: true } } },
     orderBy: { createdAt: 'asc' },
   });
 
@@ -125,6 +133,22 @@ export async function offerWaitlistForSlot(slotId) {
     if (!(await isEligibleCandidate(candidate, now))) continue;
     if (await hasConflictingReservation(slot.id, usableFrom(candidate), candidate.endTime)) continue;
     const offer = await createOffer(candidate, slot);
+    if (offer) return offer;
+  }
+
+  // Nobody waiting for this zone matched. Offer the bay to the earliest driver
+  // waiting elsewhere as an alternative they can accept or decline.
+  const alternatives = await prisma.preBooking.findMany({
+    where: { status: 'waiting', zoneId: { not: null }, NOT: { zoneId: slot.zoneId } },
+    include: { vehicle: true, user: { select: { status: true } }, zone: { select: { id: true, name: true } } },
+    orderBy: { createdAt: 'asc' },
+  });
+
+  for (const candidate of alternatives) {
+    if (!isVehicleCompatibleWithSlot(candidate.vehicle, slot)) continue;
+    if (!(await isEligibleCandidate(candidate, now))) continue;
+    if (await hasConflictingReservation(slot.id, usableFrom(candidate), candidate.endTime)) continue;
+    const offer = await createOffer(candidate, slot, { alternative: true });
     if (offer) return offer;
   }
 

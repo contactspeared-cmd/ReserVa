@@ -185,7 +185,13 @@ export async function runReservationSweep(now = new Date()) {
     where: { status: 'notified', expiresAt: { lte: now } },
   });
   for (const offer of staleOffers) {
-    await prisma.preBooking.update({ where: { id: offer.id }, data: { status: 'expired' } });
+    // An alternative-zone offer just puts the driver back in the queue.
+    await prisma.preBooking.update({
+      where: { id: offer.id },
+      data: offer.offerAlternative
+        ? { status: 'waiting', slotId: null, notifiedAt: null, expiresAt: null, offerAlternative: false }
+        : { status: 'expired' },
+    });
     if (offer.slotId) {
       await offerWaitlistForSlot(offer.slotId).catch((err) =>
         console.error('[Waitlist] Failed to re-offer slot:', err.message)

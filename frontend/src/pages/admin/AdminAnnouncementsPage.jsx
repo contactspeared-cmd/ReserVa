@@ -38,6 +38,9 @@ export const AdminAnnouncementsPage = () => {
   const [isSending, setIsSending] = useState(false);
   const [formError, setFormError] = useState(null);
 
+  const [historySearch, setHistorySearch] = useState('');
+  const [audienceFilter, setAudienceFilter] = useState('all');
+
   useEffect(() => {
     api.getZones().then((res) => setZones(res.zones || [])).catch(() => {});
   }, []);
@@ -152,6 +155,27 @@ export const AdminAnnouncementsPage = () => {
       </Card>
 
       <Card title="Sent announcements" flush>
+        <div className="res-filter-bar" style={{ padding: 'var(--space-4)' }}>
+          <Input
+            groupClassName="res-filter-bar__search res-form-group--flush"
+            label="Search"
+            type="search"
+            leftIcon="search"
+            placeholder="Title, message or sender"
+            value={historySearch}
+            onChange={(e) => setHistorySearch(e.target.value)}
+          />
+          <Select
+            groupClassName="res-form-group--flush"
+            label="Audience"
+            value={audienceFilter}
+            onChange={(e) => setAudienceFilter(e.target.value)}
+            options={[
+              { value: 'all', label: 'Any audience' },
+              ...AUDIENCE_OPTIONS,
+            ]}
+          />
+        </div>
         {error ? (
           <div style={{ padding: 'var(--space-4)' }}>
             <ErrorState message={error} onRetry={loadHistory} />
@@ -178,7 +202,12 @@ export const AdminAnnouncementsPage = () => {
               { key: 'sentBy', header: 'By', render: (a) => a.sentByName || '—' },
               { key: 'createdAt', header: 'When', render: (a) => formatDateTime(a.createdAt) },
             ]}
-            data={history}
+            data={history.filter((a) => {
+              if (audienceFilter !== 'all' && a.audience !== audienceFilter) return false;
+              const q = historySearch.trim().toLowerCase();
+              if (q && !`${a.title} ${a.message} ${a.sentByName || ''}`.toLowerCase().includes(q)) return false;
+              return true;
+            })}
             keyExtractor={(a) => a.id}
             empty={<EmptyState icon="bell" title="Nothing sent yet" description="Announcements you send will be listed here." />}
           />

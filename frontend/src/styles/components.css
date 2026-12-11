@@ -1426,3 +1426,9 @@ a.res-stat:hover {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
+
+/* A bay shown for reference that the selected vehicle cannot use. */
+.res-slot-cell--mismatch {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
