@@ -7,7 +7,6 @@ import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { Card } from '../../components/common/Card';
 import { Badge } from '../../components/common/Badge';
 import { Callout } from '../../components/common/Callout';
-import { PermitNotice } from '../../components/common/PermitNotice';
 import { Modal } from '../../components/common/Modal';
 import { OccupancyDonutChart } from '../../components/common/Charts';
 import { ZoneMapPreview } from '../../components/common/ZoneMapPreview';
@@ -83,8 +82,6 @@ export const HomePage = () => {
           {a ? 'Here’s your booking for today.' : 'Where are you parking?'}
         </p>
       </header>
-
-      <PermitNotice />
 
       {!data ? (
         <SkeletonRows rows={3} height={110} />

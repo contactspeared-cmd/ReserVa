@@ -92,7 +92,7 @@ const json = (method, body) => ({ method, body: JSON.stringify(body ?? {}) });
 
 export const api = {
   // Auth
-  requestAccess: (payload) => request('/auth/request-access', json('POST', payload)),
+  register: (payload) => request('/auth/register', json('POST', payload)),
   login: (credentials) => request('/auth/login', json('POST', credentials)),
   getMe: () => request('/auth/me'),
   updateMe: (payload) => request('/auth/me', json('PATCH', payload)),
@@ -177,11 +177,6 @@ export const api = {
   createAdminUser: (payload) => request('/admin/users', json('POST', payload)),
   updateUserStatus: (id, status, reason) =>
     request(`/admin/users/${id}/status`, json('PATCH', { status, ...(reason ? { reason } : {}) })),
-  getAccessRequests: (params) => request(`/admin/access-requests${toQuery(params)}`),
-  approveAccess: (id, payload) => request(`/admin/access-requests/${id}/approve`, json('POST', payload)),
-  declineAccess: (id, reason) => request(`/admin/access-requests/${id}/decline`, json('POST', { reason })),
-  resendAccessLink: (id) => request(`/admin/access-requests/${id}/resend`, { method: 'POST' }),
-  setPermit: (id, permitUntil) => request(`/admin/users/${id}/permit`, json('PATCH', { permitUntil })),
   setFaculty: (ids, isFaculty) => request('/admin/users/faculty', json('PATCH', { ids, isFaculty })),
   updateUserRole: (id, payload) => request(`/admin/users/${id}/role`, json('PATCH', payload)),
 

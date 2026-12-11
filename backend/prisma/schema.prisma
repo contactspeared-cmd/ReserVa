@@ -28,9 +28,6 @@ model User {
   assignedZone   Zone?       @relation("ZoneStaff", fields: [assignedZoneId], references: [id], onDelete: SetNull)
   // Granted by an administrator: may park until campus closes without asking staff.
   isFaculty      Boolean     @default(false)
-  // Permission to park ends then (students). Null means no end date.
-  permitUntil    DateTime?
-  permitWarnedAt DateTime?
   // Every zone a staff member runs. assignedZoneId is the first of them.
   staffZones     Zone[]      @relation("StaffZones")
   createdAt    DateTime      @default(now())
@@ -68,32 +65,6 @@ model Vehicle {
 
   @@index([userId])
   @@map("vehicles")
-}
-
-/// Someone asking for an account. No user exists until an administrator approves.
-model AccessRequest {
-  id            Int       @id @default(autoincrement())
-  email         String
-  pendingEmail  String?   @unique // = email while pending, so there is only one open request each
-  firstName     String
-  lastName      String
-  middleInitial String?
-  suffix        String?
-  idNumber      String
-  college       String?
-  phone         String
-  applicantType String    // student | faculty | staff
-  reason        String
-  permittedBy   String?   // official or office that permitted a student to park
-  status        String    @default("pending") // pending | approved | declined
-  declineReason String?
-  userId        Int?
-  decidedBy     Int?
-  decidedAt     DateTime?
-  createdAt     DateTime  @default(now())
-
-  @@index([status, createdAt])
-  @@map("access_requests")
 }
 
 model Zone {

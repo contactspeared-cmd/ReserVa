@@ -54,7 +54,7 @@ export async function requireAuth(req, res, next) {
 
     const dbUser = await prisma.user.findUnique({
       where: { id: decoded.id },
-      select: { id: true, email: true, role: true, status: true, fullName: true, memberType: true, assignedZoneId: true, isFaculty: true, permitUntil: true, passwordChangedAt: true, ...zonesSelect },
+      select: { id: true, email: true, role: true, status: true, fullName: true, memberType: true, assignedZoneId: true, isFaculty: true, passwordChangedAt: true, ...zonesSelect },
     });
 
     if (!dbUser) {
@@ -81,7 +81,6 @@ export async function requireAuth(req, res, next) {
       memberType: dbUser.memberType,
       assignedZoneId: dbUser.assignedZoneId,
       isFaculty: dbUser.isFaculty,
-      permitUntil: dbUser.permitUntil,
       zoneIds: zonesOf(dbUser).map((z) => z.id),
     };
 

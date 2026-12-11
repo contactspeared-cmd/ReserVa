@@ -2,8 +2,6 @@ import { z } from 'zod';
 import prisma from '../prisma.js';
 import { ACTIVE_RESERVATION_STATUSES, BUSINESS_RULES } from '../config/constants.js';
 import { withZones, zonesData, zonesOf, zonesSelect } from '../utils/staffZones.js';
-import { HttpError } from '../utils/httpError.js';
-import { permitDay, permitEnd } from '../utils/permit.js';
 import { minutesLabel } from '../utils/time.js';
 import { refreshUserSockets } from '../services/socketService.js';
 import { cancelUpcoming } from '../services/relocationService.js';
@@ -190,7 +188,6 @@ export async function getUsersAdmin(req, res, next) {
         phone: true,
         status: true,
         isFaculty: true,
-        permitUntil: true,
         createdAt: true,
         ...zonesSelect,
         _count: {
@@ -338,39 +335,6 @@ export async function setFacultyAdmin(req, res, next) {
       message: n
         ? `${n} account${n === 1 ? '' : 's'} ${isFaculty ? 'now ha' + (n === 1 ? 's' : 've') : 'no longer ha' + (n === 1 ? 's' : 've')} faculty parking.`
         : 'Nothing to change.',
-    });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export const permitSchema = z.object({ permitUntil: z.string().nullable() });
-
-/** Sets (or with null, removes) the date an account's permission to park ends. */
-export async function setPermitAdmin(req, res, next) {
-  try {
-    const id = parsePositiveIntId(req.params.id);
-    const user = id ? await prisma.user.findUnique({ where: { id } }) : null;
-    if (!user) throw new HttpError(404, 'User not found.');
-    const permitUntil = req.body.permitUntil ? permitEnd(req.body.permitUntil) : null;
-    await prisma.user.update({ where: { id }, data: { permitUntil, permitWarnedAt: null } });
-    const cancelled = permitUntil
-      ? await cancelUpcoming(
-          { userId: id, endTime: { gt: permitUntil } },
-          { actor: req.user, reason: `Permission to park now ends on ${permitDay(permitUntil)}.` }
-        )
-      : 0;
-    const until = permitUntil ? `until ${permitDay(permitUntil)}` : 'with no end date';
-    await audit(req.user, 'PERMIT_UPDATED', `${actorName(req.user)} let ${user.fullName} (${user.email}) park ${until}.`, {
-      entityType: 'user',
-      entityId: id,
-    });
-    await notifyUser(id, { type: 'account_permit', title: 'Parking permission updated', message: `You can park on campus ${until}.` });
-    refreshUserSockets(id);
-    res.json({
-      success: true,
-      permitUntil,
-      message: `${user.fullName} can park ${until}.${cancelled ? ` ${cancelled} later booking${cancelled === 1 ? ' was' : 's were'} cancelled.` : ''}`,
     });
   } catch (err) {
     next(err);

@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import {
+  register,
   login,
   getMe,
   updateMe,
   logout,
   changePassword,
+  registerSchema,
   loginSchema,
   updateProfileSchema,
   changePasswordSchema,
@@ -15,12 +17,11 @@ import {
 } from '../controllers/authController.js';
 import { requireAuth } from '../middleware/authGuard.js';
 import { validateBody } from '../middleware/validate.js';
-import { requestAccess, requestAccessSchema } from '../controllers/accessRequestController.js';
-import { accessRateLimiter, authRateLimiter } from '../middleware/rateLimit.js';
+import { authRateLimiter } from '../middleware/rateLimit.js';
 
 const router = Router();
 
-router.post('/request-access', accessRateLimiter, validateBody(requestAccessSchema), requestAccess);
+router.post('/register', authRateLimiter, validateBody(registerSchema), register);
 router.post('/login', authRateLimiter, validateBody(loginSchema), login);
 router.post('/forgot-password', authRateLimiter, validateBody(forgotPasswordSchema), forgotPassword);
 router.post('/reset-password', authRateLimiter, validateBody(resetPasswordSchema), resetPassword);

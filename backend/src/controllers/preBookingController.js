@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import prisma from '../prisma.js';
-import { assertPermit } from '../utils/permit.js';
 import { BUSINESS_RULES, ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { validateReservationTimeWindow } from './reservationController.js';
@@ -57,7 +56,6 @@ export async function createPreBooking(req, res, next) {
       return;
     }
 
-    assertPermit(req.user, endTime);
     const vehicle = await prisma.vehicle.findFirst({ where: { id: vehicleId, userId } });
     if (!vehicle) {
       res.status(404).json({ success: false, message: 'Selected vehicle not found or does not belong to you.' });

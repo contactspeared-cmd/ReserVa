@@ -12,7 +12,6 @@ import { manilaDayRange, isIsoDate, minutesLabel } from '../utils/time.js';
 import { overlapWhere, blockingWhere } from '../utils/overlap.js';
 import { withReferenceCode } from '../utils/referenceCode.js';
 import { parseOperatingHours } from '../utils/operatingHours.js';
-import { assertPermit } from '../utils/permit.js';
 import { HttpError } from '../utils/httpError.js';
 
 export const adminReservationsQuerySchema = z.object({
@@ -278,8 +277,6 @@ export async function createReservation(req, res, next) {
       });
       return;
     }
-
-    assertPermit(req.user, endTime);
 
     const vehicle = await prisma.vehicle.findFirst({
       where: { id: vehicleId, userId },

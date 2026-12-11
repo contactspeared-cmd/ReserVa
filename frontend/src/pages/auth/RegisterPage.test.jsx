@@ -1,13 +1,25 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { RegisterPage } from './RegisterPage';
 
-const mockRequest = vi.fn();
+const mockRegister = vi.fn();
+const mockNavigate = vi.fn();
 
-vi.mock('../../services/api', () => ({ api: { requestAccess: (p) => mockRequest(p) } }));
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({}) }));
+vi.mock('../../context/AuthContext', () => ({
+  useAuth: () => ({
+    register: mockRegister,
+  }),
+}));
+
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual('react-router-dom');
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  };
+});
 
 function renderRegisterPage() {
   return render(
@@ -20,13 +32,6 @@ function renderRegisterPage() {
 const fillStep1AndContinue = () => {
   fireEvent.change(screen.getByLabelText(/First Name/i), { target: { value: 'Maria' } });
   fireEvent.change(screen.getByLabelText(/Last Name/i), { target: { value: 'Santos' } });
-  fireEvent.click(screen.getByRole('button', { name: /Next/i }));
-};
-
-const fillStep2AndContinue = () => {
-  fireEvent.change(screen.getByLabelText(/WMSU Email/i), { target: { value: 'maria@wmsu.edu.ph' } });
-  fireEvent.change(screen.getByLabelText(/Student \/ Employee ID/i), { target: { value: '2022-01458' } });
-  fireEvent.change(screen.getByLabelText(/Phone Number/i), { target: { value: '09171234567' } });
   fireEvent.click(screen.getByRole('button', { name: /Next/i }));
 };
 
@@ -51,10 +56,11 @@ describe('RegisterPage', () => {
     expect(screen.getByLabelText(/College \/ Department/i)).toBeVisible();
     expect(screen.getByLabelText(/First Name/i)).not.toBeVisible();
 
-    // Step 3: why they need to park. No password: that comes with approval.
-    fillStep2AndContinue();
-    expect(screen.getByLabelText(/Why do you need to park/i)).toBeVisible();
-    expect(screen.queryByLabelText(/Password/i)).not.toBeInTheDocument();
+    // Step 3: account security
+    fireEvent.change(screen.getByLabelText(/WMSU Email/i), { target: { value: 'maria@wmsu.edu.ph' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
+    expect(screen.getByLabelText(/^Password \*/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Confirm Password/i)).toBeInTheDocument();
 
     // Back returns to the previous step
     fireEvent.click(screen.getByRole('button', { name: /Back/i }));
@@ -94,28 +100,52 @@ describe('RegisterPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/@wmsu\.edu\.ph/i);
     expect(screen.getByLabelText(/WMSU Email/i)).toBeInTheDocument();
 
-    fillStep2AndContinue();
-    const send = () => fireEvent.click(screen.getByRole('button', { name: /Send request/i }));
-    fireEvent.change(screen.getByLabelText(/I am a/i), { target: { value: 'student' } });
-    fireEvent.change(screen.getByLabelText(/Why do you need to park/i), { target: { value: 'I commute from far away' } });
-    send();
-    expect(await screen.findByRole('alert')).toHaveTextContent(/permitted you/i);
-    expect(mockRequest).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/WMSU Email/i), { target: { value: 'maria@wmsu.edu.ph' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
+
+    fireEvent.change(screen.getByLabelText(/^Password \*/i), { target: { value: 'Strong@123' } });
+    fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Mismatch@123' } });
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/do not match/i);
+    expect(mockRegister).not.toHaveBeenCalled();
   });
 
-  it('sends a student request and says an email is coming', async () => {
-    mockRequest.mockResolvedValueOnce({});
+  it('submits valid registration payload without memberType and redirects to login for manual sign-in', async () => {
+    mockRegister.mockResolvedValueOnce({ id: 1, role: 'user' });
     renderRegisterPage();
-    fillStep1AndContinue();
-    fillStep2AndContinue();
-    fireEvent.change(screen.getByLabelText(/I am a/i), { target: { value: 'student' } });
-    fireEvent.change(screen.getByLabelText(/Who permitted you/i), { target: { value: 'Dean Santos' } });
-    fireEvent.change(screen.getByLabelText(/Why do you need to park/i), { target: { value: 'I commute from far away' } });
-    fireEvent.click(screen.getByRole('button', { name: /Send request/i }));
 
-    expect(await screen.findByText(/Request sent/i)).toBeInTheDocument();
-    const sent = mockRequest.mock.calls[0][0];
-    expect(sent).toMatchObject({ email: 'maria@wmsu.edu.ph', applicantType: 'student', permittedBy: 'Dean Santos', phone: '09171234567' });
-    expect(sent).not.toHaveProperty('password');
+    fireEvent.change(screen.getByLabelText(/First Name/i), { target: { value: 'Maria' } });
+    fireEvent.change(screen.getByLabelText(/Last Name/i), { target: { value: 'Santos' } });
+    fireEvent.change(screen.getByLabelText(/Middle Initial/i), { target: { value: 'c' } });
+    fireEvent.change(screen.getByLabelText(/Suffix/i), { target: { value: 'Jr.' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
+
+    fireEvent.change(screen.getByLabelText(/WMSU Email/i), { target: { value: 'maria@wmsu.edu.ph' } });
+    fireEvent.change(screen.getByLabelText(/Student \/ Employee ID/i), { target: { value: '2022-01458' } });
+    fireEvent.change(screen.getByLabelText(/Phone Number/i), { target: { value: '09171234567' } });
+    fireEvent.change(screen.getByLabelText(/College \/ Department/i), { target: { value: 'College of Engineering' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
+
+    fireEvent.change(screen.getByLabelText(/^Password \*/i), { target: { value: 'Strong@123' } });
+    fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Strong@123' } });
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+    await waitFor(() => {
+      expect(mockRegister).toHaveBeenCalledWith({
+        firstName: 'Maria',
+        lastName: 'Santos',
+        middleInitial: 'C',
+        suffix: 'Jr.',
+        email: 'maria@wmsu.edu.ph',
+        password: 'Strong@123',
+        confirmPassword: 'Strong@123',
+        idNumber: '2022-01458',
+        college: 'College of Engineering',
+        phone: '09171234567',
+      });
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('/login', {
+      state: { message: 'Account created. Sign in with your new password.' },
+    });
   });
 });

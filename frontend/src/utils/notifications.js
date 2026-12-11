@@ -16,7 +16,6 @@ export function notificationTarget(n) {
   if (n.type?.startsWith('staff_') && data.referenceCode) {
     return `/staff/check-in?q=${encodeURIComponent(data.referenceCode)}${data.zoneId ? `&zone=${data.zoneId}` : ''}`;
   }
-  if (n.type === 'admin_access_request') return '/admin/requests';
   if (n.type?.startsWith('reservation_') && data.reservationId) return `/my-reservations/${data.reservationId}`;
   if (n.type?.startsWith('vehicle_')) return '/vehicles';
   if (data.link) return data.link;
@@ -33,8 +32,6 @@ export const NOTIFICATION_ICON = {
   reservation_starting: 'timer',
   reservation_overstay: 'warning',
   reservation_expired: 'logout',
-  admin_access_request: 'users',
-  account_permit: 'shield',
   account_faculty: 'shield',
   reservation_long_stay: 'warning',
   reservation_closing: 'warning',

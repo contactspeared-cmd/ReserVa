@@ -16,8 +16,7 @@ import { Callout } from '../../components/common/Callout';
 import { ErrorState, EmptyState } from '../../components/common/EmptyState';
 import { ZoneChecklist } from '../../components/console/ZoneChecklist';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { permitLastDay } from '../../components/common/PermitNotice';
-import { toCampusDateString, formatDate, initialsOf, ROLE_LABEL } from '../../utils/format';
+import { formatDate, initialsOf, ROLE_LABEL } from '../../utils/format';
 
 const PAGE_SIZE = 25;
 
@@ -39,7 +38,6 @@ export const AdminUsersPage = () => {
 
   const [detail, setDetail] = useState(null);
   const [selected, setSelected] = useState([]);
-  const [permitEdit, setPermitEdit] = useState(null); // { user, date }
   const [roleEdit, setRoleEdit] = useState(null); // { user, role, zoneIds }
   const [statusTarget, setStatusTarget] = useState(null);
   const [suspendReason, setSuspendReason] = useState('');
@@ -113,21 +111,6 @@ export const AdminUsersPage = () => {
     }
   };
 
-  const savePermit = async (date) => {
-    setBusy(true);
-    try {
-      const res = await api.setPermit(permitEdit.user.id, date);
-      toast.success(res.message);
-      setPermitEdit(null);
-      setDetail(null);
-      await load({ quiet: true });
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const saveStatus = async () => {
     setBusy(true);
     const next = statusTarget.status === 'active' ? 'suspended' : 'active';
@@ -193,11 +176,6 @@ export const AdminUsersPage = () => {
       render: (u) => (
         <div>
           <span className="res-cell-primary">{ROLE_LABEL[u.role] || u.role}</span>
-          {u.permitUntil && (
-            <span className="res-cell-secondary" style={new Date(u.permitUntil) <= new Date() ? { color: 'var(--color-danger)', fontWeight: 600 } : undefined}>
-              {new Date(u.permitUntil) <= new Date() ? 'Permission ended' : 'Permission until'} {formatDate(permitLastDay(u.permitUntil), { withYear: true })}
-            </span>
-          )}
           {u.isFaculty && <span className="res-cell-secondary">Faculty parking</span>}
           {u.role === 'staff' && <span className="res-cell-secondary">{u.zones?.map((z) => z.name).join(', ') || 'No zone'}</span>}
         </div>
@@ -320,7 +298,7 @@ export const AdminUsersPage = () => {
       )}
 
       <Modal
-        isOpen={Boolean(detail) && !roleEdit && !statusTarget && !permitEdit}
+        isOpen={Boolean(detail) && !roleEdit && !statusTarget}
         onClose={() => setDetail(null)}
         title={detail?.fullName}
         subtitle={detail?.email}
@@ -343,17 +321,6 @@ export const AdminUsersPage = () => {
             <dl className="res-dl">
               <div className="res-dl__row"><dt>Role</dt><dd>{ROLE_LABEL[detail.role]}</dd></div>
               {detail.role === 'staff' && <div className="res-dl__row"><dt>Zones</dt><dd>{detail.zones?.map((z) => z.name).join(', ') || 'None'}</dd></div>}
-              {detail.role === 'user' && (
-                <div className="res-dl__row">
-                  <dt>Permission ends</dt>
-                  <dd>
-                    {detail.permitUntil ? formatDate(permitLastDay(detail.permitUntil), { withYear: true }) : 'No end date'}{' '}
-                    <Button size="sm" variant="outline" onClick={() => setPermitEdit({ user: detail, date: detail.permitUntil ? toCampusDateString(permitLastDay(detail.permitUntil)) : '' })}>
-                      Change
-                    </Button>
-                  </dd>
-                </div>
-              )}
               <div className="res-dl__row">
                 <dt>Faculty parking</dt>
                 <dd>
@@ -372,30 +339,6 @@ export const AdminUsersPage = () => {
               <div className="res-dl__row"><dt>Joined</dt><dd>{formatDate(detail.createdAt, { withYear: true })}</dd></div>
             </dl>
           </div>
-        )}
-      </Modal>
-
-      <Modal
-        isOpen={Boolean(permitEdit)}
-        onClose={() => setPermitEdit(null)}
-        title={`When can ${permitEdit?.user.fullName} park until?`}
-        maxWidth="sm"
-        footer={
-          <>
-            <Button variant="outline" disabled={busy} onClick={() => savePermit(null)}>No end date</Button>
-            <Button isLoading={busy} disabled={!permitEdit?.date} onClick={() => savePermit(permitEdit.date)}>Save date</Button>
-          </>
-        }
-      >
-        {permitEdit && (
-          <Input
-            label="Permission ends on"
-            type="date"
-            min={toCampusDateString()}
-            value={permitEdit.date}
-            onChange={(e) => setPermitEdit({ ...permitEdit, date: e.target.value })}
-            helperText="Their bookings after this day are cancelled."
-          />
         )}
       </Modal>
 

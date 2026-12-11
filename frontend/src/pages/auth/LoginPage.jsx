@@ -52,7 +52,7 @@ export const LoginPage = () => {
         <>
           New to ReserVa?{' '}
           <Link to="/register" className="res-auth-page__link">
-            Request parking access
+            Create an account
           </Link>
         </>
       }

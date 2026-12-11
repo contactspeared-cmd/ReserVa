@@ -7,7 +7,7 @@ import { useRules, cutoffLabel } from '../../utils/rules';
 const faq = (r) => [
   {
     q: 'Who can use ReserVa?',
-    a: `Students, faculty and staff with an @wmsu.edu.ph email who are approved by the parking office. Request access, and if approved you’ll be emailed a link to create your password. Students need permission from a WMSU official or office first, and theirs ends on a set date. Each account can register up to ${r.maxVehiclesPerUser} vehicles and hold one booking at a time.`,
+    a: `Students, faculty and staff with an @wmsu.edu.ph email. Each account can register up to ${r.maxVehiclesPerUser} vehicles and hold one booking at a time.`,
   },
   {
     q: 'Why does my vehicle need to be verified?',
@@ -72,7 +72,7 @@ export const TermsPage = () => (
       <PageHeader title="Terms of use" />
       <p>ReserVa is provided by Western Mindanao State University to manage campus parking. By using it you agree to the following.</p>
       <h2>Your account</h2>
-      <p>Accounts are given only to people approved to park on campus. Use your own @wmsu.edu.ph account and keep your password private. Register only vehicles you are allowed to drive, with a genuine OR/CR.</p>
+      <p>Use your own @wmsu.edu.ph account and keep your password private. Register only vehicles you are allowed to drive, with a genuine OR/CR.</p>
       <h2>Bookings</h2>
       <p>A booking reserves one slot for the time shown. Arrive and check in within the grace period, park only in your assigned slot, and check out when you leave. Repeated no-shows or misuse may lead to your account being suspended.</p>
       <h2>Campus rules still apply</h2>
@@ -93,7 +93,7 @@ export const PrivacyPage = () => (
       <h2>Who can see it</h2>
       <p>Campus security and parking administrators can see your vehicle documents to verify them. Parking staff see bookings in the zone they manage. Other drivers never see your details.</p>
       <h2>How long we keep it</h2>
-      <p>Account and booking records are kept while your account is active. Declined account requests are deleted after 30 days. Vehicle documents are deleted when you remove the vehicle.</p>
+      <p>Account and booking records are kept while your account is active. Vehicle documents are deleted when you remove the vehicle.</p>
       <h2>Your choices</h2>
       <p>You can update your contact details in your profile. To correct other information or close your account, contact the campus parking office.</p>
     </article>

@@ -5,7 +5,6 @@ import { offerWaitlistForSlot } from './waitlistService.js';
 import { changeReservationStatus, syncSlotStatus } from './reservationStatusService.js';
 import { relocateMatching } from './relocationService.js';
 import { alertLongStays, keepFacultyParked } from './stayService.js';
-import { permitDay } from '../utils/permit.js';
 import { emitSlotUpdate } from './socketService.js';
 import { getManilaDateTimeParts } from '../controllers/reservationController.js';
 import { emailUser, notifyUser, notifyZoneStaff } from './notificationService.js';
@@ -199,22 +198,6 @@ export async function runReservationSweep(now = new Date()) {
     where: { status: 'waiting', endTime: { lte: now } },
     data: { status: 'expired' },
   });
-
-  // 6. Permission to park ending within a week: one reminder.
-  const ending7 = await prisma.user.findMany({
-    where: { status: 'active', permitWarnedAt: null, permitUntil: { gt: now, lte: new Date(now.getTime() + 7 * 86400000) } },
-    select: { id: true, permitUntil: true },
-  });
-  for (const u of ending7) {
-    await prisma.user.update({ where: { id: u.id }, data: { permitWarnedAt: now } });
-    const title = 'Your parking permission ends soon';
-    const message = `You can park on campus until ${permitDay(u.permitUntil)}. Contact the campus parking office to renew it.`;
-    emailUser(u.id, { title, message });
-    await notifyUser(u.id, { type: 'account_permit', title, message });
-  }
-
-  // 7. Declined account requests aren't kept (Data Privacy Act).
-  await prisma.accessRequest.deleteMany({ where: { status: 'declined', decidedAt: { lt: new Date(now.getTime() - 30 * 86400000) } } });
 
   return { noShows, ended, reminders, staleOffers: staleOffers.length };
 }
