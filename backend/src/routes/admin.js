@@ -5,6 +5,8 @@ import {
   updateUserStatusAdmin,
   updateUserStatusSchema,
   setFacultyAdmin,
+  setPermitAdmin,
+  permitSchema,
   facultySchema,
   updateUserRoleAdmin,
   updateUserRoleSchema,
@@ -42,6 +44,15 @@ import {
   createUserAdmin,
   createUserSchema,
 } from '../controllers/adminToolsController.js';
+import {
+  accessRequestsQuerySchema,
+  approveAccess,
+  approveAccessSchema,
+  declineAccess,
+  declineAccessSchema,
+  listAccessRequests,
+  resendSetupLink,
+} from '../controllers/accessRequestController.js';
 import { requireAuth, requireAdmin } from '../middleware/authGuard.js';
 import { validateBody, validateQuery } from '../middleware/validate.js';
 import { getZoneBayTokens, resyncZoneBays } from '../controllers/bayController.js';
@@ -62,6 +73,11 @@ router.patch('/reservations/:id/status', validateBody(updateReservationStatusSch
 
 router.get('/users', validateQuery(usersQuerySchema), getUsersAdmin);
 router.post('/users', validateBody(createUserSchema), createUserAdmin);
+router.get('/access-requests', validateQuery(accessRequestsQuerySchema), listAccessRequests);
+router.post('/access-requests/:id/approve', validateBody(approveAccessSchema), approveAccess);
+router.post('/access-requests/:id/decline', validateBody(declineAccessSchema), declineAccess);
+router.post('/access-requests/:id/resend', resendSetupLink);
+router.patch('/users/:id/permit', validateBody(permitSchema), setPermitAdmin);
 router.patch('/users/faculty', validateBody(facultySchema), setFacultyAdmin);
 router.patch('/users/:id/status', validateBody(updateUserStatusSchema), updateUserStatusAdmin);
 router.patch('/users/:id/role', validateBody(updateUserRoleSchema), updateUserRoleAdmin);

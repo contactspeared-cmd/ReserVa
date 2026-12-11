@@ -7,6 +7,7 @@ import { homeFor } from '../auth/LoginPage';
 import { useRules } from '../../utils/rules';
 
 const steps = (r) => [
+  { title: 'Get approved', body: 'Request access with your WMSU email. Once the parking office approves it, you’ll be emailed a link to create your password.' },
   { title: 'Register your vehicle', body: 'Add your plate and upload the OR/CR. Campus security checks it, usually within a working day.' },
   { title: 'Reserve a slot', body: `Pick a zone, a time up to ${r.maxDaysAhead} days ahead and a slot that fits your car or motorcycle.` },
   { title: 'Show your pass', body: `Arrive within ${r.gracePeriodMinutes} minutes of your start, scan in at the gate and check out when you leave.` },
@@ -34,10 +35,10 @@ export const LandingPage = () => {
             ReserVa holds a parking slot for you on campus. Book before you leave, drive straight to your slot, and let the gate scan your pass.
           </p>
           <div className="res-cluster" style={{ gap: 'var(--space-3)' }}>
-            <Link to="/register" className="res-btn res-btn--primary res-btn--lg">Create an account</Link>
+            <Link to="/register" className="res-btn res-btn--primary res-btn--lg">Request parking access</Link>
             <Link to="/login" className="res-btn res-btn--outline res-btn--lg">Sign in</Link>
           </div>
-          <p className="res-helper-text">For students, faculty and staff with an @wmsu.edu.ph email.</p>
+          <p className="res-helper-text">For students, faculty and staff with permission to park and an @wmsu.edu.ph email.</p>
         </div>
 
         <aside className="res-pass res-landing__board" aria-label="Parking available right now">

@@ -88,11 +88,6 @@ export const AuthProvider = ({ children }) => {
     return res.user;
   };
 
-  const register = async (payload) => {
-    const res = await api.register(payload);
-    return res.user;
-  };
-
   const logout = () => {
     api.logout().catch(() => {});
     if (socket) {
@@ -163,7 +158,6 @@ export const AuthProvider = ({ children }) => {
         isAdmin: user?.role === 'admin',
         isStaff: user?.role === 'staff',
         login,
-        register,
         logout,
         refreshUser,
         setSessionToken,

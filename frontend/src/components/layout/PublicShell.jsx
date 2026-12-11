@@ -20,7 +20,7 @@ export const PublicShell = ({ children }) => {
             ) : (
               <>
                 <Link to="/login" className="res-btn res-btn--ghost res-btn--sm">Sign in</Link>
-                <Link to="/register" className="res-btn res-btn--primary res-btn--sm">Create account</Link>
+                <Link to="/register" className="res-btn res-btn--primary res-btn--sm">Request access</Link>
               </>
             )}
           </nav>

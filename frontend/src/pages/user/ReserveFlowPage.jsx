@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import { PageHeader } from '../../components/common/PageHeader';
 import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
+import { PermitNotice } from '../../components/common/PermitNotice';
 import { Modal } from '../../components/common/Modal';
 import { Callout } from '../../components/common/Callout';
 import { EmptyState, ErrorState } from '../../components/common/EmptyState';
@@ -215,6 +216,7 @@ export const ReserveFlowPage = () => {
   return (
     <div className="res-page">
       <PageHeader title="Reserve a slot" description="Pick where, when and which vehicle. Arrive within the grace period and check in from your pass." />
+      <PermitNotice />
       <Steps current={step} />
 
       <div className="res-booking">

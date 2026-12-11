@@ -15,7 +15,7 @@ const { signBayToken } = await import('../src/utils/bayToken.js');
 const { runReservationSweep } = await import('../src/services/cronService.js');
 const { syncBayPositions } = await import('../src/services/bayLayoutService.js');
 const { BUSINESS_RULES } = await import('../src/config/constants.js');
-{const [{db}]=await prisma.$queryRawUnsafe('select current_database() as db');if(db!=='reserva_qa')throw new Error('wrong db '+db);for(const m of ['auditLog','notification','preBooking','reservation','vehicle','slot','systemSetting'])await prisma[m].deleteMany();await prisma.user.deleteMany();await prisma.zone.deleteMany();}
+{const [{db}]=await prisma.$queryRawUnsafe('select current_database() as db');if(db!=='reserva_qa')throw new Error('wrong db '+db);for(const m of ['accessRequest','auditLog','notification','preBooking','reservation','vehicle','slot','systemSetting'])await prisma[m].deleteMany();await prisma.user.deleteMany();await prisma.zone.deleteMany();}
 const log = fs.openSync('qa-server.log','w');
 const srv = spawn('node',['src/server.js'],{env:process.env,stdio:['ignore',log,log]});
 let pass=0,fail=0; const ok=(c,n,x='')=>{c?pass++:fail++; if(!c) console.log('FAIL',n,typeof x==='string'?x:JSON.stringify(x).slice(0,300));};
@@ -235,6 +235,50 @@ await clear();o1=await park(0,-60,-1);await taken();w=await R(1,0,'reserved',30,
 await clear();o1=await park(1,-60,-1);await taken();await runReservationSweep();ok((await get(o1.id)).status==='overstay','others still overstay');
 await clear();o1=await park(0,-60,-1,'occupied',{stayDecision:'leave'});await taken();await runReservationSweep();ok((await get(o1.id)).status==='overstay','faculty told to leave is not kept');}
 x=await call(admin,'PATCH','/admin/settings',{EXTENSION_CUTOFF_MINUTES:600});ok(x.s===400,'times stay in order',x);
+await clear();
+// ===== accounts by approval
+const pub=async(path,body)=>{const r=await fetch(B+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return{s:r.status,...await r.json().catch(()=>({}))}};
+const form=(o={})=>({firstName:'Ana',lastName:'Reyes',email:'ana.reyes@wmsu.edu.ph',idNumber:'2022-00001',phone:'09171234567',applicantType:'student',permittedBy:'Dean Cruz',reason:'I live two hours away',...o});
+x=await pub('/auth/register',form({password:'Aa1!aaaa'}));ok(x.s===404,'open sign-up is gone',x);
+x=await pub('/auth/request-access',form({email:'ana@gmail.com'}));ok(x.s===400,'not wmsu',x);
+x=await pub('/auth/request-access',form({permittedBy:''}));ok(x.s===400,'student needs who permitted',x);
+x=await pub('/auth/request-access',form({role:'admin',status:'approved',isFaculty:true,userId:admin.id}));ok(x.s===202,'request',x);const reply=x.message;
+x=await pub('/auth/request-access',form({reason:'someone else overwriting',phone:'09999999999'}));let q1=await prisma.accessRequest.findMany({where:{email:'ana.reyes@wmsu.edu.ph'}});ok(x.s===202&&x.message===reply&&q1.length===1&&q1[0].phone==='09171234567'&&q1[0].status==='pending'&&!q1[0].userId,'duplicate ignored, nothing extra accepted',q1);
+x=await pub('/auth/request-access',form({email:d[0].email}));ok(x.message===reply&&await prisma.accessRequest.count({where:{email:d[0].email}})===0,'existing account not revealed',x);
+x=await pub('/auth/request-access',form({email:'ANA.REYES@WMSU.EDU.PH'}));ok(await prisma.accessRequest.count()===1,'case ignored');
+ok(await prisma.user.count({where:{email:'ana.reyes@wmsu.edu.ph'}})===0,'no account before approval');x=await pub('/auth/login',{email:'ana.reyes@wmsu.edu.ph',password:'Aa1!aaaa'});ok(x.s===401,'no sign-in before approval',x);
+x=await pub('/auth/forgot-password',{email:'ana.reyes@wmsu.edu.ph'});ok(x.s===200,'no reset before approval',x);
+ok(await prisma.notification.count({where:{userId:admin.id,type:'admin_access_request'}})===1,'admin told once');
+const id1=q1[0].id;for(const u of [staff,d[0]]){x=await call(u,'GET','/admin/access-requests');ok(x.s===403,'only admins see',x);x=await call(u,'POST',`/admin/access-requests/${id1}/approve`,{permitUntil:'2099-01-01'});ok(x.s===403,'only admins approve',x);}
+x=await call(admin,'GET','/admin/access-requests');ok(x.requests?.length===1&&x.counts.pending===1&&!('pendingEmail' in x.requests[0]),'admin list',x);
+const ap=(i,b)=>call(admin,'POST',`/admin/access-requests/${i}/approve`,b);
+x=await ap(id1,{});ok(x.code==='PERMIT_REQUIRED','student needs end date',x);x=await ap(id1,{permitUntil:'2020-01-01'});ok(x.code==='INVALID_DATE','past date',x);x=await ap(id1,{permitUntil:'garbage'});ok(x.code==='INVALID_DATE','bad date',x);x=await ap(id1,{permitUntil:'2099-01-01',isFaculty:true});ok(x.s===400,'student is not faculty',x);x=await ap(999999,{});ok(x.s===404,'unknown request',x);
+ok((await prisma.accessRequest.findUnique({where:{id:id1}})).status==='pending','still pending after refusals');
+const day=n=>new Date(Date.now()+n*86400000).toLocaleDateString('en-CA',{timeZone:'Asia/Manila'});
+x=await Promise.all([1,2,3].map(()=>ap(id1,{permitUntil:day(30)})));const okd=x.filter(q=>q.s===200);ok(okd.length===1&&await prisma.user.count({where:{email:'ana.reyes@wmsu.edu.ph'}})===1,'approve at once makes one account',x.map(q=>q.s));
+const ana=await prisma.user.findUnique({where:{email:'ana.reyes@wmsu.edu.ph'}});ok(ana.role==='user'&&ana.memberType==='student'&&!ana.isFaculty&&ana.permitUntil>new Date(),'account details',ana);
+x=await call(admin,'POST',`/admin/access-requests/${id1}/decline`,{reason:'changed my mind'});ok(x.code==='ALREADY_DECIDED','cannot decline after approving',x);
+const tok=l=>new URL(l).searchParams.get('token');const old=tok(okd[0].setupLink);x=await call(admin,'POST',`/admin/access-requests/${id1}/resend`);const fresh=tok(x.setupLink);
+const pw={password:'Str0ng!pass',confirmPassword:'Str0ng!pass'};x=await pub('/auth/reset-password',{token:old,...pw});ok(x.s===400,'old link dies after resend',x);x=await pub('/auth/reset-password',{token:fresh,...pw});ok(x.s===200,'link sets password',x);x=await pub('/auth/reset-password',{token:fresh,...pw});ok(x.s===400,'link works once',x);
+x=await pub('/auth/login',{email:'ana.reyes@wmsu.edu.ph',password:'Str0ng!pass'});ok(x.s===200&&x.user.permitUntil,'signs in',x);x=await call(admin,'POST',`/admin/access-requests/${id1}/resend`);ok(x.code==='ALREADY_SET_UP','no resend once set up',x);
+// declined, then asks again
+await pub('/auth/request-access',form({email:'ben@wmsu.edu.ph'}));const rb=await prisma.accessRequest.findFirst({where:{email:'ben@wmsu.edu.ph'}});x=await call(admin,'POST',`/admin/access-requests/${rb.id}/decline`,{reason:''});ok(x.s===400,'decline needs reason',x);x=await call(admin,'POST',`/admin/access-requests/${rb.id}/decline`,{reason:'Dean did not confirm'});ok(x.s===200&&await prisma.user.count({where:{email:'ben@wmsu.edu.ph'}})===0,'declined makes no account',x);x=await ap(rb.id,{permitUntil:day(5)});ok(x.code==='ALREADY_DECIDED','no approve after decline',x);
+await pub('/auth/request-access',form({email:'ben@wmsu.edu.ph'}));ok(await prisma.accessRequest.count({where:{email:'ben@wmsu.edu.ph',status:'pending'}})===1,'can ask again');
+await prisma.accessRequest.update({where:{id:rb.id},data:{decidedAt:T(-60*24*31)}});await runReservationSweep();ok(!await prisma.accessRequest.findUnique({where:{id:rb.id}}),'old declined deleted');
+// approved while an admin already made the account by hand
+await prisma.user.create({data:{fullName:'Ben',email:'ben@wmsu.edu.ph',passwordHash:'x',role:'user',memberType:'user',status:'active'}});const rb2=await prisma.accessRequest.findFirst({where:{email:'ben@wmsu.edu.ph'}});x=await ap(rb2.id,{permitUntil:day(5)});ok(x.code==='ACCOUNT_EXISTS'&&(await prisma.accessRequest.findUnique({where:{id:rb2.id}})).status==='pending','existing account left alone',x);
+// faculty
+await pub('/auth/request-access',form({email:'prof@wmsu.edu.ph',applicantType:'faculty',permittedBy:''}));const rf=await prisma.accessRequest.findFirst({where:{email:'prof@wmsu.edu.ph'}});x=await ap(rf.id,{isFaculty:true});const prof=await prisma.user.findUnique({where:{email:'prof@wmsu.edu.ph'}});ok(x.s===200&&prof.isFaculty&&!prof.permitUntil,'faculty approved, no end date',x);
+// permission end date
+await clear();const av=await prisma.vehicle.create({data:{userId:ana.id,plateNumber:'ANA123',type:'car',verificationStatus:'verified',orCrDocument:'x.pdf'}});const bk=(m=2)=>call(ana,'POST','/reservations',{vehicleId:av.id,slotId:s0.id,startTime:T(m).toISOString(),endTime:T(m+30).toISOString()});
+await prisma.user.update({where:{id:ana.id},data:{permitUntil:T(-1)}});x=await bk();ok(x.code==='PERMIT_ENDED','no booking after permission ends',x);x=await call(ana,'GET','/auth/me');ok(x.s===200,'can still sign in',x);x=await call(staff,'POST','/staff/walk-ins',{vehicleId:av.id,durationMinutes:30});ok(x.code==='PERMIT_ENDED','no walk-in either',x);
+r=await prisma.reservation.create({data:{userId:ana.id,vehicleId:av.id,slotId:s0.id,startTime:T(-60),endTime:T(30),status:'occupied',referenceCode:'WMSU-RES-ANA'}});await taken();x=await call(ana,'POST',`/reservations/${r.id}/check-out`);ok(x.s===200,'can still check out',x);
+await clear();x=await call(d[0],'PATCH',`/admin/users/${ana.id}/permit`,{permitUntil:day(99)});ok(x.s===403,'drivers cannot renew',x);x=await call(admin,'PATCH',`/admin/users/${ana.id}/permit`,{permitUntil:day(60)});ok(x.s===200,'renew',x);x=await bk();ok(x.s===201,'books after renewal',x);
+x=await call(admin,'PATCH',`/admin/users/${ana.id}/permit`,{permitUntil:day(0)});ok((await get((await prisma.reservation.findFirst({where:{userId:ana.id}})).id)).status==='reserved','today is included',x);
+await prisma.reservation.updateMany({where:{userId:ana.id},data:{startTime:T(60*24*3),endTime:T(60*24*3+30)}});x=await call(admin,'PATCH',`/admin/users/${ana.id}/permit`,{permitUntil:day(1)});ok((await prisma.reservation.findFirst({where:{userId:ana.id}})).status==='cancelled','later bookings cancelled',x);
+await runReservationSweep();await runReservationSweep();ok(await prisma.notification.count({where:{userId:ana.id,title:'Your parking permission ends soon'}})===1,'ending-soon reminder once');
+x=await call(admin,'PATCH',`/admin/users/${ana.id}/permit`,{permitUntil:null});ok(x.s===200&&!(await prisma.user.findUnique({where:{id:ana.id}})).permitUntil,'no end date',x);
+x=await call(d[1],'POST','/reservations',{vehicleId:v[1].id,slotId:slots[1].id,startTime:T(2).toISOString(),endTime:T(32).toISOString()});ok(x.s===201,'existing accounts unaffected',x);
 await clear();
 // rate limit last
 let last;for(let i=0;i<45;i++)last=await call(d[5],'PATCH','/reservations/1/cancel');ok(last.s===429,'rate limit',last);x=await call(d[2],'PATCH','/reservations/1/cancel');ok(x.s===404,'per-user',x);

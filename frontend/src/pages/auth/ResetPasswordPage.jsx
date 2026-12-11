@@ -11,6 +11,8 @@ export const ResetPasswordPage = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const token = params.get('token') || '';
+  // Sent to newly approved people, who have no password yet.
+  const isNew = params.get('new') === '1';
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState({});
@@ -27,7 +29,7 @@ export const ResetPasswordPage = () => {
     setBusy(true);
     try {
       const res = await api.resetPassword(token, password, confirm);
-      navigate('/login', { replace: true, state: { message: res.message } });
+      navigate('/login', { replace: true, state: { message: isNew ? 'You’re all set. Sign in with your new password.' : res.message } });
     } catch (err) {
       if (err.code === 'RESET_LINK_INVALID') setLinkError(err.message);
       else setErrors({ password: err.message });
@@ -38,7 +40,7 @@ export const ResetPasswordPage = () => {
 
   return (
     <AuthShell
-      title="Choose a new password"
+      title={isNew ? 'Create your password' : 'Choose a new password'}
       footer={
         <Link to="/login" className="res-auth-page__link">
           Back to sign in
@@ -52,11 +54,11 @@ export const ResetPasswordPage = () => {
         </div>
       ) : (
         <form onSubmit={submit} noValidate>
-          <Input label="New password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
+          <Input label={isNew ? 'Password' : 'New password'} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
           <PasswordChecklist password={password} />
-          <Input label="Confirm new password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
+          <Input label={isNew ? 'Confirm password' : 'Confirm new password'} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
           <Button type="submit" size="lg" fullWidth isLoading={busy} loadingText="Saving">
-            Save new password
+            {isNew ? 'Create password' : 'Save new password'}
           </Button>
         </form>
       )}

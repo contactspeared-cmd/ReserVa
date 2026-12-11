@@ -6,9 +6,9 @@ import { isOriginAllowed } from '../src/config/cors.js';
 import { parsePositiveIntId } from '../src/middleware/validate.js';
 import { createRateLimiter } from '../src/middleware/rateLimit.js';
 import { signToken } from '../src/middleware/authGuard.js';
+import { requestAccessSchema } from '../src/controllers/accessRequestController.js';
 import { initSocket, closeSocket } from '../src/services/socketService.js';
 import {
-  registerSchema,
   changePasswordSchema,
   composeFullName,
 } from '../src/controllers/authController.js';
@@ -147,62 +147,26 @@ test('Backend Hardening Suite', async (t) => {
     );
   });
 
-  await t.test('registerSchema enforces @wmsu.edu.ph email, strong password, confirmPassword, and field rules', () => {
-    const valid = registerSchema.safeParse({
+  await t.test('requestAccessSchema: WMSU email, contact details, and proof for students', () => {
+    const base = {
       firstName: 'Maria',
       lastName: 'Santos',
-      middleInitial: 'C',
-      suffix: 'Jr.',
       email: 'Maria.Santos@WMSU.EDU.PH',
-      password: 'Password1!',
-      confirmPassword: 'Password1!',
+      idNumber: '2022-01458',
       phone: '09171234567',
-      college: 'CCS',
-    });
-    assert.equal(valid.success, true);
-
-    const badEmail = registerSchema.safeParse({
-      firstName: 'Maria',
-      lastName: 'Santos',
-      email: 'maria@gmail.com',
-      password: 'Password1!',
-    });
-    assert.equal(badEmail.success, false);
-
-    const weakPassword = registerSchema.safeParse({
-      firstName: 'Maria',
-      lastName: 'Santos',
-      email: 'maria@wmsu.edu.ph',
-      password: 'password123',
-    });
-    assert.equal(weakPassword.success, false);
-
-    const mismatch = registerSchema.safeParse({
-      firstName: 'Maria',
-      lastName: 'Santos',
-      email: 'maria@wmsu.edu.ph',
-      password: 'Password1!',
-      confirmPassword: 'Password2!',
-    });
-    assert.equal(mismatch.success, false);
-
-    const badPhone = registerSchema.safeParse({
-      firstName: 'Maria',
-      lastName: 'Santos',
-      email: 'maria@wmsu.edu.ph',
-      password: 'Password1!',
-      phone: '0917-abc-123',
-    });
-    assert.equal(badPhone.success, false);
-
-    const emptyCollege = registerSchema.safeParse({
-      firstName: 'Maria',
-      lastName: 'Santos',
-      email: 'maria@wmsu.edu.ph',
-      password: 'Password1!',
-      college: '   ',
-    });
-    assert.equal(emptyCollege.success, false);
+      applicantType: 'faculty',
+      reason: 'I teach evening classes',
+    };
+    const ok = (changes) => requestAccessSchema.safeParse({ ...base, ...changes }).success;
+    assert.equal(requestAccessSchema.parse(base).email, 'maria.santos@wmsu.edu.ph');
+    assert.equal(ok({ email: 'maria@gmail.com' }), false);
+    assert.equal(ok({ email: 'maria@wmsu.edu.ph.evil.com' }), false);
+    assert.equal(ok({ phone: '0917-abc-123' }), false);
+    assert.equal(ok({ idNumber: '' }), false);
+    assert.equal(ok({ reason: 'pls' }), false);
+    assert.equal(ok({ applicantType: 'admin' }), false);
+    assert.equal(ok({ applicantType: 'student' }), false);
+    assert.equal(ok({ applicantType: 'student', permittedBy: 'Dean Cruz' }), true);
   });
 
   await t.test('changePasswordSchema enforces strong password requirements', () => {

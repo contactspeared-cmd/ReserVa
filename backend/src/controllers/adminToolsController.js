@@ -1,5 +1,3 @@
-import crypto from 'crypto';
-import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import prisma from '../prisma.js';
 import { zonesData } from '../utils/staffZones.js';
@@ -8,7 +6,7 @@ import { parsePositiveIntId } from '../middleware/validate.js';
 import { audit, actorName } from '../services/auditService.js';
 import { notifyMany } from '../services/notificationService.js';
 import { offerWaitlistForSlot } from '../services/waitlistService.js';
-import { sendMail } from '../services/mailService.js';
+import { sendSetupLink, unusablePassword } from '../services/accountService.js';
 import { currentSettings, saveSettings, updateSettingsSchema } from '../services/settingsService.js';
 import { manilaDayRange, isIsoDate, manilaTodayStr } from '../utils/time.js';
 import { composeFullName } from './authController.js';
@@ -338,8 +336,6 @@ export const createUserSchema = z
   })
   .refine((v) => v.role !== 'staff' || v.zoneIds.length, { message: 'Staff accounts need at least one zone', path: ['zoneIds'] });
 
-const SETUP_TTL_HOURS = 72;
-
 /** Creates an account and emails a one-time link to set the password. */
 export async function createUserAdmin(req, res, next) {
   try {
@@ -355,8 +351,7 @@ export async function createUserAdmin(req, res, next) {
       return;
     }
 
-    // Unusable random password until the person sets their own.
-    const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+    const passwordHash = await unusablePassword();
     const user = await prisma.user.create({
       data: {
         firstName,
@@ -375,21 +370,10 @@ export async function createUserAdmin(req, res, next) {
       select: { id: true, fullName: true, email: true, role: true },
     });
 
-    const token = crypto.randomBytes(32).toString('base64url');
-    await prisma.passwordResetToken.create({
-      data: {
-        userId: user.id,
-        tokenHash: crypto.createHash('sha256').update(token).digest('hex'),
-        expiresAt: new Date(Date.now() + SETUP_TTL_HOURS * 3600 * 1000),
-      },
-    });
-    const origin = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',')[0].trim();
-    const link = `${origin}/reset-password?token=${encodeURIComponent(token)}`;
-    const mail = await sendMail({
-      to: email,
-      subject: 'Your ReserVa account is ready',
-      text: `Hi ${firstName},\n\nAn account was created for you on WMSU ReserVa. Choose your password with this link (valid for ${SETUP_TTL_HOURS} hours):\n${link}\n\nWMSU ReserVa`,
-    });
+    const mail = await sendSetupLink(
+      { ...user, firstName },
+      { subject: 'Your ReserVa account is ready', intro: 'An account was created for you on WMSU ReserVa.' }
+    );
 
     await audit(req.user, 'USER_CREATED', `${actorName(req.user)} created ${role} account ${user.fullName} (${email}).`, { entityType: 'user', entityId: user.id });
 
@@ -399,7 +383,7 @@ export async function createUserAdmin(req, res, next) {
         ? `Account created. ${firstName} will get an email to set a password.`
         : `Account created. Email isn’t configured, so share this set-password link with ${firstName} directly.`,
       user,
-      ...(mail.delivered ? {} : { setupLink: link }),
+      ...(mail.delivered ? {} : { setupLink: mail.link }),
     });
   } catch (err) {
     next(err);

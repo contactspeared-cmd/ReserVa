@@ -1,17 +1,21 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
-import { Input } from '../../components/common/Input';
+import { Link } from 'react-router-dom';
+import { api } from '../../services/api';
+import { Input, Textarea } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
 import { Icon } from '../../components/common/Icon';
-import { PasswordChecklist } from '../../components/common/PasswordChecklist';
 import { AuthShell } from '../../components/layout/AuthShell';
-import { WMSU_COLLEGE_OPTIONS, NAME_SUFFIX_OPTIONS, WMSU_EMAIL_REGEX, PH_MOBILE_REGEX, isStrongPassword } from '../../constants/wmsu';
+import { WMSU_COLLEGE_OPTIONS, NAME_SUFFIX_OPTIONS, WMSU_EMAIL_REGEX, PH_MOBILE_REGEX } from '../../constants/wmsu';
 
-const STEPS = ['About you', 'Campus details', 'Password'];
+const STEPS = ['About you', 'Campus details', 'Parking request'];
 
-export const REGISTERED_MESSAGE = 'Account created. Sign in with your new password.';
+const APPLICANT_OPTIONS = [
+  { value: '', label: 'Choose one' },
+  { value: 'student', label: 'Student' },
+  { value: 'faculty', label: 'Faculty' },
+  { value: 'staff', label: 'Non-teaching staff' },
+];
 
 /** Returns { field: message } for the first problem in a step (one at a time keeps it calm). */
 function validateStep(step, f) {
@@ -23,17 +27,18 @@ function validateStep(step, f) {
   }
   if (step === 1) {
     if (!WMSU_EMAIL_REGEX.test(f.email.trim())) return { email: 'Use your official address ending in @wmsu.edu.ph.' };
-    if (f.phone && !PH_MOBILE_REGEX.test(f.phone)) return { phone: 'Use 11 digits starting with 09, e.g. 09171234567.' };
+    if (f.idNumber.trim().length < 3) return { idNumber: 'Enter your student or employee ID.' };
+    if (!PH_MOBILE_REGEX.test(f.phone)) return { phone: 'Use 11 digits starting with 09, e.g. 09171234567.' };
     return {};
   }
-  if (!isStrongPassword(f.password)) return { password: 'Meet every requirement below.' };
-  if (f.password !== f.confirmPassword) return { confirmPassword: 'Passwords do not match.' };
+  if (!f.applicantType) return { applicantType: 'Choose one.' };
+  if (f.applicantType === 'student' && f.permittedBy.trim().length < 3) return { permittedBy: 'Name the official or office that permitted you.' };
+  if (f.reason.trim().length < 10) return { reason: 'Tell us why you need to park on campus.' };
   return {};
 }
 
 export const RegisterPage = () => {
-  const { register } = useAuth();
-  const navigate = useNavigate();
+  const [sentTo, setSentTo] = useState(null);
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({
     firstName: '',
@@ -44,8 +49,9 @@ export const RegisterPage = () => {
     idNumber: '',
     college: '',
     phone: '',
-    password: '',
-    confirmPassword: '',
+    applicantType: '',
+    permittedBy: '',
+    reason: '',
   });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState(null);
@@ -79,46 +85,61 @@ export const RegisterPage = () => {
     setFormError(null);
     setIsLoading(true);
     try {
-      await register({
+      await api.requestAccess({
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         middleInitial: form.middleInitial.trim(),
         suffix: form.suffix,
         email: form.email.trim(),
-        password: form.password,
-        confirmPassword: form.confirmPassword,
         idNumber: form.idNumber.trim(),
         college: form.college,
-        phone: form.phone.trim(),
+        phone: form.phone,
+        applicantType: form.applicantType,
+        permittedBy: form.applicantType === 'student' ? form.permittedBy.trim() : '',
+        reason: form.reason.trim(),
       });
-      navigate('/login', { state: { message: REGISTERED_MESSAGE } });
+      setSentTo(form.email.trim());
     } catch (err) {
-      if (err.status === 409) {
-        setStep(1);
-        setErrors({ email: err.message });
-      } else {
-        setFormError(err.message || 'We couldn’t create your account. Check your details and try again.');
-      }
+      setFormError(err.message || 'We couldn’t send your request. Check your details and try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
+  if (sentTo) {
+    return (
+      <AuthShell
+        title="Request sent"
+        footer={
+          <Link to="/login" className="res-auth-page__link">
+            Back to sign in
+          </Link>
+        }
+      >
+        <div className="res-stack" role="status">
+          <p>The parking office will review it and email <strong>{sentTo}</strong>.</p>
+          <p>If you’re approved, that email has a link to create your password. Check your spam folder too.</p>
+          <p className="res-text-sm res-text-muted">Already have an account? Sign in instead; no email will be sent.</p>
+        </div>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell
       wide
-      title="Create your account"
-      subtitle="For WMSU students, faculty and staff with an @wmsu.edu.ph email."
+      title="Request parking access"
+      subtitle="For WMSU students, faculty and staff who have permission to park on campus."
       footer={
         <>
-          Already registered?{' '}
+          Already approved?{' '}
           <Link to="/login" className="res-auth-page__link">
             Sign in
           </Link>
         </>
       }
     >
-      <ol className="res-steps" aria-label="Registration progress" style={{ marginBottom: 'var(--space-6)' }}>
+      <ol className="res-steps" aria-label="Request progress" style={{ marginBottom: 'var(--space-6)' }}>
         {STEPS.map((label, i) => {
           const state = i < step ? 'done' : i === step ? 'current' : 'todo';
           return (
@@ -164,7 +185,8 @@ export const RegisterPage = () => {
             <div className="res-grid-2" style={{ gap: 'var(--space-3)' }}>
               <Input
                 label="Student / Employee ID"
-                optional
+                required
+                error={errors.idNumber}
                 maxLength={20}
                 placeholder="2022-01458"
                 value={form.idNumber}
@@ -172,7 +194,7 @@ export const RegisterPage = () => {
               />
               <Input
                 label="Phone number"
-                optional
+                required
                 type="tel"
                 inputMode="numeric"
                 autoComplete="tel"
@@ -189,16 +211,27 @@ export const RegisterPage = () => {
 
         <div hidden={step !== 2}>
           <>
-            <Input label="Password" required type="password" autoComplete="new-password" value={form.password} onChange={set('password')} error={errors.password} />
-            <PasswordChecklist password={form.password} />
-            <Input
-              label="Confirm password"
+            <Select label="I am a" required value={form.applicantType} onChange={set('applicantType')} options={APPLICANT_OPTIONS} error={errors.applicantType} />
+            {form.applicantType === 'student' && (
+              <Input
+                label="Who permitted you to park?"
+                required
+                maxLength={150}
+                placeholder="e.g. Dean Santos, College of Engineering"
+                helperText="Students need permission first. The parking office will check with them."
+                value={form.permittedBy}
+                onChange={set('permittedBy')}
+                error={errors.permittedBy}
+              />
+            )}
+            <Textarea
+              label="Why do you need to park on campus?"
               required
-              type="password"
-              autoComplete="new-password"
-              value={form.confirmPassword}
-              onChange={set('confirmPassword')}
-              error={errors.confirmPassword}
+              rows={4}
+              maxLength={500}
+              value={form.reason}
+              onChange={set('reason')}
+              error={errors.reason}
             />
           </>
         </div>
@@ -214,8 +247,8 @@ export const RegisterPage = () => {
               Next
             </Button>
           ) : (
-            <Button type="submit" size="lg" fullWidth isLoading={isLoading} loadingText="Creating account">
-              Create account
+            <Button type="submit" size="lg" fullWidth isLoading={isLoading} loadingText="Sending">
+              Send request
             </Button>
           )}
         </div>

@@ -12,6 +12,7 @@ export const ADMIN_NAV = [
   {
     title: 'People',
     items: [
+      { to: '/admin/requests', label: 'Access requests', icon: 'users', countKey: 'pendingRequests' },
       { to: '/admin/vehicles', label: 'Vehicle checks', icon: 'shield', countKey: 'pendingVehicles' },
       { to: '/admin/users', label: 'Accounts', icon: 'users' },
     ],

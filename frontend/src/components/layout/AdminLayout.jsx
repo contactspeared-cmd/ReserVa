@@ -68,12 +68,16 @@ function ConsoleShell() {
     };
   }, [sidebarOpen]);
 
-  // Sidebar badge: vehicles waiting for review.
+  // Sidebar badges: requests and vehicles waiting for review.
   const loadCounts = useCallback(() => {
     if (!isAdmin) return;
     api
       .getAdminVehicles({ status: 'pending', pageSize: 1 })
-      .then((res) => setCounts({ pendingVehicles: res.counts?.pending ?? res.pagination?.total ?? 0 }))
+      .then((res) => setCounts((c) => ({ ...c, pendingVehicles: res.counts?.pending ?? res.pagination?.total ?? 0 })))
+      .catch(() => {});
+    api
+      .getAccessRequests({ status: 'pending', pageSize: 1 })
+      .then((res) => setCounts((c) => ({ ...c, pendingRequests: res.counts?.pending || 0 })))
       .catch(() => {});
   }, [isAdmin]);
   useEffect(() => {

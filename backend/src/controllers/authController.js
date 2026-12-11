@@ -7,8 +7,6 @@ import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
 import { signToken } from '../middleware/authGuard.js';
 import { sendMail } from '../services/mailService.js';
 
-const SUFFIX_VALUES = ['', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
-
 const strongPasswordSchema = z
   .string()
   .min(8, 'Password must be at least 8 characters')
@@ -40,44 +38,6 @@ export function composeFullName({ firstName, middleInitial, lastName, suffix }) 
     .join(' ');
 }
 
-export const registerSchema = z
-  .object({
-    firstName: z.string().trim().min(1, 'First name is required'),
-    lastName: z.string().trim().min(1, 'Last name is required'),
-    middleInitial: z
-      .string()
-      .trim()
-      .max(2, 'Middle initial must be at most 2 letters')
-      .regex(/^[A-Za-z]{0,2}$/, 'Middle initial must contain letters only')
-      .optional(),
-    suffix: z.enum(SUFFIX_VALUES).optional(),
-    email: z
-      .string()
-      .trim()
-      .email('Please enter a valid email address')
-      .refine((val) => val.toLowerCase().endsWith('@wmsu.edu.ph'), {
-        message: 'Email must be a valid @wmsu.edu.ph address',
-      }),
-    password: strongPasswordSchema,
-    confirmPassword: z.string().optional(),
-    idNumber: z.string().trim().optional(),
-    college: z.string().trim().min(1, 'College/Department cannot be empty').optional(),
-    phone: z
-      .string()
-      .trim()
-      .refine((val) => val === '' || /^09\d{9}$/.test(val), {
-        message: 'Phone number must be 11 digits starting with 09 (e.g. 09171234567)',
-      })
-      .optional(),
-  })
-  .refine(
-    (data) => data.confirmPassword === undefined || data.confirmPassword === data.password,
-    {
-      message: 'Passwords do not match',
-      path: ['confirmPassword'],
-    }
-  );
-
 export const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
   password: z.string().min(1, 'Password is required'),
@@ -99,74 +59,6 @@ export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
   newPassword: strongPasswordSchema,
 });
-
-export async function register(req, res, next) {
-  try {
-    const {
-      firstName,
-      lastName,
-      middleInitial,
-      suffix,
-      email,
-      password,
-      idNumber,
-      college,
-      phone,
-    } = req.body;
-
-    const normalizedEmail = email.toLowerCase();
-    const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
-    if (existingUser) {
-      res.status(409).json({ success: false, message: 'An account with this email already exists.' });
-      return;
-    }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-    const fullName = composeFullName({ firstName, middleInitial, lastName, suffix });
-    const cleanMiddle = middleInitial?.trim() || null;
-    const cleanSuffix = suffix?.trim() || null;
-
-    const user = await prisma.user.create({
-      data: {
-        fullName,
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        middleInitial: cleanMiddle,
-        suffix: cleanSuffix,
-        email: normalizedEmail,
-        passwordHash,
-        role: 'user',
-        memberType: 'user',
-        idNumber: idNumber?.trim() || null,
-        college: college?.trim() || null,
-        phone: phone?.trim() || null,
-        status: 'active',
-      },
-    });
-
-    res.status(201).json({
-      success: true,
-      message: 'Registration successful! Please log in with your new account.',
-      user: {
-        id: user.id,
-        fullName: user.fullName,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        middleInitial: user.middleInitial,
-        suffix: user.suffix,
-        email: user.email,
-        role: user.role,
-        memberType: user.memberType,
-        idNumber: user.idNumber,
-        college: user.college,
-        phone: user.phone,
-        status: user.status,
-      },
-    });
-  } catch (err) {
-    next(err);
-  }
-}
 
 export async function login(req, res, next) {
   try {
@@ -219,6 +111,7 @@ export async function login(req, res, next) {
         status: user.status,
         assignedZoneId: user.assignedZoneId,
         isFaculty: user.isFaculty,
+        permitUntil: user.permitUntil,
         zones: zonesOf(zoneInfo),
       },
     });
@@ -249,6 +142,7 @@ export async function getMe(req, res, next) {
         status: true,
         assignedZoneId: true,
         isFaculty: true,
+        permitUntil: true,
         ...zonesSelect,
         createdAt: true,
         vehicles: {

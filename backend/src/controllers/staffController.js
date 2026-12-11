@@ -3,6 +3,7 @@ import prisma from '../prisma.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
 import { emitSlotUpdate, emitReservationChange } from '../services/socketService.js';
 import { notifyUser } from '../services/notificationService.js';
+import { assertPermit } from '../utils/permit.js';
 import { HttpError } from '../utils/httpError.js';
 import { changeReservationStatus, syncSlotStatus } from '../services/reservationStatusService.js';
 import { audit, actorName } from '../services/auditService.js';
@@ -497,6 +498,7 @@ export async function createWalkIn(req, res, next) {
     const now = new Date();
     const startTime = new Date(Math.floor(now.getTime() / 60000) * 60000);
     const endTime = new Date(startTime.getTime() + durationMinutes * 60000);
+    assertPermit(vehicle.user, endTime);
     const window = validateReservationTimeWindow(zone.operatingHours, startTime, endTime, vehicle.user);
     if (!window.valid) {
       res.status(400).json({ success: false, message: window.message });

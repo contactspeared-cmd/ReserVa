@@ -42,6 +42,7 @@ const AdminUsersPage = page(() => import('./pages/admin/AdminUsersPage'), 'Admin
 const AdminReportsPage = page(() => import('./pages/admin/AdminReportsPage'), 'AdminReportsPage');
 const AdminAuditLogPage = page(() => import('./pages/admin/AdminAuditLogPage'), 'AdminAuditLogPage');
 const AdminAnnouncementsPage = page(() => import('./pages/admin/AdminAnnouncementsPage'), 'AdminAnnouncementsPage');
+const AdminAccessRequestsPage = page(() => import('./pages/admin/AdminAccessRequestsPage'), 'AdminAccessRequestsPage');
 const AdminWaitlistPage = page(() => import('./pages/admin/AdminWaitlistPage'), 'AdminWaitlistPage');
 const AdminSettingsPage = page(() => import('./pages/admin/AdminSettingsPage'), 'AdminSettingsPage');
 
@@ -120,6 +121,7 @@ export default function App() {
                   <Route path="vehicles" element={<AdminVehiclesPage />} />
                   <Route path="reservations" element={<AdminReservationsPage />} />
                   <Route path="users" element={<AdminUsersPage />} />
+                  <Route path="requests" element={<AdminAccessRequestsPage />} />
                   <Route path="waitlist" element={<AdminWaitlistPage />} />
                   <Route path="reports" element={<AdminReportsPage />} />
                   <Route path="audit" element={<AdminAuditLogPage />} />

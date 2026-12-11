@@ -46,6 +46,13 @@ export const bookingRateLimiter = createRateLimiter({
   message: 'You’re doing that too often. Wait a few minutes and try again.',
 });
 
+/** Account requests. Generous, because a whole campus can share one internet address. */
+export const accessRateLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 60,
+  message: 'Too many requests from this network. Please try again in an hour.',
+});
+
 export const authRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 20,
