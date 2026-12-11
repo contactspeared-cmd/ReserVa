@@ -218,6 +218,7 @@ export async function login(req, res, next) {
         phone: user.phone,
         status: user.status,
         assignedZoneId: user.assignedZoneId,
+        isFaculty: user.isFaculty,
         zones: zonesOf(zoneInfo),
       },
     });
@@ -247,6 +248,7 @@ export async function getMe(req, res, next) {
         phone: true,
         status: true,
         assignedZoneId: true,
+        isFaculty: true,
         ...zonesSelect,
         createdAt: true,
         vehicles: {

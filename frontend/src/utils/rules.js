@@ -12,12 +12,31 @@ export const RULES = {
   maxDurationHours: 8,
   maxDaysAhead: 3,
   dailyCutoffMinutes: 16 * 60,
+  extensionCutoffMinutes: 18 * 60,
+  campusCloseMinutes: 20 * 60,
   waitlistOfferMinutes: 20,
   maxVehiclesPerUser: 3,
   checkInRadiusM: 30,
 };
 
+// What the server sent, before the signed-in account's privileges are applied.
+let base = { ...RULES };
+let faculty = false;
 const listeners = new Set();
+
+function publish() {
+  Object.assign(RULES, base);
+  // Faculty may book and stay until campus closes.
+  if (faculty) RULES.dailyCutoffMinutes = RULES.extensionCutoffMinutes = base.campusCloseMinutes;
+  listeners.forEach((fn) => fn({ ...RULES }));
+}
+
+/** Called when the signed-in account changes. */
+export function setFaculty(value) {
+  faculty = Boolean(value);
+  publish();
+}
+
 let loading = null;
 
 export function loadRules() {
@@ -25,8 +44,8 @@ export function loadRules() {
     loading = api
       .getPublicRules()
       .then((res) => {
-        Object.assign(RULES, res.rules || {});
-        listeners.forEach((fn) => fn({ ...RULES }));
+        base = { ...base, ...(res.rules || {}) };
+        publish();
       })
       .catch(() => {
         loading = null; // retry on next call; defaults stay in place

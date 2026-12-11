@@ -12,6 +12,15 @@ export const BUSINESS_RULES = {
   // Bookings must end by this time of day (minutes after midnight, campus time). 960 = 4:00 PM.
   DAILY_CUTOFF_MINUTES: parseInt(process.env.DAILY_CUTOFF_MINUTES || '960', 10),
 
+  // The one extension may run past the booking cut-off until this time (same day). 1080 = 6:00 PM.
+  EXTENSION_CUTOFF_MINUTES: parseInt(process.env.EXTENSION_CUTOFF_MINUTES || '1080', 10),
+
+  // Campus closes: staff can't let anyone stay later than this. 1200 = 8:00 PM.
+  CAMPUS_CLOSE_MINUTES: parseInt(process.env.CAMPUS_CLOSE_MINUTES || '1200', 10),
+
+  // Parked this long after the originally booked end: staff contact the driver.
+  LONG_STAY_MINUTES: parseInt(process.env.LONG_STAY_MINUTES || '120', 10),
+
   // How long a waitlist offer is held before passing to the next driver.
   WAITLIST_OFFER_MINUTES: parseInt(process.env.WAITLIST_OFFER_MINUTES || '20', 10),
 

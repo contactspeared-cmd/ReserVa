@@ -4,6 +4,7 @@ import { BUSINESS_RULES } from '../config/constants.js';
 import { offerWaitlistForSlot } from './waitlistService.js';
 import { changeReservationStatus, syncSlotStatus } from './reservationStatusService.js';
 import { relocateMatching } from './relocationService.js';
+import { alertLongStays, keepFacultyParked } from './stayService.js';
 import { emitSlotUpdate } from './socketService.js';
 import { getManilaDateTimeParts } from '../controllers/reservationController.js';
 import { emailUser, notifyUser, notifyZoneStaff } from './notificationService.js';
@@ -39,7 +40,10 @@ export async function runReservationSweep(now = new Date()) {
   for (const r of neverFree) {
     await safeTransition(r.id, 'cancelled', { reason: 'Another car stayed in your bay. This does not count as a no-show.' });
   }
-  await prisma.reservation.updateMany({ where: blocked, data: { graceFrom: now } });
+  await prisma.reservation.updateMany({
+    where: { ...blocked, OR: [{ graceFrom: null }, { graceFrom: { lt: now } }] },
+    data: { graceFrom: now },
+  });
 
   // 1. Never checked in within the grace period → no-show (slot released, owner notified).
   const noShowReservations = await prisma.reservation.findMany({
@@ -56,6 +60,8 @@ export async function runReservationSweep(now = new Date()) {
       noShows += 1;
     }
   }
+
+  await keepFacultyParked(now);
 
   // 2. Checked in and past the end time without checking out → overstay.
   //    The car may still be there, so the bay stays occupied (never offered to others).
@@ -107,6 +113,8 @@ export async function runReservationSweep(now = new Date()) {
     );
   }
 
+  await alertLongStays(now);
+
   // 2c. Bookings starting now: the bay shows as reserved (and back to available when one ends).
   const touching = await prisma.reservation.findMany({
     where: {
@@ -126,7 +134,8 @@ export async function runReservationSweep(now = new Date()) {
   // 3. Remind people whose parking is about to end.
   const soon = new Date(now.getTime() + REMINDER_LEAD_MINUTES * 60 * 1000);
   const ending = await prisma.reservation.findMany({
-    where: { status: 'occupied', endTime: { gt: now, lte: soon }, reminderSentAt: null },
+    // Faculty are kept parked automatically, so "time's nearly up" would be wrong for them.
+    where: { status: 'occupied', endTime: { gt: now, lte: soon }, reminderSentAt: null, user: { isFaculty: false } },
     include: { slot: { select: { slotNumber: true } } },
   });
   for (const r of ending) {

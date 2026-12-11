@@ -8,7 +8,7 @@ import { formatDay, formatTime, formatTimeRange, referenceOf, VEHICLE_TYPE_LABEL
 export function BookingDetails({ reservation: r, onClose }) {
   const rows = r
     ? [
-        ['Driver', r.user?.fullName],
+        ['Driver', r.user?.isFaculty ? `${r.user.fullName} (Faculty)` : r.user?.fullName],
         ['Phone', r.user?.phone && <a href={`tel:${r.user.phone}`}>{r.user.phone}</a>],
         ['Email', r.user?.email && <a href={`mailto:${r.user.email}`}>{r.user.email}</a>],
         ['ID number', r.user?.idNumber],

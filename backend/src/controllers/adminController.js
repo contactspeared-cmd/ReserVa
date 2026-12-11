@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import prisma from '../prisma.js';
-import { ACTIVE_RESERVATION_STATUSES } from '../config/constants.js';
+import { ACTIVE_RESERVATION_STATUSES, BUSINESS_RULES } from '../config/constants.js';
 import { withZones, zonesData, zonesOf, zonesSelect } from '../utils/staffZones.js';
+import { minutesLabel } from '../utils/time.js';
 import { refreshUserSockets } from '../services/socketService.js';
 import { cancelUpcoming } from '../services/relocationService.js';
 import { parsePositiveIntId } from '../middleware/validate.js';
@@ -186,6 +187,7 @@ export async function getUsersAdmin(req, res, next) {
         college: true,
         phone: true,
         status: true,
+        isFaculty: true,
         createdAt: true,
         ...zonesSelect,
         _count: {
@@ -290,6 +292,49 @@ export async function updateUserStatusAdmin(req, res, next) {
       success: true,
       message: `User ${user.fullName} status updated to ${status}.${cancelled ? ` ${cancelled} upcoming booking${cancelled === 1 ? ' was' : 's were'} cancelled.` : ''}`,
       user: updated,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export const facultySchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1, 'Choose at least one account').max(200),
+  isFaculty: z.boolean(),
+});
+
+/** Grants or removes the faculty privilege for the chosen accounts. */
+export async function setFacultyAdmin(req, res, next) {
+  try {
+    const { ids, isFaculty } = req.body;
+    const users = await prisma.user.findMany({
+      where: { id: { in: ids }, isFaculty: !isFaculty, ...(isFaculty ? { status: 'active' } : {}) },
+      select: { id: true, fullName: true, email: true },
+    });
+    await prisma.user.updateMany({ where: { id: { in: users.map((u) => u.id) } }, data: { isFaculty } });
+    for (const u of users) {
+      await audit(
+        req.user,
+        isFaculty ? 'FACULTY_GRANTED' : 'FACULTY_REMOVED',
+        `${actorName(req.user)} ${isFaculty ? 'gave' : 'removed'} faculty parking ${isFaculty ? 'to' : 'from'} ${u.fullName} (${u.email}).`,
+        { entityType: 'user', entityId: u.id }
+      );
+      await notifyUser(u.id, {
+        type: 'account_faculty',
+        title: isFaculty ? 'You now have faculty parking' : 'Faculty parking removed',
+        message: isFaculty
+          ? `You can book and stay parked until ${minutesLabel(BUSINESS_RULES.CAMPUS_CLOSE_MINUTES)} without asking staff.`
+          : 'The usual parking times apply to your account again.',
+      });
+      refreshUserSockets(u.id);
+    }
+    const n = users.length;
+    res.json({
+      success: true,
+      updated: n,
+      message: n
+        ? `${n} account${n === 1 ? '' : 's'} ${isFaculty ? 'now ha' + (n === 1 ? 's' : 've') : 'no longer ha' + (n === 1 ? 's' : 've')} faculty parking.`
+        : 'Nothing to change.',
     });
   } catch (err) {
     next(err);

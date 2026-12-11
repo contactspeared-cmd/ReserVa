@@ -8,7 +8,7 @@ import { audit, actorName } from '../services/auditService.js';
 import { relocateReservation } from '../services/relocationService.js';
 import { changeReservationStatus, syncSlotStatus } from '../services/reservationStatusService.js';
 import { notifyUser, notifyZoneStaff } from '../services/notificationService.js';
-import { manilaDayRange, isIsoDate } from '../utils/time.js';
+import { manilaDayRange, isIsoDate, minutesLabel } from '../utils/time.js';
 import { overlapWhere, blockingWhere } from '../utils/overlap.js';
 import { withReferenceCode } from '../utils/referenceCode.js';
 import { parseOperatingHours } from '../utils/operatingHours.js';
@@ -166,7 +166,7 @@ export const extendReservationSchema = z.object({
     .number()
     .int('Extension must be a whole number of minutes')
     .min(15, 'Extension must be at least 15 minutes')
-    .max(240, 'Cannot extend by more than 4 hours'),
+    .max(120, 'You can extend by up to 2 hours. For longer, ask parking staff.'),
 });
 
 const MANILA_TZ = 'Asia/Manila';
@@ -192,7 +192,7 @@ export function getManilaDateTimeParts(date) {
   };
 }
 
-export function validateReservationTimeWindow(operatingHours, startTime, endTime) {
+export function validateReservationTimeWindow(operatingHours, startTime, endTime, { isFaculty = false } = {}) {
   const startParts = getManilaDateTimeParts(startTime);
   const endParts = getManilaDateTimeParts(endTime);
 
@@ -204,7 +204,8 @@ export function validateReservationTimeWindow(operatingHours, startTime, endTime
     };
   }
 
-  const cutoff = BUSINESS_RULES.DAILY_CUTOFF_MINUTES;
+  // Faculty may book until campus closes (evening classes).
+  const cutoff = isFaculty ? BUSINESS_RULES.CAMPUS_CLOSE_MINUTES : BUSINESS_RULES.DAILY_CUTOFF_MINUTES;
   if (startParts.totalMinutes >= cutoff || endParts.totalMinutes > cutoff) {
     const hh = Math.floor(cutoff / 60);
     const mm = String(cutoff % 60).padStart(2, '0');
@@ -323,7 +324,7 @@ export async function createReservation(req, res, next) {
       return;
     }
 
-    const timeWindowCheck = validateReservationTimeWindow(slot.zone.operatingHours, startTime, endTime);
+    const timeWindowCheck = validateReservationTimeWindow(slot.zone.operatingHours, startTime, endTime, req.user);
     if (!timeWindowCheck.valid) {
       res.status(400).json({
         success: false,
@@ -660,6 +661,18 @@ export async function checkOutReservation(req, res, next) {
   }
 }
 
+/**
+ * An extension may pass the zone's closing time and the booking cut-off, up to
+ * the extension cut-off, so a booking ending at closing time still has leeway.
+ * It must end the same day: no overnight parking.
+ */
+export function extensionError(startTime, newEnd, { isFaculty = false } = {}) {
+  const end = getManilaDateTimeParts(newEnd);
+  const cutoff = isFaculty ? BUSINESS_RULES.CAMPUS_CLOSE_MINUTES : BUSINESS_RULES.EXTENSION_CUTOFF_MINUTES;
+  if (end.dateStr === getManilaDateTimeParts(startTime).dateStr && end.totalMinutes <= cutoff) return null;
+  return `Extensions end by ${minutesLabel(cutoff)}. To stay later, ask parking staff.`;
+}
+
 export async function extendReservation(req, res, next) {
   try {
     const reservationId = parsePositiveIntId(req.params.id);
@@ -685,7 +698,7 @@ export async function extendReservation(req, res, next) {
       await tx.$queryRaw`SELECT id FROM slots WHERE id = ${owned.slotId} FOR UPDATE`;
       const reservation = await tx.reservation.findFirst({
         where: { id: reservationId },
-        include: { slot: { include: { zone: true } } },
+        include: { slot: { include: { zone: true } }, user: { select: { isFaculty: true } } },
       });
 
       if (!reservation) {
@@ -694,6 +707,12 @@ export async function extendReservation(req, res, next) {
 
       if (!ACTIVE_RESERVATION_STATUSES.includes(reservation.status)) {
         throw new Error(`INVALID_STATUS:${reservation.status}`);
+      }
+      if (reservation.extendedAt) {
+        throw new HttpError(409, 'You’ve already extended this booking. To stay longer, ask parking staff.', 'ALREADY_EXTENDED');
+      }
+      if (reservation.stayDecision === 'leave') {
+        throw new HttpError(409, 'Staff have asked you to move your car. Please talk to them directly.', 'ASKED_TO_LEAVE');
       }
       // Someone still parked past their time may stay longer if nobody needs the bay.
       const parked = reservation.status !== 'reserved';
@@ -708,14 +727,9 @@ export async function extendReservation(req, res, next) {
       if (newEndTime <= new Date()) {
         throw new HttpError(400, 'You’re already past that time. Choose a longer extension.');
       }
-      const totalDurationMin = (newEndTime.getTime() - reservation.startTime.getTime()) / (1000 * 60);
-      if (totalDurationMin > BUSINESS_RULES.MAX_DURATION_HOURS * 60) {
-        throw new Error('MAX_DURATION_EXCEEDED');
-      }
-
-      const windowCheck = validateReservationTimeWindow(reservation.slot.zone.operatingHours, reservation.startTime, newEndTime);
-      if (!windowCheck.valid) {
-        throw new HttpError(400, windowCheck.message, windowCheck.code);
+      const tooLate = extensionError(reservation.startTime, newEndTime, reservation.user);
+      if (tooLate) {
+        throw new HttpError(400, tooLate, 'EXTENSION_CUTOFF');
       }
 
       const conflict = await tx.reservation.findFirst({
@@ -733,7 +747,16 @@ export async function extendReservation(req, res, next) {
       return tx.reservation.update({
         where: { id: reservationId },
         // A new end time needs its own reminder (and overstay alert).
-        data: { endTime: newEndTime, reminderSentAt: null, overstayAlertedAt: null, ...(parked && { status: 'occupied' }) },
+        data: {
+          endTime: newEndTime,
+          extendedAt: new Date(),
+          originalEndTime: reservation.originalEndTime || reservation.endTime,
+          // Running late: the bay is held for that much longer too.
+          ...(!parked && {
+            graceFrom: new Date(Math.max(reservation.startTime, reservation.graceFrom || 0) + extendMinutes * 60000),
+          }),
+          reminderSentAt: null, overstayAlertedAt: null, ...(parked && { status: 'occupied' }),
+        },
         include: { slot: { include: { zone: true } }, vehicle: true },
       });
     });
@@ -759,13 +782,6 @@ export async function extendReservation(req, res, next) {
     if (err.message?.startsWith('INVALID_STATUS:')) {
       const status = err.message.split(':')[1];
       res.status(400).json({ success: false, message: `Cannot extend a reservation with status "${status}".` });
-      return;
-    }
-    if (err.message === 'MAX_DURATION_EXCEEDED') {
-      res.status(400).json({
-        success: false,
-        message: `Total reservation duration cannot exceed ${BUSINESS_RULES.MAX_DURATION_HOURS} hours.`,
-      });
       return;
     }
     if (err.message === 'ALREADY_ENDED') {

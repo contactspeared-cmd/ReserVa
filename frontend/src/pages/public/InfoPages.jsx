@@ -31,7 +31,7 @@ const faq = (r) => [
   },
   {
     q: 'Can I stay longer?',
-    a: 'Yes, open your pass and choose Extend, as long as the slot isn’t booked after you and it stays within the zone’s hours. We remind you 15 minutes before your time ends.',
+    a: `Yes, once per booking: open your pass and choose Extend (up to 2 hours, until ${cutoffLabel(r.extensionCutoffMinutes)} at the latest). It also holds your bay if you’re running late. Faculty accounts can stay until campus closes without asking. If you need longer, such as for an evening class, ask staff from your pass; they can let you stay until campus closes at ${cutoffLabel(r.campusCloseMinutes)}. If you stay 2 hours past your booking, staff will text or email you. Overnight parking isn’t allowed.`,
   },
   {
     q: 'The zone is full. What can I do?',

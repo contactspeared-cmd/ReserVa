@@ -4,6 +4,8 @@ import {
   getUsersAdmin,
   updateUserStatusAdmin,
   updateUserStatusSchema,
+  setFacultyAdmin,
+  facultySchema,
   updateUserRoleAdmin,
   updateUserRoleSchema,
   usersQuerySchema,
@@ -60,6 +62,7 @@ router.patch('/reservations/:id/status', validateBody(updateReservationStatusSch
 
 router.get('/users', validateQuery(usersQuerySchema), getUsersAdmin);
 router.post('/users', validateBody(createUserSchema), createUserAdmin);
+router.patch('/users/faculty', validateBody(facultySchema), setFacultyAdmin);
 router.patch('/users/:id/status', validateBody(updateUserStatusSchema), updateUserStatusAdmin);
 router.patch('/users/:id/role', validateBody(updateUserRoleSchema), updateUserRoleAdmin);
 

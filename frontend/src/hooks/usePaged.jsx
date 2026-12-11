@@ -11,6 +11,7 @@ export function usePaged(items, pageSize, noun = 'result', resetKey) {
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
   const current = Math.min(page, totalPages);
   return {
+    total: items.length,
     visible: items.slice((current - 1) * pageSize, current * pageSize),
     pager:
       totalPages > 1 ? (

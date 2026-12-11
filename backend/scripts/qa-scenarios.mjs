@@ -7,7 +7,7 @@ const u = new URL(process.env.DATABASE_URL.replace(/\$\{(\w+)\}/g, (_, k) => pro
 if (!['localhost','127.0.0.1'].includes(u.hostname)) throw new Error('not local');
 u.pathname = '/reserva_qa';
 process.env.DATABASE_URL = u.href; process.env.PGDATABASE='reserva_qa';
-Object.assign(process.env,{PORT:'5055',DAILY_CUTOFF_MINUTES:'1439',NODE_ENV:'development'});
+Object.assign(process.env,{PORT:'5055',DAILY_CUTOFF_MINUTES:'1439',EXTENSION_CUTOFF_MINUTES:'1439',CAMPUS_CLOSE_MINUTES:'1439',NODE_ENV:'development'});
 execSync('npx prisma db push --skip-generate',{stdio:'pipe',env:process.env});
 const { default: prisma } = await import('../src/prisma.js');
 const { signToken } = await import('../src/middleware/authGuard.js');
@@ -183,6 +183,58 @@ x=await call(staffB,'POST',`/staff/reservations/${r.id}/exit`);ok(x.s===404,'no 
 x=await call(staff,'GET','/staff/reservations');ok(x.s===200&&x.count===1,'older single-zone staff still work',x);
 x=await call(admin,'POST','/admin/users',{firstName:'Q',lastName:'A',email:'qa.multi@wmsu.edu.ph',role:'staff',zoneIds:[zone.id,zoneB.id]});ok(x.s===201&&(await prisma.user.findFirst({where:{email:'qa.multi@wmsu.edu.ph'},include:{staffZones:true}})).staffZones.length===2,'create with zones',x);
 x=await setZones([zoneB.id],'user');ok(x.s===200&&x.user.zones.length===0,'demoted loses zones',x);
+await clear();
+// ===== one extension, then staff decide
+await prisma.user.update({where:{id:staffB.id},data:{role:'staff',assignedZoneId:zoneB.id}});
+// fresh drivers: the booking rate limit is per account
+for(const i of [0,1]){d[i]=await mk('fresh'+i,'user');v[i]=await prisma.vehicle.create({data:{userId:d[i].id,plateNumber:'FR'+i+'123',type:'car',verificationStatus:'verified',orCrDocument:'x.pdf'}})}
+const ext=(u,id,m)=>call(u,'POST',`/reservations/${id}/extend`,{extendMinutes:m});
+await clear();o1=await park(0,-60,10);await taken();x=await ext(d[0],o1.id,180);ok(x.s===400,'over 2h refused',x);
+x=await ext(d[0],o1.id,30);g=await get(o1.id);ok(x.s===200&&g.extendedAt&&g.originalEndTime.getTime()===o1.endTime.getTime(),'extends once',x);
+x=await ext(d[0],o1.id,15);ok(x.code==='ALREADY_EXTENDED','not twice',x);
+await clear();o1=await park(0,-60,10);await taken();x=await Promise.all([ext(d[0],o1.id,15),ext(d[0],o1.id,15)]);ok(x.filter(q=>q.s===200).length===1,'double tap extends once',x.map(q=>q.s));
+// running late: the extension holds the bay
+await clear();w=await R(1,0,'reserved',-10,60);x=await ext(d[1],w.id,30);g=await get(w.id);ok(x.s===200&&g.graceFrom>T(15),'late extend',x);
+await prisma.reservation.update({where:{id:w.id},data:{startTime:T(-35),graceFrom:T(-5)}});await runReservationSweep();ok((await get(w.id)).status==='reserved','held while late');x=await ci({position:at(s0)},d[1],w.id);ok(x.s===200,'late check-in',x);
+// long stay (2 hours past the booked end)
+const stay=(u,b)=>call(u,'POST',`/staff/reservations/${o1.id}/stay`,b);const iso=m=>T(m).toISOString();
+const ls=async()=>(await call(staff,'GET','/staff/reservations/long-stays')).count;
+await clear();o1=await park(0,-200,-60,'overstay');await taken();await runReservationSweep();ok(await ls()===0&&!(await get(o1.id)).longStayAlertedAt,'1h past: not yet');
+const md=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'Asia/Manila'});
+if(md(T(-125))===md(T(60))){await clear();o1=await park(0,-240,-125,'overstay');await taken();await runReservationSweep();await runReservationSweep();ok(await ls()===1,'2h past: staff asked',await ls());
+ok(await prisma.notification.count({where:{type:'staff_long_stay',userId:staff.id}})===1&&await prisma.notification.count({where:{type:'reservation_long_stay',userId:d[0].id}})===1,'warned once each');
+x=await stay(staffB,{decision:'leave'});ok(x.s===404,'other zone staff refused',x);
+x=await stay(d[0],{decision:'allow',until:iso(30),note:'self'});ok(x.s===403,'driver cannot approve self',x);
+x=await stay(staff,{decision:'allow',until:iso(30)});ok(x.s===400,'allow needs a reason',x);
+x=await stay(staff,{decision:'allow',until:iso(24*60),note:'overnight'});ok(x.code==='AFTER_CLOSING','never past closing',x);
+x=await stay(staff,{decision:'allow',until:iso(-5),note:'past'});ok(x.code==='INVALID_UNTIL','not in the past',x);
+w=await R(1,0,'reserved',20,50);x=await stay(staff,{decision:'allow',until:iso(30),note:'Faculty meeting ran over'});g=await get(o1.id);ok(x.s===200&&g.status==='occupied'&&g.endTime>T(25),'let stay',x);ok((await get(w.id)).slotId!==s0.id&&/moved/.test(x.message),'next booking moved',x);
+await runReservationSweep();ok(await ls()===0&&(await get(o1.id)).status==='occupied','no alert while allowed');
+await prisma.reservation.update({where:{id:o1.id},data:{endTime:T(-1)}});await runReservationSweep();ok(await ls()===1,'asked again after the allowed time');
+x=await stay(staff,{decision:'leave',note:'Event parking needed'});ok(x.s===200&&(await prisma.notification.findFirst({where:{userId:d[0].id,title:'Please move your car now'}})),'ask to leave',x);
+x=await ext(d[0],o1.id,60);ok(x.s>=400,'no extend after that',x);x=await call(d[0],'POST',`/reservations/${o1.id}/request-stay`,{reason:'please'});ok(x.code==='ASKED_TO_LEAVE','no request after that',x);
+x=await call(d[0],'POST',`/reservations/${o1.id}/check-out`);ok(x.s===200&&await ls()===0,'then leaves',x);
+x=await stay(staff,{decision:'allow',until:iso(30),note:'gone'});ok(x.code==='NOT_PARKED','nothing to decide once gone',x);}
+// asking staff
+await clear();o1=await park(0,-60,10);await taken();const ask=(u,reason)=>call(u,'POST',`/reservations/${o1.id}/request-stay`,{reason});
+x=await ask(d[1],'class');ok(x.s===404,'ask idor',x);x=await ask(d[0],'');ok(x.s===400,'ask needs reason',x);x=await ask(d[0],'Class until 7 PM');ok(x.s===200&&await ls()===1,'asks',x);x=await ask(d[0],'again');ok(x.s===409,'asks once',x);
+// campus closing
+{const {BUSINESS_RULES:BR}=await import('../src/config/constants.js');const {campusTimeOn}=await import('../src/utils/time.js');const mins=Math.floor((Date.now()-campusTimeOn(new Date(),0))/60000);
+if(mins>10&&mins<1400){await clear();o1=await park(0,-30,5);await taken();BR.CAMPUS_CLOSE_MINUTES=mins+20;await runReservationSweep();await runReservationSweep();ok(await prisma.notification.count({where:{userId:d[0].id,type:'reservation_closing'}})===1&&await ls()===0,'closing warning once');
+BR.CAMPUS_CLOSE_MINUTES=mins-1;await runReservationSweep();await runReservationSweep();ok(await ls()===1&&(await prisma.notification.findMany({where:{userId:staff.id,title:'Car still here after closing'}})).length===1,'after closing: staff told at once');BR.CAMPUS_CLOSE_MINUTES=1439;}}
+// faculty
+const fac=(u,ids,isFaculty)=>call(u,'PATCH','/admin/users/faculty',{ids,isFaculty});
+x=await fac(staff,[d[0].id],true);ok(x.s===403,'staff cannot grant faculty',x);x=await fac(d[0],[d[0].id],true);ok(x.s===403,'driver cannot grant faculty',x);
+x=await fac(admin,[],true);ok(x.s===400,'faculty needs accounts',x);x=await fac(admin,[d[0].id,d[1].id],true);ok(x.updated===2,'grant faculty to several',x);x=await fac(admin,[d[0].id],true);ok(x.updated===0,'grant twice is harmless',x);await fac(admin,[d[1].id],false);
+x=await call(d[0],'GET','/auth/me');ok(x.user.isFaculty===true,'me faculty',x);x=await call(d[0],'PATCH','/auth/me',{isFaculty:true,role:'admin'});ok((await prisma.user.findUnique({where:{id:d[0].id}})).role==='user','no self-promotion');
+const {campusTimeOn:cto}=await import('../src/utils/time.js');const closeAt=cto(new Date(),1439);
+if(md(T(-240))===md(T(60))){await clear();o1=await park(0,-240,-1);await taken();await runReservationSweep();await runReservationSweep();g=await get(o1.id);ok(g.status==='occupied'&&g.endTime.getTime()===closeAt.getTime(),'faculty stay parked',g);ok(await prisma.notification.count({where:{userId:d[0].id}})===0&&await ls()===0,'no warnings for faculty');
+await prisma.reservation.update({where:{id:o1.id},data:{originalEndTime:T(-200)}});await runReservationSweep();ok(await ls()===0,'no long-stay call for faculty');
+x=await call(d[0],'POST',`/reservations/${o1.id}/check-out`);ok(x.s===200,'faculty checks out',x);
+await clear();o1=await park(0,-60,-1);await taken();w=await R(1,0,'reserved',30,60);await runReservationSweep();ok((await get(o1.id)).endTime.getTime()===w.startTime.getTime(),'faculty yield to the next booking');
+await clear();o1=await park(1,-60,-1);await taken();await runReservationSweep();ok((await get(o1.id)).status==='overstay','others still overstay');
+await clear();o1=await park(0,-60,-1,'occupied',{stayDecision:'leave'});await taken();await runReservationSweep();ok((await get(o1.id)).status==='overstay','faculty told to leave is not kept');}
+x=await call(admin,'PATCH','/admin/settings',{EXTENSION_CUTOFF_MINUTES:600});ok(x.s===400,'times stay in order',x);
 await clear();
 // rate limit last
 let last;for(let i=0;i<45;i++)last=await call(d[5],'PATCH','/reservations/1/cancel');ok(last.s===429,'rate limit',last);x=await call(d[2],'PATCH','/reservations/1/cancel');ok(x.s===404,'per-user',x);

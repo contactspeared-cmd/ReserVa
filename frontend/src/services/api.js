@@ -145,6 +145,7 @@ export const api = {
   cancelReservation: (id) => request(`/reservations/${id}/cancel`, { method: 'PATCH' }),
   checkInReservation: (id, proof = {}) => request(`/reservations/${id}/check-in`, json('POST', proof)),
   reportBayEmpty: (id, proof) => request(`/reservations/${id}/bay-empty`, json('POST', proof)),
+  requestStay: (id, reason) => request(`/reservations/${id}/request-stay`, json('POST', { reason })),
   undoCheckOut: (id) => request(`/reservations/${id}/undo-check-out`, { method: 'POST' }),
   reportBayBlocked: (id) => request(`/reservations/${id}/bay-blocked`, { method: 'POST' }),
   checkOutReservation: (id) => request(`/reservations/${id}/check-out`, { method: 'POST' }),
@@ -176,6 +177,7 @@ export const api = {
   createAdminUser: (payload) => request('/admin/users', json('POST', payload)),
   updateUserStatus: (id, status, reason) =>
     request(`/admin/users/${id}/status`, json('PATCH', { status, ...(reason ? { reason } : {}) })),
+  setFaculty: (ids, isFaculty) => request('/admin/users/faculty', json('PATCH', { ids, isFaculty })),
   updateUserRole: (id, payload) => request(`/admin/users/${id}/role`, json('PATCH', payload)),
 
   // Admin tools
@@ -203,6 +205,8 @@ export const api = {
   lookupStaffReservation: (q, scope) => request(`/staff/reservations/lookup${toQuery({ ...scope, q })}`),
   getStaffLeaving: (scope) => request(`/staff/reservations/leaving${toQuery(scope)}`),
   staffBayEmpty: (id, scope) => request(`/staff/reservations/${id}/bay-empty${toQuery(scope)}`, { method: 'POST' }),
+  getStaffLongStays: (scope) => request(`/staff/reservations/long-stays${toQuery(scope)}`),
+  decideStay: (id, payload) => request(`/staff/reservations/${id}/stay`, json('POST', payload)),
   confirmStaffExit: (id, scope) => request(`/staff/reservations/${id}/exit${toQuery(scope)}`, { method: 'POST' }),
   scanStaffBay: (token) => request('/staff/bays/scan', json('POST', { token })),
   updateStaffReservationStatus: (id, status, scope, reason, opts = {}) =>

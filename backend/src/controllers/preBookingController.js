@@ -82,7 +82,7 @@ export async function createPreBooking(req, res, next) {
       }
     }
 
-    const timeWindowCheck = validateReservationTimeWindow(zone?.operatingHours, startTime, endTime);
+    const timeWindowCheck = validateReservationTimeWindow(zone?.operatingHours, startTime, endTime, req.user);
     if (!timeWindowCheck.valid) {
       res.status(400).json({ success: false, message: timeWindowCheck.message });
       return;

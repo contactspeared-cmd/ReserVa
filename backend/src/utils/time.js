@@ -18,6 +18,18 @@ export function manilaTodayStr(now = new Date()) {
 }
 
 /** [start, end) of a Manila calendar day, as UTC Date objects. */
+/** "18:00" style minutes-after-midnight as "6:00 PM". */
+export function minutesLabel(minutes) {
+  const h = Math.floor(minutes / 60);
+  return `${h % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+
+/** The moment on `date`'s campus day that is `minutes` after midnight. */
+export function campusTimeOn(date, minutes) {
+  const { start } = manilaDayRange(new Date(date).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }));
+  return new Date(start.getTime() + minutes * 60000);
+}
+
 export function manilaDayRange(dateStr = manilaTodayStr()) {
   const start = new Date(`${dateStr}T00:00:00${MANILA_OFFSET}`);
   const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);

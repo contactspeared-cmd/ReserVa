@@ -13,6 +13,7 @@ import {
   extendReservationSchema,
 } from '../controllers/reservationController.js';
 import { driverBayEmpty, undoCheckOut } from '../controllers/bayHandoverController.js';
+import { requestStay, requestStaySchema } from '../controllers/stayController.js';
 import { requireAuth } from '../middleware/authGuard.js';
 import { bookingRateLimiter } from '../middleware/rateLimit.js';
 import { validateBody } from '../middleware/validate.js';
@@ -29,6 +30,7 @@ router.get('/:id', getReservationById);
 router.patch('/:id/cancel', cancelReservation);
 router.post('/:id/bay-blocked', reportBayBlocked);
 router.post('/:id/bay-empty', validateBody(checkInSchema), driverBayEmpty);
+router.post('/:id/request-stay', validateBody(requestStaySchema), requestStay);
 router.post('/:id/undo-check-out', undoCheckOut);
 router.post('/:id/check-in', validateBody(checkInSchema), checkInReservation);
 router.post('/:id/check-out', checkOutReservation);

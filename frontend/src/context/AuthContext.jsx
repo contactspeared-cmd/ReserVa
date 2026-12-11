@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
+import { setFaculty } from '../utils/rules';
 import { api } from '../services/api';
 
 const AuthContext = createContext(undefined);
@@ -129,6 +130,8 @@ export const AuthProvider = ({ children }) => {
       console.warn('Failed to refresh user:', err);
     }
   };
+
+  useEffect(() => setFaculty(user?.isFaculty), [user?.isFaculty]);
 
   // A 403 can mean the server-side role or zone changed under a cached session.
   // Re-read the account so the portal guards react (they redirect from the role).

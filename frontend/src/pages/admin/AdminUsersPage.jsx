@@ -37,6 +37,7 @@ export const AdminUsersPage = () => {
   const [zones, setZones] = useState([]);
 
   const [detail, setDetail] = useState(null);
+  const [selected, setSelected] = useState([]);
   const [roleEdit, setRoleEdit] = useState(null); // { user, role, zoneIds }
   const [statusTarget, setStatusTarget] = useState(null);
   const [suspendReason, setSuspendReason] = useState('');
@@ -74,6 +75,7 @@ export const AdminUsersPage = () => {
     load();
   }, [load]);
   useEffect(() => setPage(1), [role, status, debounced]);
+  useEffect(() => setSelected([]), [role, status, debounced, page]);
 
   const saveRole = async () => {
     setBusy(true);
@@ -85,6 +87,22 @@ export const AdminUsersPage = () => {
       toast.success(res.message);
       setRoleEdit(null);
       setDetail(null);
+      await load({ quiet: true });
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Faculty may park until campus closes without asking staff.
+  const saveFaculty = async (ids, isFaculty) => {
+    setBusy(true);
+    try {
+      const res = await api.setFaculty(ids, isFaculty);
+      toast.success(res.message);
+      setSelected([]);
+      setDetail((d) => (d && ids.includes(d.id) ? { ...d, isFaculty } : d));
       await load({ quiet: true });
     } catch (err) {
       toast.error(err.message);
@@ -158,6 +176,7 @@ export const AdminUsersPage = () => {
       render: (u) => (
         <div>
           <span className="res-cell-primary">{ROLE_LABEL[u.role] || u.role}</span>
+          {u.isFaculty && <span className="res-cell-secondary">Faculty parking</span>}
           {u.role === 'staff' && <span className="res-cell-secondary">{u.zones?.map((z) => z.name).join(', ') || 'No zone'}</span>}
         </div>
       ),
@@ -248,7 +267,24 @@ export const AdminUsersPage = () => {
         <ErrorState message={error} onRetry={() => load()} />
       ) : (
         <>
+          {selected.length > 0 && (
+            <div className="res-bulk-bar" role="region" aria-label="Bulk actions">
+              <span>{selected.length} selected</span>
+              <Button size="sm" variant="outline" onClick={() => saveFaculty(selected, true)} disabled={busy}>
+                Allow faculty parking
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => saveFaculty(selected, false)} disabled={busy}>
+                Remove it
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected([])} style={{ color: 'inherit', marginLeft: 'auto' }}>
+                Clear selection
+              </Button>
+            </div>
+          )}
           <Table
+            selectable
+            selectedKeys={selected}
+            onSelectionChange={setSelected}
             columns={columns}
             data={rows}
             isLoading={isLoading}
@@ -285,6 +321,15 @@ export const AdminUsersPage = () => {
             <dl className="res-dl">
               <div className="res-dl__row"><dt>Role</dt><dd>{ROLE_LABEL[detail.role]}</dd></div>
               {detail.role === 'staff' && <div className="res-dl__row"><dt>Zones</dt><dd>{detail.zones?.map((z) => z.name).join(', ') || 'None'}</dd></div>}
+              <div className="res-dl__row">
+                <dt>Faculty parking</dt>
+                <dd>
+                  {detail.isFaculty ? 'Yes' : 'No'}{' '}
+                  <Button size="sm" variant="outline" isLoading={busy} onClick={() => saveFaculty([detail.id], !detail.isFaculty)}>
+                    {detail.isFaculty ? 'Remove' : 'Allow'}
+                  </Button>
+                </dd>
+              </div>
               <div className="res-dl__row"><dt>Status</dt><dd><Badge status={detail.status} size="sm" /></dd></div>
               <div className="res-dl__row"><dt>ID number</dt><dd>{detail.idNumber || '—'}</dd></div>
               <div className="res-dl__row"><dt>College or office</dt><dd>{detail.college || '—'}</dd></div>

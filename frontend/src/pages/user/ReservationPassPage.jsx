@@ -14,9 +14,10 @@ import { QRCodeSvg } from '../../components/common/QRCodeSvg';
 import { ErrorState } from '../../components/common/EmptyState';
 import { Skeleton } from '../../components/common/Skeleton';
 import { getGoogleMapsDirectionsUrl, getGoogleMapsPinUrl } from '../../components/common/CarParkMap';
+import { cutoffLabel, useRules } from '../../utils/rules';
 import { CheckInDialog } from '../../components/booking/CheckInDialog';
 import { bayPoint, distanceM } from '../../utils/geo';
-import { formatCountdown, formatDay, formatDuration, formatTime, formatTimeRange, referenceOf, VEHICLE_TYPE_LABEL } from '../../utils/format';
+import { campusMinutes, formatCountdown, formatDay, formatDuration, formatTime, formatTimeRange, referenceOf, VEHICLE_TYPE_LABEL } from '../../utils/format';
 
 /** How long a check-out can be taken back (the server decides; this hides the button). */
 const UNDO_MS = 2 * 60000;
@@ -55,7 +56,10 @@ export function passState(r, now = Date.now(), graceMinutes = 15) {
   return {
     canCheckIn: r.status === 'reserved' && now >= checkInOpens && now <= Math.min(checkInCloses, end),
     canCheckOut: r.status === 'occupied' || r.status === 'overstay',
-    canExtend: r.status === 'overstay' || (['reserved', 'occupied'].includes(r.status) && now < end),
+    // Once per booking; after that it's up to staff.
+    canExtend:
+      !r.extendedAt && r.stayDecision !== 'leave' && (r.status === 'overstay' || (['reserved', 'occupied'].includes(r.status) && now < end)),
+    canAskToStay: Boolean(r.extendedAt) && !r.stayRequestedAt && r.stayDecision !== 'leave' && ['occupied', 'overstay'].includes(r.status),
     canCancel: r.status === 'reserved' && now < start,
     checkInOpens,
     checkInCloses,
@@ -76,6 +80,7 @@ export const ReservationPassPage = () => {
   const [busy, setBusy] = useState(null);
   const [extendOpen, setExtendOpen] = useState(false);
   const [extendBy, setExtendBy] = useState(30);
+  const rules = useRules();
   const [confirm, setConfirm] = useState(null); // 'cancel' | 'checkout'
 
   const [checkInOpen, setCheckInOpen] = useState(false);
@@ -187,6 +192,9 @@ export const ReservationPassPage = () => {
   const grace = data.rules?.gracePeriodMinutes ?? 15;
   const s = passState(r, now, grace);
   const zone = r.slot?.zone;
+  const parked = ['occupied', 'overstay'].includes(r.status);
+  const extendFits = (m) => s.end + m * 60000 > now && campusMinutes(s.end) + m <= rules.extensionCutoffMinutes;
+  const extendChoice = extendFits(extendBy) ? extendBy : EXTEND_OPTIONS.find(extendFits) ?? null;
   const bayHasCoords = r.slot && r.slot.latitude != null && r.slot.longitude != null;
   const directionsTarget = bayHasCoords ? r.slot : zone;
   const live = ['reserved', 'occupied', 'overstay'].includes(r.status);
@@ -302,6 +310,21 @@ export const ReservationPassPage = () => {
         </section>
       )}
 
+      {parked && r.stayDecision === 'leave' ? (
+        <Callout tone="danger" title="Please move your car now">
+          Parking staff asked you to leave.{r.stayNote ? ` ${r.stayNote}` : ''} Talk to them if there’s a problem.
+        </Callout>
+      ) : parked && r.stayRequestedAt ? (
+        <Callout tone="info" title="Staff have your request">They’ll contact you by text or email about staying longer.</Callout>
+      ) : parked && r.longStayAlertedAt ? (
+        <Callout
+          tone="warning"
+          title="You’ve stayed well past your booking"
+          action={<Button size="sm" variant="outline" onClick={() => setConfirm('stay')}>Tell staff why</Button>}
+        >
+          Parking staff will contact you by text or email. Please move your car or tell them why you need to stay.
+        </Callout>
+      ) : null}
       {headline && <Callout tone={r.status === 'reserved' && now > s.checkInCloses ? 'warning' : 'info'}>{headline}</Callout>}
 
       {live && (
@@ -324,6 +347,11 @@ export const ReservationPassPage = () => {
           {s.canExtend && (
             <Button variant="outline" icon="timer" onClick={() => setExtendOpen(true)}>
               Extend
+            </Button>
+          )}
+          {s.canAskToStay && (
+            <Button variant="outline" icon="timer" onClick={() => setConfirm('stay')}>
+              Ask to stay longer
             </Button>
           )}
           {directionsTarget && (
@@ -360,19 +388,45 @@ export const ReservationPassPage = () => {
         onClose={() => setExtendOpen(false)}
         maxWidth="sm"
         title="Extend your time"
-        subtitle={`${r.status === 'overstay' ? 'Ended' : 'Currently ends'} at ${formatTime(r.endTime)}. Extensions must stay within the zone’s hours and the daily cut-off.`}
+        subtitle={`${r.status === 'overstay' ? 'Ended' : 'Currently ends'} at ${formatTime(r.endTime)}. You can extend once, until ${cutoffLabel(rules.extensionCutoffMinutes)} at the latest.`}
         footer={
           <>
             <Button variant="outline" onClick={() => setExtendOpen(false)}>Cancel</Button>
-            <Button isLoading={busy === 'extend'} onClick={() => run('extend', () => api.extendReservation(r.id, extendBy), `Extended by ${extendBy} minutes.`)}>
-              Extend to {formatTime(new Date(r.endTime).getTime() + extendBy * 60000)}
+            <Button isLoading={busy === 'extend'} disabled={!extendChoice} onClick={() => run('extend', () => api.extendReservation(r.id, extendChoice), `Extended by ${extendChoice} minutes.`)}>
+              {extendChoice ? `Extend to ${formatTime(s.end + extendChoice * 60000)}` : 'Extend'}
             </Button>
           </>
         }
       >
+        {!extendChoice && (
+          <Callout
+            tone="warning"
+            action={
+              parked && !r.stayRequestedAt ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setExtendOpen(false);
+                    setConfirm('stay');
+                  }}
+                >
+                  Ask staff
+                </Button>
+              ) : undefined
+            }
+          >
+            It’s too late to extend yourself. Parking staff can let you stay until {cutoffLabel(rules.campusCloseMinutes)}.
+          </Callout>
+        )}
+        {r.status === 'reserved' && extendChoice && (
+          <p className="res-text-sm" style={{ marginBottom: 'var(--space-3)' }}>
+            Running late? Your bay is held for this much longer, and your end time moves too.
+          </p>
+        )}
         <div className="res-options" role="radiogroup" aria-label="Extend by" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
           {EXTEND_OPTIONS.map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={extendBy === m} className="res-option" onClick={() => setExtendBy(m)}>
+            <button key={m} type="button" role="radio" aria-checked={extendChoice === m} disabled={!extendFits(m)} className="res-option" onClick={() => setExtendBy(m)}>
               <span className="res-option__title">{m < 60 ? `${m} minutes` : `${m / 60} hour${m > 60 ? 's' : ''}`}</span>
             </button>
           ))}
@@ -407,6 +461,18 @@ export const ReservationPassPage = () => {
         title="Is another car in your bay?"
         message={`We’ll move you to the nearest free bay and tell the guards about the car in ${r.slot?.slotNumber}.`}
         confirmLabel="Find me another bay"
+      />
+      <ConfirmModal
+        isOpen={confirm === 'stay'}
+        onClose={() => setConfirm(null)}
+        onConfirm={(reason) => run('stay', () => api.requestStay(r.id, reason), 'Sent. Parking staff will contact you.')}
+        isLoading={busy === 'stay'}
+        title="Ask to stay longer"
+        message={`Parking staff will decide, and may text or email you. Nobody can stay past ${cutoffLabel(rules.campusCloseMinutes)}, when campus closes.`}
+        reasonLabel="Why, and until when?"
+        reasonPlaceholder="e.g. My class ends at 7 PM"
+        reasonRequired
+        confirmLabel="Send to staff"
       />
       <CheckInDialog
         reservation={r}

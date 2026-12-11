@@ -39,7 +39,7 @@ export async function findAlternativeSlot(tx, reservation, { excludeSlotIds = []
     .filter((s) => isVehicleCompatibleWithSlot(reservation.vehicle, s))
     // The new bay's zone must be open for the whole booking. Scoring then prefers
     // the same zone, the same kind of bay (PWD stays PWD) and the closest bay.
-    .filter((s) => validateReservationTimeWindow(s.zone.operatingHours, reservation.startTime, reservation.endTime).valid)
+    .filter((s) => validateReservationTimeWindow(s.zone.operatingHours, reservation.startTime, reservation.endTime, reservation.user).valid)
     .map((s) => ({
       slot: s,
       score:
@@ -79,7 +79,7 @@ export async function relocateReservation(reservationId, { reason, actor = null,
   const now = new Date();
   const r = await prisma.reservation.findFirst({
     where: { id: reservationId },
-    include: { slot: { include: { zone: true } }, vehicle: true },
+    include: { slot: { include: { zone: true } }, vehicle: true, user: { select: { isFaculty: true } } },
   });
   if (!r || r.status !== 'reserved' || r.endTime <= now) return { outcome: 'skipped' };
 
@@ -89,7 +89,7 @@ export async function relocateReservation(reservationId, { reason, actor = null,
     // The driver may have checked in or cancelled meanwhile: only move what we read.
     const moved = await tx.reservation.updateMany({
       where: { id: r.id, status: 'reserved', slotId: r.slotId },
-      data: { slotId: target.id, ...(r.startTime <= now && { graceFrom: now }) },
+      data: { slotId: target.id, ...(r.startTime <= now && !(r.graceFrom > now) && { graceFrom: now }) },
     });
     if (moved.count === 0) return { stale: true };
     const oldSync = await syncSlotStatus(tx, r.slotId, now);
@@ -134,7 +134,7 @@ export async function relocateMatching(where, opts) {
   const now = new Date();
   const affected = await prisma.reservation.findMany({
     where: { status: 'reserved', endTime: { gt: now }, ...where },
-    select: { id: true, startTime: true, endTime: true, slot: { select: { zone: { select: { operatingHours: true } } } } },
+    select: { id: true, startTime: true, endTime: true, user: { select: { isFaculty: true } }, slot: { select: { zone: { select: { operatingHours: true } } } } },
     orderBy: { startTime: 'asc' },
   });
   const list = opts.filter ? affected.filter(opts.filter) : affected;
@@ -164,7 +164,7 @@ export async function relocateForZoneChange(before, after, actor) {
       {
         actor,
         reason: `${after.name}'s opening hours changed to ${after.operatingHours}.`,
-        filter: (r) => !validateReservationTimeWindow(after.operatingHours, r.startTime, r.endTime).valid,
+        filter: (r) => !validateReservationTimeWindow(after.operatingHours, r.startTime, r.endTime, r.user).valid,
       }
     );
   }

@@ -36,6 +36,12 @@ export function toCampusDateString(value = new Date()) {
   return ymdFmt.format(toDate(value));
 }
 
+/** Minutes after midnight, campus time. */
+export function campusMinutes(value) {
+  const [h, m] = toDate(value).toLocaleTimeString('en-GB', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit' }).split(':');
+  return Number(h) * 60 + Number(m);
+}
+
 export function isSameCampusDay(a, b = new Date()) {
   return toCampusDateString(a) === toCampusDateString(b);
 }

@@ -17,6 +17,7 @@ import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { EmptyState } from '../../components/common/EmptyState';
 import { SkeletonRows } from '../../components/common/Skeleton';
 import { usePaged } from '../../hooks/usePaged';
+import { needsStayReview, StayReview } from '../../components/console/StayReview';
 import { parseScan } from '../../utils/qr';
 import { QrScanner } from '../../components/console/QrScanner';
 import { reservationActions } from '../../components/console/ReservationsTable';
@@ -31,9 +32,18 @@ const canExit = (r) =>
   (['occupied', 'overstay'].includes(r.status) ||
     (r.status === 'expired' && r.checkedOutAt && Date.now() - new Date(r.checkedOutAt).getTime() < LEAVING_WINDOW_MS));
 
+/** Desk list search: any of the words a guard would know a driver by. */
+export function matchesDesk(r, text, vehicleType = 'all') {
+  if (vehicleType !== 'all' && r.vehicle?.type !== vehicleType) return false;
+  const squash = (v) => String(v || '').toLowerCase().replace(/[\s-]/g, '');
+  const wanted = squash(text);
+  if (!wanted) return true;
+  return [r.vehicle?.plateNumber, r.user?.fullName, r.slot?.slotNumber, r.referenceCode, r.user?.phone, r.user?.idNumber].some((v) => squash(v).includes(wanted));
+}
+
 const DURATIONS = [30, 60, 120, 180, 240, 360, 480];
 
-function ResultCard({ r, highlight, onAction, busyId, onWalkIn, onExit, exitingId }) {
+function ResultCard({ r, highlight, onAction, busyId, onWalkIn, onExit, exitingId, onStay }) {
   const { gracePeriodMinutes } = useRules();
   const { gone, actions } = (() => {
     const leaves = Boolean(onExit) && canExit(r);
@@ -55,7 +65,7 @@ function ResultCard({ r, highlight, onAction, busyId, onWalkIn, onExit, exitingI
           <Badge status={r.status} size="sm" />
         </div>
         <span className="res-text-sm">
-          {r.user?.fullName} · {VEHICLE_TYPE_LABEL[r.vehicle?.type]}
+          {r.user?.fullName}{r.user?.isFaculty ? ' (Faculty)' : ''} · {VEHICLE_TYPE_LABEL[r.vehicle?.type]}
           {r.vehicle?.model ? ` · ${r.vehicle.model}` : ''}
           {r.vehicle?.color ? ` · ${r.vehicle.color}` : ''}
         </span>
@@ -78,6 +88,7 @@ function ResultCard({ r, highlight, onAction, busyId, onWalkIn, onExit, exitingI
           </Callout>
         )}
         {r.exitedAt && <p className="res-text-sm res-text-muted">Left through the gate at {formatTime(r.exitedAt)}.</p>}
+        {onStay && needsStayReview(r) && <StayReview reservation={r} onDone={onStay} />}
         {gone && (
           <Button size="sm" icon="logout" isLoading={exitingId === r.id} onClick={() => onExit(r)}>
             {stillParked ? 'Check out and leave' : 'Has left'}
@@ -242,24 +253,35 @@ export const StaffCheckInPage = () => {
   const toast = useToast();
   const inputRef = useRef(null);
   const resultsRef = useRef(null);
+  const [longStays, setLongStays] = useState([]);
   const [later, setLater] = useState([]);
   const [listError, setListError] = useState(null);
   const [elsewhere, setElsewhere] = useState(null);
   const lastQuery = useRef('');
 
-  const arrivalsPage = usePaged(arrivals || [], 8, 'driver');
-  const leavingPage = usePaged(leaving, 8, 'car');
-  const parkedPage = usePaged(parked, 8, 'car');
+  const [find, setFind] = useState('');
+  const [section, setSection] = useState('all');
+  const [vehicleType, setVehicleType] = useState('all');
+  const filterKey = [find, section, vehicleType, zoneId].join('|');
+  const matches = (r) => matchesDesk(r, find, vehicleType);
+  const shows = (id) => section === 'all' || section === id;
+  const arrivalsPage = usePaged((arrivals || []).filter(matches), 8, 'driver', filterKey);
+  const leavingPage = usePaged(leaving.filter(matches), 8, 'car', filterKey);
+  const longStaysPage = usePaged(longStays.filter(matches), 5, 'driver', filterKey);
+  const laterPage = usePaged(later.filter(matches), 8, 'booking', filterKey);
+  const parkedPage = usePaged(parked.filter(matches), 8, 'car', filterKey);
+  const filtering = Boolean(find.trim()) || vehicleType !== 'all';
 
   const loadLists = useCallback(async () => {
     if (!ready) return;
     try {
       const today = toCampusDateString();
-      const [due, here, late, out] = await Promise.all([
+      const [due, here, late, out, long] = await Promise.all([
         api.getStaffReservations({ ...scope, status: 'reserved', sort: 'startTime', dir: 'asc', pageSize: 200 }),
         api.getStaffReservations({ ...scope, status: 'occupied', sort: 'startTime', dir: 'asc', pageSize: 200 }),
         api.getStaffReservations({ ...scope, status: 'overstay', sort: 'startTime', dir: 'asc', pageSize: 200 }),
         api.getStaffLeaving(scope),
+        api.getStaffLongStays(scope),
       ]);
       const isToday = (r) => toCampusDateString(r.startTime) <= today;
       setArrivals(due.reservations.filter(isToday));
@@ -268,6 +290,7 @@ export const StaffCheckInPage = () => {
       // Cars past their time come first: the next driver may be waiting.
       setParked([...late.reservations, ...here.reservations]);
       setLeaving(out.reservations);
+      setLongStays(long.reservations);
     } catch (err) {
       setArrivals([]);
       setListError(err.message);
@@ -426,7 +449,7 @@ export const StaffCheckInPage = () => {
               subtitle={`${bayResult.slot.zone.name} · ${VEHICLE_TYPE_LABEL[bayResult.slot.vehicleType] || bayResult.slot.vehicleType}`}
             >
               {bayResult.reservation ? (
-                <ResultCard r={bayResult.reservation} highlight onAction={request} busyId={busyId} onExit={confirmExit} exitingId={exitingId} />
+                <ResultCard r={bayResult.reservation} highlight onAction={request} busyId={busyId} onExit={confirmExit} exitingId={exitingId} onStay={refreshAll} />
               ) : (
                 <Callout tone="info" title="This bay is free right now">
                   No active booking is parked here. Use Walk-in if a driver arrived without a booking.
@@ -452,18 +475,89 @@ export const StaffCheckInPage = () => {
           {results && results.length > 0 && (
             <div className="res-stack res-stack--sm" aria-live="polite">
               {results.map((r, i) => (
-                <ResultCard key={r.id} r={r} highlight={i === 0} onAction={request} busyId={busyId} onWalkIn={() => setWalkIn(true)} onExit={confirmExit} exitingId={exitingId} />
+                <ResultCard key={r.id} r={r} highlight={i === 0} onAction={request} busyId={busyId} onWalkIn={() => setWalkIn(true)} onExit={confirmExit} exitingId={exitingId} onStay={refreshAll} />
               ))}
             </div>
           )}
         </div>
 
         <div className="res-stack">
+          <Card>
+            <div className="res-stack res-stack--sm">
+              <Input
+                groupClassName="res-form-group--flush"
+                label="Search today’s lists"
+                type="search"
+                leftIcon="search"
+                placeholder="Name, plate, slot or phone"
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+              />
+              <div className="res-grid-2" style={{ gap: 'var(--space-3)' }}>
+                <Select
+                  groupClassName="res-form-group--flush"
+                  label="Show"
+                  value={section}
+                  onChange={(e) => setSection(e.target.value)}
+                  options={[
+                    { value: 'all', label: 'Everything' },
+                    { value: 'contact', label: 'To contact' },
+                    { value: 'arriving', label: 'Arriving today' },
+                    { value: 'parked', label: 'Parked now' },
+                    { value: 'leaving', label: 'Heading to the gate' },
+                    { value: 'later', label: 'Booked for later' },
+                  ]}
+                />
+                <Select
+                  groupClassName="res-form-group--flush"
+                  label="Vehicle"
+                  value={vehicleType}
+                  onChange={(e) => setVehicleType(e.target.value)}
+                  options={[
+                    { value: 'all', label: 'Any vehicle' },
+                    { value: 'car', label: 'Cars' },
+                    { value: 'motorcycle', label: 'Motorcycles' },
+                  ]}
+                />
+              </div>
+              {(filtering || section !== 'all') && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="close"
+                  onClick={() => {
+                    setFind('');
+                    setSection('all');
+                    setVehicleType('all');
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )}
+            </div>
+          </Card>
+          {shows('contact') && (longStaysPage.total > 0 || section === 'contact') && (
+            <Card title="Contact these drivers" subtitle="Staying past their booking">
+              {longStaysPage.total === 0 && <p className="res-text-sm res-text-muted">{filtering ? 'No matches.' : 'Nobody to contact.'}</p>}
+              <ul className="res-stack" style={{ listStyle: 'none' }}>
+                {longStaysPage.visible.map((r) => (
+                  <li key={r.id} className="res-stack res-stack--sm">
+                    <span className="res-cell-primary">
+                      <span className="res-code">{r.slot?.slotNumber}</span> · {r.vehicle?.plateNumber} · {r.user?.fullName}
+                    </span>
+                    <StayReview reservation={r} onDone={refreshAll} />
+                  </li>
+                ))}
+              </ul>
+              {longStaysPage.pager}
+            </Card>
+          )}
+          {shows('arriving') && (
           <Card title="Arriving today" subtitle="Booked, not checked in yet">
             {!arrivals ? (
               <SkeletonRows rows={3} height={40} />
-            ) : arrivals.length === 0 ? (
-              <p className="res-text-sm res-text-muted">No more arrivals expected today.</p>
+            ) : arrivalsPage.total === 0 ? (
+              <p className="res-text-sm res-text-muted">{filtering ? 'No matches.' : 'No more arrivals expected today.'}</p>
             ) : (
               <ul className="res-stack res-stack--sm" style={{ listStyle: 'none' }}>
                 {arrivalsPage.visible.map((r) => (
@@ -479,8 +573,10 @@ export const StaffCheckInPage = () => {
             )}
             {arrivalsPage.pager}
           </Card>
-          {leaving.length > 0 && (
+          )}
+          {shows('leaving') && (leavingPage.total > 0 || section === 'leaving') && (
             <Card title="Heading to the gate" subtitle="Left their bay in the last 30 minutes">
+              {leavingPage.total === 0 && <p className="res-text-sm res-text-muted">{filtering ? 'No matches.' : 'Nobody is on the way out.'}</p>}
               <ul className="res-stack res-stack--sm" style={{ listStyle: 'none' }}>
                 {leavingPage.visible.map((r) => (
                   <li key={r.id} className="res-cluster res-cluster--between" style={{ flexWrap: 'nowrap' }}>
@@ -495,25 +591,27 @@ export const StaffCheckInPage = () => {
               {leavingPage.pager}
             </Card>
           )}
-          {later.length > 0 && (
+          {shows('later') && (laterPage.total > 0 || section === 'later') && (
             <Card
               title="Booked for later"
-              subtitle={`${later.length} upcoming`}
+              subtitle={`${laterPage.total} upcoming`}
               headerAction={<Link to="/staff/reservations" className="res-text-sm">See all</Link>}
             >
               <ul className="res-stack res-stack--sm" style={{ listStyle: 'none' }}>
-                {later.slice(0, 5).map((r) => (
+                {laterPage.visible.map((r) => (
                   <li key={r.id}>
                     <span className="res-cell-primary"><span className="res-code">{r.slot?.slotNumber}</span> · {r.vehicle?.plateNumber} · {r.user?.fullName}</span>
                     <span className="res-cell-secondary">{formatDay(r.startTime)}, {formatTimeRange(r.startTime, r.endTime)}</span>
                   </li>
                 ))}
               </ul>
+              {laterPage.pager}
             </Card>
           )}
-          <Card title="Parked now" subtitle={`${parked.length} vehicle${parked.length === 1 ? '' : 's'}`}>
-            {parked.length === 0 ? (
-              <p className="res-text-sm res-text-muted">Nobody is checked in right now.</p>
+          {shows('parked') && (
+          <Card title="Parked now" subtitle={`${parkedPage.total} vehicle${parkedPage.total === 1 ? '' : 's'}`}>
+            {parkedPage.total === 0 ? (
+              <p className="res-text-sm res-text-muted">{filtering ? 'No matches.' : 'Nobody is checked in right now.'}</p>
             ) : (
               <ul className="res-stack res-stack--sm" style={{ listStyle: 'none' }}>
                 {parkedPage.visible.map((r) => (
@@ -533,6 +631,7 @@ export const StaffCheckInPage = () => {
             )}
             {parkedPage.pager}
           </Card>
+          )}
         </div>
       </div>
 

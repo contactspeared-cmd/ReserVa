@@ -26,6 +26,8 @@ model User {
   passwordChangedAt DateTime?
   assignedZoneId Int?
   assignedZone   Zone?       @relation("ZoneStaff", fields: [assignedZoneId], references: [id], onDelete: SetNull)
+  // Granted by an administrator: may park until campus closes without asking staff.
+  isFaculty      Boolean     @default(false)
   // Every zone a staff member runs. assignedZoneId is the first of them.
   staffZones     Zone[]      @relation("StaffZones")
   createdAt    DateTime      @default(now())
@@ -144,6 +146,15 @@ model Reservation {
   exitedAt          DateTime? // left the parking zone, confirmed at the gate
   startReminderSentAt DateTime?
   graceFrom         DateTime? // check-in grace restarts here (bay was blocked, or booking moved)
+  extendedAt        DateTime? // the one extension a driver gets
+  originalEndTime   DateTime? // end time before any extension
+  longStayAlertedAt DateTime? // staff asked to contact the driver
+  closingWarnedAt   DateTime? // told that campus is about to close
+  stayRequestedAt   DateTime? // driver asked staff to stay longer
+  stayReason        String?
+  stayDecision      String?   // allow | leave
+  stayNote          String?
+  stayDecidedAt     DateTime?
   waitlistOfferAt   DateTime? // offer the freed bay then (the driver can undo until then)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

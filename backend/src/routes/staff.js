@@ -22,6 +22,7 @@ import {
 import { requireAuth, requireStaff } from '../middleware/authGuard.js';
 import { validateBody, validateQuery } from '../middleware/validate.js';
 import { staffBayEmpty } from '../controllers/bayHandoverController.js';
+import { decideStay, decideStaySchema, getLongStays } from '../controllers/stayController.js';
 import { getLeaving, confirmExit } from '../controllers/exitController.js';
 import { scanBayQr } from '../controllers/bayController.js';
 
@@ -41,6 +42,8 @@ router.patch('/slots/:id', validateBody(updateStaffSlotSchema), updateStaffSlot)
 
 router.get('/reservations', validateQuery(staffReservationsQuerySchema), getStaffReservations);
 router.get('/reservations/lookup', validateQuery(staffLookupQuerySchema), lookupStaffReservation);
+router.get('/reservations/long-stays', getLongStays);
+router.post('/reservations/:id/stay', validateBody(decideStaySchema), decideStay);
 router.get('/reservations/leaving', getLeaving);
 router.post('/reservations/:id/exit', confirmExit);
 router.post('/reservations/:id/bay-empty', staffBayEmpty);

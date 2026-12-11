@@ -309,8 +309,8 @@ export async function updateStaffSlot(req, res, next) {
   }
 }
 
-const staffReservationInclude = {
-  user: { select: { id: true, fullName: true, email: true, phone: true, memberType: true, idNumber: true, college: true } },
+export const staffReservationInclude = {
+  user: { select: { id: true, fullName: true, email: true, phone: true, memberType: true, isFaculty: true, idNumber: true, college: true } },
   vehicle: { select: { id: true, plateNumber: true, model: true, color: true, type: true } },
   slot: { select: { id: true, slotNumber: true, vehicleType: true, zone: { select: { id: true, name: true } } } },
 };
@@ -497,7 +497,7 @@ export async function createWalkIn(req, res, next) {
     const now = new Date();
     const startTime = new Date(Math.floor(now.getTime() / 60000) * 60000);
     const endTime = new Date(startTime.getTime() + durationMinutes * 60000);
-    const window = validateReservationTimeWindow(zone.operatingHours, startTime, endTime);
+    const window = validateReservationTimeWindow(zone.operatingHours, startTime, endTime, vehicle.user);
     if (!window.valid) {
       res.status(400).json({ success: false, message: window.message });
       return;
